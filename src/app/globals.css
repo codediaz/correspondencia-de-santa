@@ -1,26 +1,134 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fdfbf7;
+  --foreground: #1f1612;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-sans), system-ui, sans-serif;
+  --font-serif: var(--font-serif), Georgia, serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+.editorial-holiday-bg {
+  background-color: #fdfbf7;
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(197, 155, 39, 0.08) 0%, transparent 45%),
+    radial-gradient(circle at 85% 90%, rgba(22, 58, 40, 0.06) 0%, transparent 50%),
+    linear-gradient(180deg, #fdfbf7 0%, #f4efe6 100%);
+}
+
+@keyframes snowfall {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+  }
+  100% {
+    transform: translate3d(16px, 105vh, 0);
+  }
+}
+
+.snowflake {
+  position: fixed;
+  top: -10vh;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 8px rgba(197, 155, 39, 0.25);
+  pointer-events: none;
+  will-change: transform;
+  animation: snowfall linear infinite;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-fade-slide-up {
+  animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fade-slide-up-1 {
+  animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.animate-fade-slide-up-2 {
+  animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+}
+
+@keyframes postcardArrive {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-postcard-arrive {
+  animation: postcardArrive 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes stampGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(197, 155, 39, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 16px 2px rgba(197, 155, 39, 0.45);
+  }
+}
+
+.animate-stamp-glow {
+  animation: stampGlow 2.4s ease-in-out 1;
+}
+
+.postcard-frame {
+  background: repeating-linear-gradient(
+    -45deg,
+    #8b1e24 0px,
+    #8b1e24 10px,
+    #fdfbf7 10px,
+    #fdfbf7 18px,
+    #163a28 18px,
+    #163a28 28px,
+    #fdfbf7 28px,
+    #fdfbf7 36px
+  );
+  padding: 6px;
+}
+
+.cotton-paper {
+  background-color: #fffdf9;
+  background-image:
+    radial-gradient(circle at 80% 20%, rgba(197, 155, 39, 0.04) 0%, transparent 50%),
+    linear-gradient(180deg, #fffdf9 0%, #faf5eb 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake,
+  .animate-fade-slide-up,
+  .animate-fade-slide-up-1,
+  .animate-fade-slide-up-2,
+  .animate-postcard-arrive,
+  .animate-stamp-glow {
+    animation: none !important;
+  }
+  .snowflake {
+    display: none;
+  }
 }

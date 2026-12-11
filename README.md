@@ -16,6 +16,16 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+### Nota para usuarios de WSL (Windows Subsystem for Linux)
+
+Si ejecutas el servidor dentro de WSL y `http://localhost:3000` no responde desde el navegador en Windows, inicia Next.js escuchando en todas las interfaces de red:
+
+```bash
+npm run dev -- -H 0.0.0.0
+```
+
+Si aun así `localhost` no abre desde Windows, obtén la IP de tu instancia WSL con `hostname -I` y abre `http://<IP_DE_WSL>:3000`. Para verificar que el puerto está activo dentro de WSL, puedes usar `ss -tlnp | grep 3000`.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
