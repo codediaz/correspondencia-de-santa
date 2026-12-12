@@ -1,3 +1,4 @@
+import { preferredLocale, translate } from "@/lib/locale";
 import { NextResponse } from "next/server";
 import { generarRespuesta, type CartaRecord } from "@/lib/santa";
 import { esquemaCarta, ipCliente, limitar, moderar } from "@/lib/seguridad";
@@ -8,7 +9,7 @@ const MAX_BYTES_CUERPO = 8 * 1024;
 // Almacenamiento en memoria del servidor para las cartas recientes.
 const cartasRecientes: CartaRecord[] = [];
 
-const error = (mensaje: string, status: number, extra: Record<string, unknown> = {}, headers?: HeadersInit) =>
+const errorResponse = (mensaje: string, status: number, extra: Record<string, unknown> = {}, headers?: HeadersInit) =>
   NextResponse.json({ error: mensaje, ...extra }, { status, headers });
 
 export async function GET() {
@@ -16,6 +17,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const locale = preferredLocale(request.headers.get("accept-language"));
+  const error = (message: string, status: number, extra?: Record<string, unknown>, headers?: HeadersInit) =>
+    errorResponse(translate(locale, message), status, extra, headers);
   // 1. Tamaño y formato del cuerpo
   if (!request.headers.get("content-type")?.includes("application/json")) {
     return error("Formato de carta no válido.", 415);
@@ -43,7 +47,7 @@ export async function POST(request: Request) {
   if (!limite.permitido) {
     const minutos = Math.max(1, Math.ceil(limite.espera / 60));
     return error(
-      `¡Jo, jo, jo! Los renos necesitan descansar. Podrás enviar otra carta en ${minutos} minuto${minutos === 1 ? "" : "s"}.`,
+      locale === "en-US" ? `The reindeer need a break! You can send another letter in ${minutos} minute${minutos === 1 ? "" : "s"}.` : `¡Jo, jo, jo! Los renos necesitan descansar. Podrás enviar otra carta en ${minutos} minuto${minutos === 1 ? "" : "s"}.`,
       429, { espera: limite.espera }, { "Retry-After": String(limite.espera) },
     );
   }
@@ -55,7 +59,7 @@ export async function POST(request: Request) {
     nombre,
     ciudad,
     carta,
-    respuesta: generarRespuesta({ nombre, ciudad, carta }),
+    respuesta: generarRespuesta({ nombre, ciudad, carta }, locale),
     fecha: new Date().toISOString(),
   };
 

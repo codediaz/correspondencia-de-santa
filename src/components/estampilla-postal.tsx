@@ -1,3 +1,4 @@
+import { useLanguage } from "@/components/language";
 import { useId } from "react";
 import type { Sello } from "@/lib/santa";
 import { cx } from "@/utils/cx";
@@ -9,12 +10,13 @@ import { SelloPostal } from "./sello-postal";
  * El tamaño se controla con la variable CSS --ancho del contenedor.
  */
 export function EstampillaPostal({ sello, className }: { sello: Sello; className?: string }) {
+  const { t } = useLanguage();
   const id = useId().replace(/:/g, "");
   return (
     <span className={cx("estampilla", className)} aria-hidden="true">
       <span className="estampilla-marco">
         <span key={sello} className="estampilla-ilustracion"><SelloPostal sello={sello} /></span>
-        <small>Correo</small>
+        <small>{t("Correo")}</small>
       </span>
       <svg className="matasellos-tinta" viewBox="0 0 120 120">
         <defs>
@@ -29,13 +31,13 @@ export function EstampillaPostal({ sello, className }: { sello: Sello; className
           <circle cx="60" cy="60" r="55" fill="none" strokeWidth="4" />
           <circle cx="60" cy="60" r="27" fill="none" strokeWidth="2.5" />
           <text fontSize="15" fontWeight="700" letterSpacing="1.5" stroke="none" textAnchor="middle">
-            <textPath href={`#${id}-arriba`} startOffset="50%">POLO NORTE</textPath>
+            <textPath href={`#${id}-arriba`} startOffset="50%">{t("POLO NORTE")}</textPath>
           </text>
           <text fontSize="13.5" fontWeight="700" letterSpacing="1.5" stroke="none" textAnchor="middle">
-            <textPath href={`#${id}-abajo`} startOffset="50%">VÍA AÉREA</textPath>
+            <textPath href={`#${id}-abajo`} startOffset="50%">{t("VÍA AÉREA")}</textPath>
           </text>
           <text x="60" y="58" fontSize="17" fontWeight="700" stroke="none" textAnchor="middle">24</text>
-          <text x="60" y="74" fontSize="12" fontWeight="700" letterSpacing="1" stroke="none" textAnchor="middle">DIC</text>
+          <text x="60" y="74" fontSize="12" fontWeight="700" letterSpacing="1" stroke="none" textAnchor="middle">{t("DIC")}</text>
         </g>
       </svg>
     </span>

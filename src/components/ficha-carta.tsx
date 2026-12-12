@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/language";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SelloPostal } from "@/components/sello-postal";
@@ -9,6 +10,7 @@ import { cx } from "@/utils/cx";
 const MARGEN = 8;
 
 export function FichaCarta({ carta, onVer }: { carta: CartaRecord; onVer: () => void }) {
+  const { t } = useLanguage();
   const ficha = useRef<HTMLElement>(null);
   const texto = useRef<HTMLParagraphElement>(null);
   const nota = useRef<HTMLDivElement>(null);
@@ -70,16 +72,16 @@ export function FichaCarta({ carta, onVer }: { carta: CartaRecord; onVer: () => 
   return (
     <article ref={ficha} className="ficha-postal flex h-[176px] flex-col justify-between overflow-hidden">
       <div className="cabecera-ficha">
-        <span className="estampilla-ficha" aria-label={sello}><SelloPostal sello={sello} /></span>
-        <p className="min-w-0 flex-1 truncate text-sm font-bold text-[#8B1E24]" title={`${carta.nombre} desde ${carta.ciudad}`}>
+        <span className="estampilla-ficha" aria-label={t(sello)}><SelloPostal sello={sello} /></span>
+        <p className="min-w-0 flex-1 truncate text-sm font-bold text-[#8B1E24]" title={`${carta.nombre} ${t("desde")} ${carta.ciudad}`}>
           {carta.nombre}{" "}
-          <span className="font-normal text-[#5c4b43]">desde {carta.ciudad}</span>
+          <span className="font-normal text-[#5c4b43]">{t("desde")} {carta.ciudad}</span>
         </p>
       </div>
       <p
         ref={texto}
         tabIndex={truncada ? 0 : undefined}
-        aria-label={truncada ? `Carta de ${carta.nombre}. ${carta.carta}` : undefined}
+        aria-label={truncada ? `${t("Carta de")} ${carta.nombre}. ${carta.carta}` : undefined}
         onMouseEnter={mostrar}
         onMouseLeave={ocultar}
         onFocus={mostrar}
@@ -89,7 +91,7 @@ export function FichaCarta({ carta, onVer }: { carta: CartaRecord; onVer: () => 
         “{carta.carta}”
       </p>
       <button type="button" onClick={onVer} className="abrir-ficha mt-auto self-end">
-        Ver postal →
+        {t("Ver postal →")}
       </button>
       {abierta && truncada && createPortal(
         <div

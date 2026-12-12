@@ -8,7 +8,9 @@ const madera = "#76452f";
 const piel = "#ffbd92";
 
 /** `alListo` se llama una sola vez, tras dibujar el primer fotograma (equivalente al onCreated de un Canvas 3D). */
-export function montarTaller(host: HTMLElement, alListo?: () => void) {
+import { translate, type Locale } from "@/lib/locale";
+
+export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Locale = "es") {
   const renderer = new T.WebGLRenderer({ antialias: false });
   const escena = new T.Scene();
   escena.background = new T.Color("#253751");
@@ -784,7 +786,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
       c2.strokeStyle = "#e5c17b"; c2.lineWidth = 6; c2.strokeRect(8, 8, 496, 96);
       c2.fillStyle = "#ffe8b0"; c2.textAlign = "center"; c2.textBaseline = "middle";
       c2.font = "700 52px Georgia, serif";
-      c2.fillText("EXPRESO POLAR", 256, 58);
+      c2.fillText(translate(locale, "EXPRESO POLAR"), 256, 58);
     }
     const texEstacion = new T.CanvasTexture(lienzoEstacion);
     texEstacion.colorSpace = T.SRGBColorSpace;
@@ -1558,7 +1560,8 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
   bloque(rotulo, 0, 1.95, 0, .2, 3.9, .2, madera);
   bloque(rotulo, 0, 3.94, 0, .3, .1, .3, nevado);
   const flechasRotulo: [string, number, number][] = [["Taller de Santa", 3.45, 1], ["Expreso Polar", 2.9, -1], ["Establo", 2.35, 1]];
-  for (const [texto, y, sentido] of flechasRotulo) {
+  for (const [etiqueta, y, sentido] of flechasRotulo) {
+    const texto = translate(locale, etiqueta);
     const flecha = grupo(rotulo, 0, y, .14);
     flecha.scale.x = sentido;
     bloque(flecha, 1.02, 0, 0, 1.9, .4, .08, "#a26a3e");

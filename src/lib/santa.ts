@@ -1,3 +1,5 @@
+import type { Locale } from "./locale";
+
 export const sellosNavidenos = ["Muñeco de nieve", "Duende navideño", "Rodolfo"] as const;
 export const sellos = { "Muñeco de nieve": "⛄", "Duende navideño": "🎄", Rodolfo: "🦌", Elfo: "🧝", Reno: "🦌", Luna: "☾", Zorro: "🦊", Casita: "⌂" } as const;
 export type Sello = keyof typeof sellos;
@@ -47,8 +49,36 @@ const PLANTILLAS_SANTA: PlantillaSanta[] = [
  * Genera la respuesta de Santa a partir de los datos de la carta.
  * Diseñada para poder reemplazarse fácilmente por una llamada a un modelo de IA.
  */
-export function generarRespuesta({ nombre, ciudad, carta }: CartaInput): string {
+const englishReplies: PlantillaSanta[] = [
+  ({ nombre, ciudad }) => `Dear ${nombre},
+
+Your letter made it all the way from ${ciudad}! I read it by the fire while the elves wrapped presents. Rudolph poked his shiny nose over my shoulder to peek.
+
+Merry Christmas!
+Santa Claus`,
+  ({ nombre, ciudad }) => `Ho, ho, ho, ${nombre}!
+
+Guess what landed in my mailbox today? A letter from you! The elves and I are sending a big Christmas hug all the way to ${ciudad}.
+
+Your friend,
+Santa Claus`,
+  ({ nombre, ciudad }) => `Dear ${nombre},
+
+Snow was falling on my workshop when your letter from ${ciudad} arrived. We took a little cocoa break to read it. Thank you for thinking of us!
+
+With love from the North Pole,
+Santa Claus`,
+  ({ nombre, ciudad }) => `Hello, ${nombre}!
+
+Thank you for writing from ${ciudad}. An elf just rang the sleigh bells outside my window. Time to check the sleigh with Rudolph! I hope your Christmas is full of happy surprises.
+
+With love,
+Santa Claus`,
+];
+
+export function generarRespuesta({ nombre, ciudad, carta }: CartaInput, locale: Locale = "es"): string {
+  const replies = locale === "en-US" ? englishReplies : PLANTILLAS_SANTA;
   const indice =
-    (nombre.length + ciudad.length + carta.length) % PLANTILLAS_SANTA.length;
-  return PLANTILLAS_SANTA[indice]({ nombre, ciudad, carta });
+    (nombre.length + ciudad.length + carta.length) % replies.length;
+  return replies[indice]({ nombre, ciudad, carta });
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/language";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TallerPolar, type TallerPolarHandle } from "@/components/taller-polar";
 import { Button } from "@/components/base/buttons/button";
@@ -70,6 +71,7 @@ const marcaDeTiempo = () => Date.now();
 const unicas = (cartas: CartaRecord[]) => cartas.filter((c, i, todas) => todas.findIndex(o => o.id === c.id) === i);
 
 export default function Home() {
+  const { locale, switchLanguage, t } = useLanguage();
   const [vista,setVista] = useState("inicio");
   const [paso, setPaso] = useState(-1);
   const [sonido,setSonido] = useState(false);
@@ -136,10 +138,10 @@ export default function Home() {
     efecto(ctx => cascabeles(ctx, 4));
   }
   const selectorMensajero = (clase: string) => (
-    <div className={clase} role="group" aria-label="Mensajero">
-      <button type="button" onClick={() => cambiarMensajero(-1)} aria-label="Mensajero anterior">◀</button>
-      <span aria-live="polite"><SelloPostal sello={sello} />{sello}</span>
-      <button type="button" onClick={() => cambiarMensajero(1)} aria-label="Siguiente mensajero">▶</button>
+    <div className={clase} role="group" aria-label={t("Mensajero")}>
+      <button type="button" onClick={() => cambiarMensajero(-1)} aria-label={t("Mensajero anterior")}>◀</button>
+      <span aria-live="polite"><SelloPostal sello={sello} />{t(sello)}</span>
+      <button type="button" onClick={() => cambiarMensajero(1)} aria-label={t("Siguiente mensajero")}>▶</button>
     </div>
   );
   // La Torre del Reloj de la escena 3D avisa con un evento al tocarla.
@@ -209,7 +211,7 @@ export default function Home() {
       const enlace = document.createElement("a");
       const nombreArchivo = postalActual.nombre.normalize("NFD").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "postal";
       enlace.href = url;
-      enlace.download = `postal-de-santa-${nombreArchivo}.png`;
+      enlace.download = `${locale === "es" ? "postal-de-santa" : "santas-postcard"}-${nombreArchivo}.png`;
       enlace.click();
     } catch {
       setErrorImagen(true);
@@ -402,7 +404,7 @@ export default function Home() {
 
   // Reemplaza por completo la carta con la sugerencia (nunca concatena).
   function aplicarSugerencia(sugerencia: (typeof SUGERENCIAS_RAPIDAS)[number]) {
-    setCarta(sugerencia.texto.slice(0, MAX_CARTA_LENGTH));
+    setCarta(t(sugerencia.texto).slice(0, MAX_CARTA_LENGTH));
     limpiarError("carta");
     setSugerenciaActiva(sugerencia.etiqueta);
     efecto(ctx => { golpeTecla(ctx); campanillaRetorno(ctx); });
@@ -431,7 +433,7 @@ export default function Home() {
     try {
       const res = await fetch("/api/carta", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Accept-Language": locale },
         body: JSON.stringify({
           sello,
           nombre: nombre.trim(),
@@ -497,44 +499,45 @@ export default function Home() {
     <div className="polar-game" data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-sello={sello}>
       <main>
         <TallerPolar ref={taller} />
-        <div className="scene-points">{rincones.map(([name,line],i)=><button type="button" hidden key={name} data-point={i} aria-label={name}
+        <div className="scene-points">{rincones.map(([name,line],i)=><button type="button" hidden key={name} data-point={i} aria-label={t(name)}
           onPointerEnter={()=>tono(784,0,.012)} onClick={e=>{
             tono(988); tono(1319,.08,.015); e.currentTarget.focus();
             if(i===0){if(!audio.current) activar(true); setVista("mesa");}
-          }}><i aria-hidden="true">◆</i><span>{line}</span></button>)}</div>
+          }}><i aria-hidden="true">◆</i><span>{t(line)}</span></button>)}</div>
         {burbuja && vista === "inicio" && (
           <div key={burbuja.id} className="burbuja-aldea" role="status" style={{ left: `${burbuja.x}%`, top: `${burbuja.y}%` }}>
-            {burbuja.texto}
+            {t(burbuja.texto)}
           </div>
         )}
         {vista === "mesa" && !enviando && (
           selectorMensajero("cambiar-mensajero")
         )}
-        <header className="game-hud"><strong>✦　Polo Norte</strong><div>
-          {!enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setPaso(0);tono(784);}}>？ Guía</button>}
+        <header className="game-hud"><strong>{t("✦　Polo Norte")}</strong><div>
+          <button type="button" disabled={enviando} onClick={switchLanguage} lang={locale === "es" ? "en" : "es"}>{locale === "es" ? "English" : "Español"}</button>
+          {!enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setPaso(0);tono(784);}}>{t("？ Guía")}</button>}
           <span className={cx("control-musica", pasos[paso]?.resalta === "sonido" && "resaltado-guia")}>
-          <button onClick={e => {activar(!sonido); e.currentTarget.focus();}} aria-pressed={sonido}>{sonido ? "♪ Sonido" : "♪ Silencio"}</button>
-          <label className="volumen-musica">Música <input type="range" min="0" max="100" value={volumen} aria-label="Volumen de la música" aria-valuetext={volumen+" %"} onChange={e=>setVolumen(Number(e.target.value))} /></label>
+          <button onClick={e => {activar(!sonido); e.currentTarget.focus();}} aria-pressed={sonido}>{sonido ? t("♪ Sonido") : t("♪ Silencio")}</button>
+          <label className="volumen-musica">{t("Música")} <input type="range" min="0" max="100" value={volumen} aria-label={t("Volumen de la música")} aria-valuetext={volumen+" %"} onChange={e=>setVolumen(Number(e.target.value))} /></label>
           </span>
-          {!enEntrega && <button className={cx(pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || vista==="sentando"} onClick={abrirRecientes}>📬 Cartas recientes ({cartasRecientes.length})</button>}
+          {!enEntrega && <button className={cx(pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || vista==="sentando"} onClick={abrirRecientes}>{t("📬 Cartas recientes (")}{cartasRecientes.length})</button>}
         </div></header>
         {paso >= 0 && (
-          <aside className="polar-guide" aria-label="Guía del taller" onKeyDown={e => { if (e.key === "Escape") setPaso(-1); }}>
-            <small>GUÍA DEL TALLER · {paso + 1}/{pasos.length}</small>
-            <h2 aria-live="polite">{pasos[paso].titulo}</h2>
-            <p>{pasos[paso].texto}</p>
+          <aside className="polar-guide" aria-label={t("Guía del taller")} onKeyDown={e => { if (e.key === "Escape") setPaso(-1); }}>
+            <small>{t("GUÍA DEL TALLER ·")} {paso + 1}/{pasos.length}</small>
+            <h2 aria-live="polite">{t(pasos[paso].titulo)}</h2>
+            <p>{t(pasos[paso].texto)}</p>
             {pasos[paso].mensajero && selectorMensajero("selector-guia")}
-            <ol className="puntos-guia" aria-label="Pasos de la guía">
+            <ol className="puntos-guia" aria-label={t("Pasos de la guía")}>
               {pasos.map((p, i) => (
                 <li key={p.titulo}>
-                  <button type="button" aria-label={`Paso ${i + 1}: ${p.titulo}`} aria-current={i === paso ? "step" : undefined} onClick={() => { tono(988); setPaso(i); }} />
+                  <button type="button" aria-label={`${t("Paso")} ${i + 1}: ${t(p.titulo)}`} aria-current={i === paso ? "step" : undefined} onClick={() => { tono(988); setPaso(i); }} />
                 </li>
               ))}
             </ol>
             <div className="acciones-guia">
-              <button type="button" onClick={() => setPaso(-1)}>Saltar</button>
+              <button type="button" onClick={() => setPaso(-1)}>{t("Saltar")}</button>
               <span>
-                {paso > 0 && <button type="button" onClick={() => { tono(784); setPaso(paso - 1); }}>← Atrás</button>}
+                {paso > 0 && <button type="button" onClick={() => { tono(784); setPaso(paso - 1); }}>{t("← Atrás")}</button>}
                 <button type="button" className="guia-siguiente" onClick={() => {
                   tono(988);
                   if (paso < pasos.length - 1) { setPaso(paso + 1); return; }
@@ -542,15 +545,15 @@ export default function Home() {
                   if (!audio.current) activar(true);
                   setVista("mesa");
                 }}>
-                  {paso === pasos.length - 1 ? "¡A escribir!" : "Siguiente →"}
+                  {paso === pasos.length - 1 ? t("¡A escribir!") : t("Siguiente →")}
                 </button>
               </span>
             </div>
           </aside>
         )}
-        {vista === "inicio" && paso < 0 && <div className="game-title"><small>Oficina de Papá Noel</small><h1>Correo de <em>Medianoche</em></h1><button onClick={() => {if (!audio.current) activar(true); setVista("mesa");}}>Escribir carta a Santa　→</button></div>}
+        {vista === "inicio" && paso < 0 && <div className="game-title"><small>{t("Oficina de Papá Noel")}</small><h1>{t("Correo de")} <em>{t("Medianoche")}</em></h1><button onClick={() => {if (!audio.current) activar(true); setVista("mesa");}}>{t("Escribir carta a Santa　→")}</button></div>}
         <div className="game-panels">
-        {["mesa","buzon"].includes(vista) && <button className="close-panel" disabled={enviando} onClick={() => setVista("inicio")} aria-label="Cerrar panel">✕</button>}
+        {["mesa","buzon"].includes(vista) && <button className="close-panel" disabled={enviando} onClick={() => setVista("inicio")} aria-label={t("Cerrar panel")}>✕</button>}
         <section
           id="escribir" tabIndex={-1} aria-labelledby="titulo-formulario"
           className="flex flex-col rounded-3xl border border-border-button-default bg-background-primary-default p-6 sm:p-8 lg:col-span-6"
@@ -560,10 +563,10 @@ export default function Home() {
               id="titulo-formulario"
               className="font-serif text-2xl font-bold text-[#8B1E24] sm:text-[26px]"
             >
-              Mesa de correspondencia
+              {t("Mesa de correspondencia")}
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-[#5c4b43]">
-              ¿Qué te gustaría contarle este año?
+              {t("¿Qué te gustaría contarle este año?")}
             </p>
           </div>
 
@@ -573,8 +576,8 @@ export default function Home() {
               <div className="hoja-carta">
                 <div className="cabecera-hoja">
                   <div className="renglones-datos">
-                    <Input label="Tu nombre" name="nombre" value={nombre} onChange={v => escribirCampo("nombre", v, setNombre)} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
-                    <Input label="Tu ciudad" name="ciudad" value={ciudad} onChange={v => escribirCampo("ciudad", v, setCiudad)} onKeyDown={teclear} isInvalid={!!errores.ciudad} errorMessage={errores.ciudad} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
+                    <Input label={t("Tu nombre")} name="nombre" value={nombre} onChange={v => escribirCampo("nombre", v, setNombre)} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre && t(errores.nombre)} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
+                    <Input label={t("Tu ciudad")} name="ciudad" value={ciudad} onChange={v => escribirCampo("ciudad", v, setCiudad)} onKeyDown={teclear} isInvalid={!!errores.ciudad} errorMessage={errores.ciudad && t(errores.ciudad)} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
                   </div>
                   {/* Estampilla postal: la ilustración sigue al mensajero elegido en la escena 3D */}
                   <EstampillaPostal sello={sello} className="estampilla-hoja" />
@@ -585,7 +588,7 @@ export default function Home() {
                 <div className="mt-6">
                   <div className="flex items-baseline justify-between">
                     <label htmlFor="carta" className="etiqueta-hoja">
-                      Tu carta para Santa
+                      {t("Tu carta para Santa")}
                     </label>
                     <span className={`contador-hoja${carta.length >= MAX_CARTA_LENGTH ? " lleno" : ""}`}>
                       {carta.length}/{MAX_CARTA_LENGTH}
@@ -602,14 +605,14 @@ export default function Home() {
                     aria-invalid={!!errores.carta}
                     aria-describedby={errores.carta ? "carta-aviso" : undefined}
                     onKeyDown={teclear}
-                    placeholder="Querido Santa, esta Navidad me gustaría..."
+                    placeholder={t("Querido Santa, esta Navidad me gustaría...")}
                     required
                     className="texto-hoja"
                   />
-                  <p id="carta-aviso" className="aviso-linea" aria-live="polite">{errores.carta}</p>
+                  <p id="carta-aviso" className="aviso-linea" aria-live="polite">{errores.carta && t(errores.carta)}</p>
                 </div>
 
-                <div className="sugerencias-hoja" role="group" aria-label="Sugerencias rápidas para tu carta">
+                <div className="sugerencias-hoja" role="group" aria-label={t("Sugerencias rápidas para tu carta")}>
                   {SUGERENCIAS_RAPIDAS.map((sugerencia) => (
                     <button
                       key={sugerencia.etiqueta}
@@ -619,7 +622,7 @@ export default function Home() {
                       className="chip-sugerencia"
                     >
                       <span aria-hidden="true">✨</span>
-                      {sugerencia.etiqueta}
+                      {t(sugerencia.etiqueta)}
                     </button>
                   ))}
                 </div>
@@ -641,24 +644,24 @@ export default function Home() {
                 {bloqueado && (
                   <div role="status" className="aviso-bloqueo">
                     <span aria-hidden="true">🦌</span>
-                    <p><strong>Los renos están descansando.</strong> Ya enviaste 3 cartas en poco tiempo; podrás escribir otra en <b>{cuentaBloqueo}</b>.</p>
+                    <p><strong>{t("Los renos están descansando.")}</strong> {t("Ya enviaste 3 cartas en poco tiempo; podrás escribir otra en")} <b>{cuentaBloqueo}</b>.</p>
                   </div>
                 )}
                 {error && !bloqueado && (
                   <div role="alert" className="aviso-chasis">
-                    {error}
+                    {t(error)}
                   </div>
                 )}
                 <Button type="submit" disabled={enviando} className="boton-sellar w-full">
                   <span className="contenido-sellar">
                     <svg className="icono-sellar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 14.3 9.7 22.5 12l-8.2 2.3L12 22.5l-2.3-8.2L1.5 12l8.2-2.3Z"/></svg>
-                    {entregando ? "Entregando tu carta…" : enviando ? "Sellando tu carta…" : bloqueado ? `Disponible en ${cuentaBloqueo}` : "Sellar y enviar carta"}
+                    {entregando ? t("Entregando tu carta…") : enviando ? t("Sellando tu carta…") : bloqueado ? (locale === "en-US" ? `Ready in ${cuentaBloqueo}` : `Disponible en ${cuentaBloqueo}`) : t("Sellar y enviar carta")}
                   </span>
                 </Button>
               </div>
             </fieldset>
             <span role="status" className="sr-only">
-              {entregando ? "Tu mensajero lleva tu carta a Santa." : postalActual && !enviando ? "Santa recibió tu carta. Tu postal está en el buzón." : ""}
+              {entregando ? t("Tu mensajero lleva tu carta a Santa.") : postalActual && !enviando ? t("Santa recibió tu carta. Tu postal está en el buzón.") : ""}
             </span>
           </form>
         </section>
@@ -674,12 +677,12 @@ export default function Home() {
               id="titulo-buzon"
               className="font-serif text-2xl font-bold sm:text-[26px]"
             >
-              {enEntrega ? "Respuesta de Papá Noel" : "Oficina de Papá Noel"}
+              {enEntrega ? t("Respuesta de Papá Noel") : t("Oficina de Papá Noel")}
             </h2>
 
             {!enEntrega && tabActiva === "postal" && (
               <button type="button" className="volver-recientes" onClick={volverARecientes}>
-                <span aria-hidden="true">←</span> Todas las cartas recientes ({cartasRecientes.length})
+                <span aria-hidden="true">←</span> {t("Todas las cartas recientes (")}{cartasRecientes.length})
               </button>
             )}
           </div>
@@ -693,10 +696,10 @@ export default function Home() {
                     🛷
                   </p>
                   <p className="mt-3 font-serif text-xl font-semibold text-[#8B1E24]">
-                    Los elfos están entregando tu carta...
+                    {t("Los elfos están entregando tu carta...")}
                   </p>
                   <p className="mt-1 text-sm text-[#5c4b43]">
-                    Santa está preparando tu postal desde el taller.
+                    {t("Santa está preparando tu postal desde el taller.")}
                   </p>
                 </div>
               ) : postalActual && !abierta ? (
@@ -710,8 +713,8 @@ export default function Home() {
                   }} onAnimationEnd={e => { if (e.animationName === "lift-flap") { setAbierta(true); setAbriendo(false); setLlegando(false); } }}>
                     <span className="flap" aria-hidden="true" />
                     <span className="wax" aria-hidden="true">{[0,1].map(i => <i key={i}><SelloPostal sello={postalActual.sello ?? "Luna"} /></i>)}</span>
-                    <small>Polo Norte → {postalActual.ciudad}</small>
-                    <strong>Abrir mi postal</strong>
+                    <small>{t("Polo Norte →")} {postalActual.ciudad}</small>
+                    <strong>{t("Abrir mi postal")}</strong>
                   </button>
                 </div>
               ) : postalActual ? (
@@ -725,10 +728,10 @@ export default function Home() {
                       <div className="flex items-start justify-between gap-4 border-b border-[#C59B27]/25 pb-3">
                         <div>
                           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#8B1E24]">
-                            Correo Aéreo · Polo Norte
+                            {t("Correo Aéreo · Polo Norte")}
                           </p>
                           <p className="mt-1 text-sm font-medium text-[#5c4b43]">
-                            Para:{" "}
+                            {t("Para:")}{" "}
                             <strong className="text-[#1f1612]">
                               {postalActual.nombre}
                             </strong>{" "}
@@ -739,11 +742,11 @@ export default function Home() {
                         <EstampillaPostal sello={postalActual.sello ?? "Luna"} className="estampilla-postal" />
                       </div>
 
-                      <section className="carta-original" aria-label="Carta original">
-                        <h3>Tu carta original</h3>
+                      <section className="carta-original" aria-label={t("Carta original")}>
+                        <h3>{t("Tu carta original")}</h3>
                         <p tabIndex={0}>{postalActual.carta}</p>
                       </section>
-                      <h3 className="titulo-respuesta">Respuesta de Santa</h3>
+                      <h3 className="titulo-respuesta">{t("Respuesta de Santa")}</h3>
                       <p
                         className="respuesta-postal"
                       >
@@ -756,11 +759,11 @@ export default function Home() {
                         style={{ fontFamily: "var(--font-handwriting), cursive" }}
                         className="text-2xl font-bold text-[#8B1E24]"
                       >
-                        Santa Claus, Polo Norte
+                        {t("Santa Claus, Polo Norte")}
                       </p>
                       <span className="text-xs text-stone-500">
-                        Matasellos oficial ·{" "}
-                        {new Date(postalActual.fecha).toLocaleString("es-ES", {
+                        {t("Matasellos oficial ·")}{" "}
+                        {new Date(postalActual.fecha).toLocaleString(locale, {
                           dateStyle: "medium",
                           timeStyle: "short",
                         })}
@@ -770,24 +773,24 @@ export default function Home() {
                   <div className="acciones-postal no-print">
                     {enEntrega && (
                       <button type="button" className="sello-boton" onClick={() => { setModoEntrega(false); setVista("mesa"); }}>
-                        ✎ Escribir otra carta
+                        {t("✎ Escribir otra carta")}
                       </button>
                     )}
-                    <button type="button" className="print-postal" onClick={() => window.print()}>Guardar postal como PDF</button>
+                    <button type="button" className="print-postal" onClick={() => window.print()}>{t("Guardar postal como PDF")}</button>
                     <button type="button" className="sello-boton sello-boton-secundario" onClick={guardarImagen} disabled={guardandoImagen}>
-                      {guardandoImagen ? "Preparando imagen…" : "🖼 Guardar como imagen"}
+                      {guardandoImagen ? t("Preparando imagen…") : t("🖼 Guardar como imagen")}
                     </button>
-                    {errorImagen && <p role="alert" className="aviso-imagen">No pudimos crear la imagen. Prueba con “Guardar postal como PDF”.</p>}
+                    {errorImagen && <p role="alert" className="aviso-imagen">{t("No pudimos crear la imagen. Prueba con “Guardar postal como PDF”.")}</p>}
                   </div>
                 </div>
               ) : (
                 <div className="buzon-vacio flex-1">
                   <span className="postal-vacia-sello" aria-hidden="true">
                     <SelloPostal sello={sello} />
-                    <small>Polo Norte</small>
+                    <small>{t("Polo Norte")}</small>
                   </span>
-                  <p>Aún no has recibido una postal de Santa. ¡Envía tu carta y espera la respuesta de Papá Noel!</p>
-                  <button type="button" className="sello-boton" onClick={() => setVista("mesa")}>Abrir la mesa de correspondencia</button>
+                  <p>{t("Aún no has recibido una postal de Santa. ¡Envía tu carta y espera la respuesta de Papá Noel!")}</p>
+                  <button type="button" className="sello-boton" onClick={() => setVista("mesa")}>{t("Abrir la mesa de correspondencia")}</button>
                 </div>
               )}
             </div>
@@ -795,13 +798,13 @@ export default function Home() {
             <div className="archivo-cartas grid grid-cols-1 gap-4 md:grid-cols-2">
               {cargandoRecientes && cartasRecientes.length === 0 ? (
                 <p className="py-8 text-center text-sm text-[#e9dcc0]">
-                  Cargando cartas recientes...
+                  {t("Cargando cartas recientes...")}
                 </p>
               ) : cartasRecientes.length === 0 ? (
                 <div className="buzon-vacio">
                   <span className="buzon-vacio-sello" aria-hidden="true">📮</span>
-                  <p>Aún no han llegado cartas esta noche. ¡Sé el primero en escribirle a Santa!</p>
-                  <button type="button" className="sello-boton" onClick={() => setVista("mesa")}>Escribir mi carta</button>
+                  <p>{t("Aún no han llegado cartas esta noche. ¡Sé el primero en escribirle a Santa!")}</p>
+                  <button type="button" className="sello-boton" onClick={() => setVista("mesa")}>{t("Escribir mi carta")}</button>
                 </div>
               ) : (
                 cartasRecientes.map((item) => (

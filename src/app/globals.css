@@ -342,9 +342,10 @@ main > section {background-color:#fffbef;}
 .game-hud {position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:clamp(.7rem,2vw,2rem);color:#fff3d3;background:linear-gradient(#191623bb,transparent);gap:.4rem}
 .game-hud strong,.game-title small {font: bold clamp(.66rem,1.3vw,.9rem) monospace;letter-spacing:.12em;text-transform:uppercase}
 .game-hud button,.game-title button,.close-panel {cursor:pointer;border:1px solid #f0c99988;border-radius:2rem;padding:.65rem 1rem;background:#251f23da;color:#fff0ce;backdrop-filter:blur(12px)}
-.game-hud div {display:flex;gap:.4rem}
+.game-hud > div {display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
 .game-title {position:absolute;bottom:0;width:100%;text-align:center;color:#fff1cb;padding:5rem 1rem min(7vh,5rem);background:linear-gradient(transparent,#18141bea 85%)}
-.game-title h1 {font:normal clamp(2.6rem,7vw,6rem)/1 Georgia;margin:.45rem 0 1.3rem;letter-spacing:-.055em}
+.game-title h1 {font:normal clamp(2.6rem,7vw,6rem)/1.18 Georgia;margin:.45rem 0 1.3rem;letter-spacing:-.025em;word-spacing:.04em;padding:0 .08em .1em;text-wrap:balance}
+:lang(en-US) .game-title h1 {font-size:clamp(2.85rem,8vw,6.75rem);letter-spacing:0;word-spacing:.1em}
 .game-title button {background:#ffd99e;color:#452b26;font-weight:bold}
 .game-panels {position:absolute;right:clamp(.6rem,2vw,2rem);top:4.8rem;width:min(27rem,calc(100% - 1.2rem))}
 .game-panels section {max-height:calc(100dvh - 6rem);overflow:auto;background:#fff4dfee;border:1px solid #e0bd88;border-radius:1rem;padding:1.4rem;backdrop-filter:blur(14px);animation:polar-panel .35s ease-out}
