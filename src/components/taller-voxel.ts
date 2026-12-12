@@ -11,7 +11,8 @@ export function montarTaller(host: HTMLElement) {
   const renderer = new T.WebGLRenderer({ antialias: false });
   const escena = new T.Scene();
   escena.background = new T.Color("#253751");
-  const camara = new T.PerspectiveCamera(43, 1, .1, 60);
+  escena.fog = new T.Fog("#253751", 38, 115);
+  const camara = new T.PerspectiveCamera(43, 1, .1, 130);
   const cubo = new T.BoxGeometry();
   const materiales = new Map<string, T.MeshLambertMaterial | T.MeshBasicMaterial>();
 
@@ -275,13 +276,11 @@ export function montarTaller(host: HTMLElement) {
       bloque(escena,x,1.55+j*1.05,z,w*.94,.18,w*.94,"#e6eee7");
     }
   }
-  for(let i=0;i<15;i++) bloque(escena,-1,-.04,15+i*.28,4,.22,.26,"#b99777");
-  for(let i=0;i<74;i++) bloque(escena,Math.sin(i*63)*34,7+i*19%18,-18,.09,.09,.09,crema,true);
-  for(let i=0;i<29;i++) bloque(escena,i-14,8+Math.sin(i*.23)*1.3,-15,.99,1+Math.sin(i*.31)*.6,.1,i%3?"#538f94":"#65979d");
   const flakes = Array.from({length:95},(_,i)=>bloque(escena,Math.sin(i*38)*15,0,8+i*19%22,.055,.055,.055,crema,true));
   const sparks = Array.from({length:28},()=>bloque(escena,0,0,0,.09,.09,.09,oro,true));
   const smoke = Array.from({length:12},()=>bloque(escena,0,0,0,.5,.4,.5,"#9c98a1"));
   bloque(escena,4,6.8,0,1,1.3,1,"#935e50");
+  bloque(escena,4,7.5,0,1.12,.16,1.12,"#f4f7fb");
 
   // ---- Escenografía exterior y animada --------------------------------------
   const extras: (T.Material | T.BufferGeometry | T.Texture)[] = [];
@@ -300,6 +299,68 @@ export function montarTaller(host: HTMLElement) {
     bloque(c, 0, lado / 2, 0, lado * .16, lado * 1.04, lado * 1.04, cinta);
     return c;
   }
+
+  // Cielo estrellado lejano (sin niebla)
+  const matEstrella = new T.MeshBasicMaterial({ color: crema, fog: false });
+  extras.push(matEstrella);
+  for (let i = 0; i < 110; i++) {
+    const e = new T.Mesh(cubo, matEstrella);
+    const lado = i % 6 === 0 ? .2 : .12;
+    e.scale.setScalar(lado);
+    e.position.set(Math.sin(i * 63) * 55, 7 + (i * 19 % 23), -34 - (i % 5));
+    escena.add(e);
+  }
+
+  // Cordillera voxel con picos nevados en el horizonte
+  const roca = ["#3b4f63", "#44596e", "#34475a", "#4a6075"];
+  function montana(x: number, z: number, alto: number, base: number) {
+    const capas = Math.max(4, Math.round(alto / .75));
+    const h = alto / capas;
+    for (let k = 0; k < capas; k++) {
+      const f = k / capas;
+      const ancho = base * (1 - f * .9);
+      const nevada = f > .6 || (f > .45 && k % 2 === 0);
+      bloque(escena, x + Math.sin(k * 1.7 + x) * .3 * (1 - f), -.18 + h * (k + .5), z, ancho, h + .02, ancho * .65,
+        nevada ? (k % 2 ? "#eef3f8" : "#dce6ef") : roca[(k + Math.abs(Math.round(x))) % roca.length]);
+    }
+  }
+  for (let i = 0; i < 13; i++) montana(-54 + i * 9 + (i % 2) * 1.5, -24 - (i % 3) * 1.5, 9 + (i * 37 % 6), 11 + (i % 3) * 2);
+  for (let i = 0; i < 12; i++) montana(-48 + i * 9 + 4, -19.5, 4.5 + (i * 23 % 4), 8 + (i % 2) * 2);
+
+  // Camino de losas nevadas: entrada del taller → escritorio del mensajero, y ramal al trineo
+  function losa(x: number, z: number, i: number) {
+    const g = grupo(fuera, x, .03, z);
+    g.rotation.y = Math.sin(i * 2.3) * .5;
+    const ancho = .8 + (i * 7 % 3) * .12, fondo = .6 + (i * 5 % 3) * .1;
+    bloque(g, 0, 0, 0, ancho, .1, fondo, i % 3 ? "#8d8a91" : "#a09ba3");
+    bloque(g, (i % 2 ? .12 : -.1), .06, (i % 3 - 1) * .08, ancho * .55, .05, fondo * .5, "#f4f7fb");
+  }
+  const tramos: [number, number, number, number][] = [[1.1, 11.6, -3.2, 22.2], [1.6, 12.4, 4.6, 13.6]];
+  let nLosa = 0;
+  for (const [x0, z0, x1, z1] of tramos) {
+    const pasos = Math.round(Math.hypot(x1 - x0, z1 - z0) / .95);
+    for (let k = 0; k <= pasos; k++) {
+      const t = k / pasos;
+      losa(x0 + (x1 - x0) * t + Math.sin(k * 1.3) * .15, z0 + (z1 - z0) * t, nLosa++);
+    }
+  }
+
+  // Poste del Polo Norte rayado con esfera dorada
+  const poste = grupo(fuera, -5.3, 0, 17.4);
+  for (let i = 0; i < 12; i++) bloque(poste, 0, .15 + i * .3, 0, .32, .3, .32, i % 2 ? "#f8f4e8" : "#c9323b");
+  bloque(poste, 0, .05, 0, .6, .1, .6, "#f4f7fb");
+  const geoEsfera = new T.SphereGeometry(.3, 16, 12);
+  const matEsfera = new T.MeshBasicMaterial({ color: "#ffd36b" });
+  const halo = traslucido("#ffcf6a", .22);
+  halo.blending = T.AdditiveBlending;
+  extras.push(geoEsfera, matEsfera);
+  const esfera = new T.Mesh(geoEsfera, matEsfera);
+  esfera.position.y = 3.95;
+  poste.add(esfera);
+  const haloEsfera = new T.Mesh(geoEsfera, halo);
+  haloEsfera.position.y = 3.95;
+  haloEsfera.scale.setScalar(1.7);
+  poste.add(haloEsfera);
 
   // Trineo y renos: agrupados y llevados hacia el fondo, al claro de la derecha
   const caravana = grupo(fuera, 1.2, 0, -7);
@@ -378,6 +439,22 @@ export function montarTaller(host: HTMLElement) {
   cajaRegalo(trineo, .22, 1.5, -.05, .34, rojo, oro);
   cajaRegalo(caravana, 8.1, 0, 19.3, .5, "#477765", oro);
   cajaRegalo(caravana, 8.7, 0, 22.9, .6, "#345874", crema);
+  for (const [x, z, giro] of [[11.3, 19.4, .3], [11.5, 22.7, -.4]]) {
+    const pila = grupo(caravana, x, 0, z);
+    pila.rotation.y = giro;
+    cajaRegalo(pila, 0, 0, 0, .62, rojo, oro);
+    cajaRegalo(pila, .55, 0, .15, .48, verde, crema);
+    cajaRegalo(pila, .15, .62, .05, .4, "#345874", oro);
+    cajaRegalo(pila, .2, 1.02, .05, .26, "#a74e42", crema);
+  }
+  const matDestello = traslucido("#ffd98a", .85);
+  matDestello.blending = T.AdditiveBlending;
+  const destellosTrineo = Array.from({ length: 14 }, (_, i) => {
+    const m = new T.Mesh(cubo, matDestello);
+    m.position.set(8 + (i * 7 % 9) * .5, .5 + (i * 5 % 7) * .32, 18.8 + (i * 11 % 9) * .55);
+    caravana.add(m);
+    return m;
+  });
 
   // Dos faroles delgados a los lados exteriores de la entrada, con luz puntual cálida
   const lucesFarol: T.PointLight[] = [];
@@ -413,20 +490,21 @@ export function montarTaller(host: HTMLElement) {
   for (const x of [-1.05, 1.05]) bloque(rotulo, x, 1.2, 0, .22, 2.4, .22, madera);
   bloque(rotulo, 0, 2.15, 0, 2.9, 1.05, .18, "#5b3826");
   bloque(rotulo, 0, 2.72, 0, 3, .16, .24, nevado);
+  // El lienzo tiene la misma proporción que la placa (2.75 × .95) para que el texto no se estire.
   const lienzo = document.createElement("canvas");
-  lienzo.width = 256; lienzo.height = 96;
+  lienzo.width = 512; lienzo.height = 177;
   const pincel = lienzo.getContext("2d");
   if (pincel) {
-    pincel.fillStyle = "#d9a867"; pincel.fillRect(0, 0, 256, 96);
-    pincel.strokeStyle = "#8a5a35"; pincel.lineWidth = 6; pincel.strokeRect(5, 5, 246, 86);
+    pincel.fillStyle = "#d9a867"; pincel.fillRect(0, 0, 512, 177);
+    pincel.strokeStyle = "#8a5a35"; pincel.lineWidth = 10; pincel.strokeRect(8, 8, 496, 161);
     pincel.fillStyle = "#7a1f27";
     pincel.textAlign = "center"; pincel.textBaseline = "middle";
-    let tam = 38;
+    let tam = 72;
     do pincel.font = `bold ${tam}px Georgia, serif`;
-    while (pincel.measureText("POLO NORTE").width > 196 && (tam -= 2) > 18);
-    pincel.fillText("POLO NORTE", 128, 40);
-    pincel.fillStyle = "#31604a"; pincel.font = "bold 20px Georgia, serif";
-    pincel.fillText("✦ Taller de Santa ✦", 128, 74);
+    while (pincel.measureText("POLO NORTE").width > 400 && (tam -= 2) > 30);
+    pincel.fillText("POLO NORTE", 256, 74);
+    pincel.fillStyle = "#31604a"; pincel.font = "bold 30px Georgia, serif";
+    pincel.fillText("✦ Taller de Santa ✦", 256, 132);
   }
   const textoRotulo = new T.CanvasTexture(lienzo);
   textoRotulo.magFilter = T.NearestFilter;
@@ -464,15 +542,62 @@ export function montarTaller(host: HTMLElement) {
     if (i % 4 === 2) bombillas.push(bloque(sala, x, y - .11, 10.62, .07, .09, .07, ["#ff3b3b", "#ffc94a", "#fff1c8"][(i >> 2) % 3], true));
   }
 
-  // Aurora boreal voxel
-  const matsAurora = [traslucido("#5fffb0", .36), traslucido("#4ac7d8", .3), traslucido("#9a7bff", .26)];
-  const aurora = Array.from({ length: 52 * 3 }, (_, n) => {
-    const i = Math.floor(n / 3), j = n % 3;
-    const m = new T.Mesh(cubo, matsAurora[j]);
-    m.position.z = -16.5;
-    escena.add(m);
-    return { m, i, j };
+  // Nieve acumulada sobre el techo y carámbanos en el borde frontal
+  bloque(sala, 0, 6.33, 2.75, 16.1, .14, 15.6, "#f4f7fb");
+  for (let i = 0; i < 26; i++) {
+    const x = -7.85 + i * .63;
+    bloque(sala, x, 6.42 + (i * 7 % 3) * .04, 10.42, .66, .12 + (i * 5 % 3) * .05, .32, i % 2 ? "#ffffff" : "#e8eff6");
+  }
+  for (let i = 0; i < 25; i++) {
+    const x = -7.52 + i * .64;
+    const largo = .16 + (i * 7 % 5) * .07;
+    bloque(sala, x, 5.99 - largo / 2, 10.68, .07, largo, .07, "#d5ecff", true);
+    bloque(sala, x, 5.99 - largo - .02, 10.68, .035, .05, .035, "#f2fbff", true);
+  }
+
+  // Aurora boreal: cortinas de luz ondulantes con degradado y mezcla aditiva
+  const geoAurora = new T.PlaneGeometry(80, 10, 160, 1);
+  extras.push(geoAurora);
+  const cortinas = ([["#2dffa0", 0, 0, 13], ["#2fd9e0", 2.1, -2, 14.2], ["#a68bff", 4.3, -4, 15.6]] as const).map(([color, fase, dz, y]) => {
+    const m = new T.ShaderMaterial({
+      uniforms: { uTiempo: { value: 0 }, uFase: { value: fase }, uColor: { value: new T.Color(color) } },
+      vertexShader: `
+        uniform float uTiempo; uniform float uFase; varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          p.z += sin(p.x * .11 + uTiempo * .35 + uFase) * 1.6 + sin(p.x * .047 - uTiempo * .18 + uFase * 1.7) * 2.2;
+          p.y += sin(p.x * .08 + uTiempo * .25 + uFase) * .9;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+        }`,
+      fragmentShader: `
+        uniform float uTiempo; uniform float uFase; uniform vec3 uColor; varying vec2 vUv;
+        void main() {
+          float vertical = smoothstep(0., .3, vUv.y) * (1. - smoothstep(.45, 1., vUv.y));
+          float rayos = .55 + .45 * sin(vUv.x * 90. + sin(vUv.x * 13. + uTiempo * .6 + uFase) * 3.);
+          float bordes = smoothstep(0., .12, vUv.x) * (1. - smoothstep(.88, 1., vUv.x));
+          float pulso = .75 + .25 * sin(uTiempo * .5 + uFase + vUv.x * 6.);
+          vec3 c = mix(uColor, vec3(.85, 1., .95), (1. - vUv.y) * .25);
+          gl_FragColor = vec4(c, vertical * rayos * bordes * pulso * .55);
+          #include <colorspace_fragment>
+        }`,
+      transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+    });
+    extras.push(m);
+    const cortina = new T.Mesh(geoAurora, m);
+    cortina.position.set(-4, y, -28 + dz);
+    escena.add(cortina);
+    return m;
   });
+
+  // Estrella fugaz ocasional
+  const matFugaz = new T.MeshBasicMaterial({ color: "#fffbe8", transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false });
+  extras.push(matFugaz);
+  const fugaz = new T.Mesh(cubo, matFugaz);
+  fugaz.scale.set(2.6, .07, .07);
+  fugaz.rotation.z = -Math.atan2(5, 14);
+  fugaz.visible = false;
+  escena.add(fugaz);
 
   // Trenecito de juguete alrededor del árbol
   const centroArbol = { x: 5.35, z: -2.43 }, radioVia = 1.75;
@@ -534,12 +659,15 @@ export function montarTaller(host: HTMLElement) {
       b.scale.set(.07 * k, .09 * k, .07 * k);
     });
     lucesArbol.forEach((b, i) => b.scale.setScalar(.13 * (.7 + .6 * Math.max(0, Math.sin(a * 3 + i * 1.7)))));
-    aurora.forEach(({ m, i, j }) => {
-      m.position.x = -26 + i;
-      m.position.y = 10.4 + j * 1.25 + Math.sin(i * .3 + a * .4) * 1.1 + Math.sin(i * .11 - a * .22) * .8;
-      m.scale.set(1.04, 1.4 + Math.sin(i * .5 + a * .7 + j) * .4, .1);
-    });
-    matsAurora.forEach((m, j) => { m.opacity = [.36, .3, .26][j] + Math.sin(a * .5 + j * 2) * .08; });
+    cortinas.forEach((m) => { m.uniforms.uTiempo.value = a; });
+    const ciclo = 11, vuelta = Math.floor(a / ciclo), f = (a % ciclo) / 1.1;
+    fugaz.visible = a > 0 && f < 1;
+    if (fugaz.visible) {
+      fugaz.position.set(-24 + (vuelta * 37 % 30) + f * 14, 18 + (vuelta * 13 % 5) - f * 5, -30);
+      matFugaz.opacity = Math.sin(f * Math.PI) * .9;
+    }
+    halo.opacity = .16 + .08 * Math.sin(a * 2.2);
+    destellosTrineo.forEach((d, i) => d.scale.setScalar(.12 * Math.max(0, Math.sin(a * 1.8 + i * 2.1))));
     tren.forEach((v, k) => {
       const ang = a * 1.1 - k * .42;
       v.position.set(centroArbol.x + Math.cos(ang) * radioVia, .12, centroArbol.z + Math.sin(ang) * radioVia);
