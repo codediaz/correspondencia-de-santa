@@ -1,12 +1,23 @@
 import { useLanguage } from "@/components/language";
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 
 export type TallerPolarHandle = { entregar: (recibir: () => void) => Promise<void> };
+
+function reservaDeRecursos() {
+  type Crear = typeof import("./taller-voxel").crearRecursosTaller;
+  let compartidos: ReturnType<Crear> | undefined;
+  return {
+    obtener: (crear: Crear) => compartidos ??= crear(),
+    liberar() { compartidos?.liberar(); compartidos = undefined; },
+  };
+}
 
 export function TallerPolar({ ref }: { ref: Ref<TallerPolarHandle> }) {
   const { locale, t } = useLanguage();
   const host = useRef<HTMLDivElement>(null);
   const taller = useRef<ReturnType<typeof import("./taller-voxel").montarTaller>>(null);
+  // Carga diferida de Three.js. La geometría y la paleta sobreviven al cambio de idioma.
+  const recursos = useMemo(() => reservaDeRecursos(), []);
   // La pantalla de carga se desvanece en cuanto la escena 3D dibuja su primer fotograma.
   const [lista, setLista] = useState(false);
 
@@ -21,8 +32,8 @@ export function TallerPolar({ ref }: { ref: Ref<TallerPolarHandle> }) {
     const marcarLista = () => { if (activo) setLista(true); };
     // Respaldo: si algo tarda demasiado, no dejamos la pantalla de carga para siempre.
     const respaldo = setTimeout(marcarLista, 15000);
-    import("./taller-voxel").then(({ montarTaller }) => {
-      if (activo) taller.current = montarTaller(node, marcarLista, locale);
+    import("./taller-voxel").then(({ montarTaller, crearRecursosTaller }) => {
+      if (activo) taller.current = montarTaller(node, recursos.obtener(crearRecursosTaller), marcarLista, locale);
     }).catch(() => {
       // La carta y la postal siguen disponibles si WebGL no se puede iniciar.
       marcarLista();
@@ -33,7 +44,9 @@ export function TallerPolar({ ref }: { ref: Ref<TallerPolarHandle> }) {
       taller.current?.limpiar();
       taller.current = null;
     };
-  }, [locale]);
+  }, [locale, recursos]);
+
+  useEffect(() => () => recursos.liberar(), [recursos]);
 
   return (
     <figure className="taller-polar" aria-label={t("Taller de Santa Claus")}>

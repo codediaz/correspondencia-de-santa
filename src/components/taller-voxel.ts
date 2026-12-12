@@ -8,25 +8,14 @@ const verde = "#31885d";
 const madera = "#76452f";
 const piel = "#ffbd92";
 
-/** `alListo` se llama una sola vez, tras dibujar el primer fotograma (equivalente al onCreated de un Canvas 3D). */
 import { translate, type Locale } from "@/lib/locale";
 
-export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Locale = "es") {
-  const renderer = crearRenderVoxel();
-  const escena = new T.Scene();
-  escena.background = new T.Color("#253751");
-  escena.fog = new T.Fog("#253751", 38, 115);
-  const camara = new T.PerspectiveCamera(43, 1, .1, 130);
+export function crearRecursosTaller() {
   const cubo = new T.BoxGeometry();
   const materiales = new Map<string, T.MeshLambertMaterial | T.MeshBasicMaterial>();
 
   const superficies = superficiesVoxel();
-  const extras: (T.Material | T.BufferGeometry | T.Texture)[] = Object.values(superficies);
-
-  function bloque(
-    padre: T.Object3D, x: number, y: number, z: number,
-    ancho: number, alto: number, fondo: number, color: string, brillante = false, superficie?: keyof typeof superficies,
-  ) {
+  function materialDe(color: string, brillante = false, superficie?: keyof typeof superficies) {
     const clave = (brillante ? color + "*" : color) + (superficie ?? "");
     let material = materiales.get(clave);
     if (!material) {
@@ -34,6 +23,47 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
       if (superficie) material.map = superficies[superficie];
       materiales.set(clave, material);
     }
+    return material;
+  }
+  return { cubo, materialDe, liberar() {
+    cubo.dispose();
+    materiales.forEach(material => material.dispose());
+    Object.values(superficies).forEach(textura => textura.dispose());
+  } };
+}
+
+/** `alListo` se llama una sola vez, tras dibujar el primer fotograma (equivalente al onCreated de un Canvas 3D). */
+export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crearRecursosTaller>, alListo?: () => void, locale: Locale = "es") {
+  const renderer = crearRenderVoxel();
+  const escena = new T.Scene();
+  escena.background = new T.Color("#253751");
+  escena.fog = new T.Fog("#253751", 38, 115);
+  const camara = new T.PerspectiveCamera(43, 1, .1, 130);
+  const { cubo, materialDe } = recursos;
+  const extras: (T.Material | T.BufferGeometry | T.Texture)[] = [];
+  const mallasInstanciadas: T.InstancedMesh[] = [];
+  const matrizParticula = new T.Matrix4();
+
+  function particulas(padre: T.Object3D, cantidad: number, color: string) {
+    const lote = new T.InstancedMesh(cubo, materialDe(color, true), cantidad);
+    lote.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    // El lote cambia de posición cada fotograma, incluidos los destellos de entrega.
+    lote.frustumCulled = false;
+    padre.add(lote);
+    mallasInstanciadas.push(lote);
+    return lote;
+  }
+
+  function situarParticula(lote: T.InstancedMesh, indice: number, x: number, y: number, z: number, lado: number) {
+    matrizParticula.makeScale(lado, lado, lado).setPosition(x, y, z);
+    lote.setMatrixAt(indice, matrizParticula);
+  }
+
+  function bloque(
+    padre: T.Object3D, x: number, y: number, z: number,
+    ancho: number, alto: number, fondo: number, color: string, brillante = false, superficie?: keyof ReturnType<typeof superficiesVoxel>,
+  ) {
+    const material = materialDe(color, brillante, superficie);
     const pieza = new T.Mesh(cubo, material);
     pieza.position.set(x, y, z);
     pieza.scale.set(ancho, alto, fondo);
@@ -101,8 +131,10 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
     const x = (i * 31 % 113) / 113 * 7 - 3.5;
     const y = (i * 53 % 109) / 109 * 5;
     const lado = i % 4 === 0 ? .071 : .045;
-    return { x, y, pieza: bloque(exterior, x, y, (i % 7) * .38, lado, lado, lado, "#daeaf4", true) };
+    return { x, y, z: (i % 7) * .38, lado };
   });
+
+  const coposVentana = particulas(exterior, nieve.length, "#daeaf4");
 
   const chimenea = grupo(sala, -4.85, 0, -3.49);
   bloque(chimenea, 0, .13, .39, 3.1, .26, 1.66, "#795352");
@@ -279,8 +311,11 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   suelo.material = matSuelo;
   const matMonticulo = new T.MeshLambertMaterial({ color: "#f4f9ff", emissive: "#2b3a52" });
   const extrasSuelo: T.Material[] = [matSuelo, matMonticulo];
-  const flakes = Array.from({length:95},(_,i)=>bloque(escena,Math.sin(i*38)*15,0,8+i*19%22,.055,.055,.055,crema,true));
-  const sparks = Array.from({length:28},()=>bloque(escena,0,0,0,.09,.09,.09,oro,true));
+  const coposAldea = particulas(escena, 95, crema);
+  const origenCopos = Array.from({ length: coposAldea.count }, (_, i) => ({
+    x: Math.sin(i * 38) * 15, y: i * 3.71, z: 8 + i * 19 % 22,
+  }));
+  const chispasEntrega = particulas(escena, 28, oro);
   function cuboHumo() {
     const pieza = new T.Mesh(cubo, traslucido("#b4b1ba", .52));
     escena.add(pieza);
@@ -699,15 +734,16 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
       claros.push([x, z, 1.4]);
     }
   }
+  const cercas = grupo(fuera, 0, 0, 0);
   function cerca(x0: number, z0: number, x1: number, z1: number) {
     const largo = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(largo / 1.1)), ang = Math.atan2(x1 - x0, z1 - z0);
     for (let k = 0; k <= n; k++) {
       const t = k / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
-      bloque(fuera, x, .35, z, .14, .7, .14, "#6b4530");
-      bloque(fuera, x, .74, z, .19, .08, .19, "#f4f9ff");
+      bloque(cercas, x, .35, z, .14, .7, .14, "#6b4530");
+      bloque(cercas, x, .74, z, .19, .08, .19, "#f4f9ff");
     }
-    for (const y of [.3, .58]) bloque(fuera, (x0 + x1) / 2, y, (z0 + z1) / 2, .07, .09, largo, "#7a5035").rotation.y = ang;
-    bloque(fuera, (x0 + x1) / 2, .65, (z0 + z1) / 2, .1, .04, largo, "#f4f9ff").rotation.y = ang;
+    for (const y of [.3, .58]) bloque(cercas, (x0 + x1) / 2, y, (z0 + z1) / 2, .07, .09, largo, "#7a5035").rotation.y = ang;
+    bloque(cercas, (x0 + x1) / 2, .65, (z0 + z1) / 2, .1, .04, largo, "#f4f9ff").rotation.y = ang;
     claros.push([(x0 + x1) / 2, (z0 + z1) / 2, largo / 2 + .8]);
   }
 
@@ -1454,6 +1490,23 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
 
 
 
+  // Todos los postes y travesaños comparten el sistema de coordenadas de la cerca.
+  const matricesCerca = new Map<T.Material, T.Matrix4[]>();
+  for (const pieza of cercas.children) {
+    if (!(pieza instanceof T.Mesh)) continue;
+    pieza.updateMatrix();
+    const matrices = matricesCerca.get(pieza.material);
+    if (matrices) matrices.push(pieza.matrix);
+    else matricesCerca.set(pieza.material, [pieza.matrix]);
+  }
+  cercas.clear();
+  for (const [material, matrices] of matricesCerca) {
+    const lote = new T.InstancedMesh(cubo, material, matrices.length);
+    matrices.forEach((matriz, i) => lote.setMatrixAt(i, matriz));
+    lote.computeBoundingSphere();
+    cercas.add(lote);
+    mallasInstanciadas.push(lote);
+  }
   // Más duendes yendo y viniendo
   // Desde el corral del establo, saliendo por la puerta de la cerca, hasta las pilas de regalos.
   duendeAndante(new T.Vector3(12, .05, 1.2), new T.Vector3(14.1, .05, 7.6), "#8e5751", 14, 5);
@@ -1485,11 +1538,6 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   // y nieve en las puntas. Dos plantillas instanciadas para que cientos de bloques cuesten pocas llamadas.
   type PiezaPino = { matriz: T.Matrix4; material: T.Material };
   const ejeY = new T.Vector3(0, 1, 0);
-  function materialDe(color: string) {
-    let m = materiales.get(color);
-    if (!m) { m = new T.MeshLambertMaterial({ color }); materiales.set(color, m); }
-    return m;
-  }
   function plantillaPino(semilla: number, niveles: number): PiezaPino[] {
     const piezas: PiezaPino[] = [];
     const pieza = (x: number, y: number, z: number, w: number, h: number, d: number, material: T.Material, ry = 0) =>
@@ -1516,7 +1564,6 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   }
   const plantillasPino = [plantillaPino(0, 6), plantillaPino(2.3, 7)];
   const pinos: T.Matrix4[][] = [[], []];
-  const mallasInstanciadas: T.InstancedMesh[] = [];
   function abeto(x: number, z: number, e: number) {
     const semilla = Math.abs(Math.sin(x * 12.9898 + z * 78.233));
     const escala = e * (.92 + semilla * .16);
@@ -1540,6 +1587,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
         for (const arbol of pinos[v]) for (const local of matrices)
           malla.setMatrixAt(indice++, total.multiplyMatrices(arbol, local));
         malla.instanceMatrix.needsUpdate = true;
+        malla.castShadow = true;
         malla.computeBoundingSphere();
         escena.add(malla);
         mallasInstanciadas.push(malla);
@@ -2220,7 +2268,6 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   for (const edificio of [...edificiosFijos, torre, establo, estacion]) edificio.traverse(obj => {
     if (obj instanceof T.Mesh && obj.material instanceof T.MeshLambertMaterial) obj.castShadow = true;
   });
-  for (const pino of mallasInstanciadas) pino.castShadow = true;
   suelo.receiveShadow = true;
   escena.add(luz);
   const luzVentana = new T.DirectionalLight("#a0c8ff", .62);
@@ -2408,10 +2455,11 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
       pisadaMensajero = pisada;
     }
 
-    for (const { pieza, x, y } of nieve) {
-      pieza.position.x = x + Math.sin(ambiente * .85 + y) * .19;
-      pieza.position.y = 1.78 + ((y - ambiente * .49) % 5 + 5) % 5;
-    }
+    nieve.forEach(({ x, y, z, lado }, i) => {
+      situarParticula(coposVentana, i, x + Math.sin(ambiente * .85 + y) * .19,
+        1.78 + T.MathUtils.euclideanModulo(y - ambiente * .49, 5), z, lado);
+    });
+    coposVentana.instanceMatrix.needsUpdate = true;
     luzFuego.intensity = fuego.animar(ambiente);
 
     duende.raiz.position.x = T.MathUtils.lerp(-3.65, 1.32, avance-regreso);
@@ -2623,7 +2671,11 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
     ayudante.brazos[1].rotation.x = -.29 + Math.sin(ambiente * 2.1) * .19;
 
     duende.raiz.position.y=.05+Math.abs(Math.sin(ambiente*(andando?12:2)))*(.06+andando*.12);
-    flakes.forEach((f,i)=>{f.position.y=((i*3.71-ambiente*.65)%10+10)%10;f.position.x=Math.sin(i*38)*15+Math.sin(ambiente*.6+i)*.5});
+    origenCopos.forEach(({ x, y, z }, i) => {
+      situarParticula(coposAldea, i, x + Math.sin(ambiente * .6 + i) * .5,
+        T.MathUtils.euclideanModulo(y - ambiente * .65, 10), z, .055);
+    });
+    coposAldea.instanceMatrix.needsUpdate = true;
     smoke.forEach((p, i) => {
       const k = (ambiente * .19 + i / smoke.length) % 1;
       p.position.set(4.2 + k + Math.sin(k * 7 + i) * .14, 10.55 + k * 3.2, Math.sin(i + k * 4) * .12);
@@ -2631,7 +2683,16 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
       p.material.opacity = .55 * (1 - k);
     });
     animarMundo(ambiente);
-    sparks.forEach((p,i)=>{const r=(t-4.2)*2;p.visible=!!terminar&&r>0;p.position.set(2.55+Math.cos(i*8)*r,2+r*(1+i%4*.3)-r*r*.28,10.2+Math.sin(i*8)*r)});
+    const radioChispas = (t - 4.2) * 2;
+    chispasEntrega.visible = !!terminar && radioChispas > 0;
+    if (chispasEntrega.visible) {
+      for (let i = 0; i < chispasEntrega.count; i++) {
+        situarParticula(chispasEntrega, i, 2.55 + Math.cos(i * 8) * radioChispas,
+          2 + radioChispas * (1 + i % 4 * .3) - radioChispas ** 2 * .28,
+          10.2 + Math.sin(i * 8) * radioChispas, .09);
+      }
+      chispasEntrega.instanceMatrix.needsUpdate = true;
+    }
     sobre.scale.setScalar(1.5+toma*.9);
     haloSobre.visible = toma < .05;
     matHaloSobre.opacity = .14 + .1 * Math.sin(ambiente * 2.2);
@@ -2822,9 +2883,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
       renderer.domElement.removeEventListener("webglcontextlost", alPerderContexto);
       omitirEntrega();
       cancelAnimationFrame(frame);
-      cubo.dispose();
       extras.forEach((e) => e.dispose());
-      materiales.forEach((material) => material.dispose());
       mallasInstanciadas.forEach((m) => m.dispose());
       luz.shadow.dispose();
       renderer.dispose();
