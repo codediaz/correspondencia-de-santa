@@ -252,8 +252,57 @@ export default function Home() {
     };
   }, [locale, sonido]);
 
+  const vozActual = useRef<HTMLAudioElement | null>(null);
+  const textoPostalRef = useRef<string>("");
+  const vozCache = useRef<Map<string, Promise<string | null>>>(new Map());
+
+  function detenerVoz() {
+    if (vozActual.current) {
+      vozActual.current.pause();
+      vozActual.current.src = "";
+      vozActual.current = null;
+    }
+  }
+
+  function precargarVozSanta(texto: string): Promise<string | null> {
+    const clave = `${locale}:${texto}`;
+    const existente = vozCache.current.get(clave);
+    if (existente) return existente;
+
+    const promesa = fetch("/api/carta/voz", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ texto, locale }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        return URL.createObjectURL(blob);
+      })
+      .catch(() => null);
+
+    vozCache.current.set(clave, promesa);
+    return promesa;
+  }
+
+  async function reproducirVozSanta(texto: string) {
+    if (!texto.trim()) return;
+    detenerVoz();
+    try {
+      const url = await precargarVozSanta(texto);
+      if (!url) return;
+      const audioEl = new Audio(url);
+      vozActual.current = audioEl;
+      await audioEl.play().catch(() => {});
+    } catch {
+      // Si falla la síntesis de voz, la postal sigue siendo legible sin audio.
+    }
+  }
+
   function reir() {
-    void saludo.current?.reproducir();
+    if (textoPostalRef.current) {
+      void reproducirVozSanta(textoPostalRef.current);
+    }
   }
   useEffect(()=>{
     function mostrarLista() {
@@ -261,7 +310,7 @@ export default function Home() {
     }
     window.addEventListener("santa-en-sillon",mostrarLista);
     window.addEventListener("postal-polar-abierta",reir);
-    return ()=>{window.removeEventListener("santa-en-sillon",mostrarLista);window.removeEventListener("postal-polar-abierta",reir);};
+    return ()=>{window.removeEventListener("santa-en-sillon",mostrarLista);window.removeEventListener("postal-polar-abierta",reir);detenerVoz();};
   },[]);
   function leer() {
     setLectura(n=>n+1);
@@ -343,6 +392,9 @@ export default function Home() {
     return () => window.clearInterval(reloj);
   }, [bloqueoHasta]);
   const [postalActual, setPostalActual] = useState<CartaRecord | null>(null);
+  useEffect(() => {
+    textoPostalRef.current = postalActual?.respuesta ?? "";
+  }, [postalActual]);
   const [cartasRecientes, setCartasRecientes] = useState<CartaRecord[]>([]);
   const [cargandoRecientes, setCargandoRecientes] = useState(false);
   const [tabActiva, setTabActiva] = useState<TabActiva>("recientes");
@@ -364,6 +416,7 @@ export default function Home() {
   // "Ver postal" desde Cartas recientes: llega el sobre y se abre con su animación.
   function verPostal(item: CartaRecord) {
     leer();
+    textoPostalRef.current = item.respuesta;
     setPostalActual(item);
     setTabActiva("postal");
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -486,6 +539,8 @@ export default function Home() {
       setModoEntrega(true);
       setVista("buzon"); setAbierta(true);
       setAbriendo(false);
+      textoPostalRef.current = nuevaCarta.respuesta;
+      void precargarVozSanta(nuevaCarta.respuesta);
       setPostalActual(nuevaCarta);
       // Se muestra al instante y luego se sincroniza con el servidor (cartas de otras personas, sin duplicados).
       setCartasRecientes((prev) => unicas([nuevaCarta, ...prev]));
