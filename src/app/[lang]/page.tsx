@@ -1,7 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/components/language";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { TallerPolar, type TallerPolarHandle } from "@/components/taller-polar";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
@@ -9,7 +9,8 @@ import { SelloPostal } from "@/components/sello-postal";
 import { EstampillaPostal } from "@/components/estampilla-postal";
 import { cx } from "@/utils/cx";
 import { FichaCarta } from "@/components/ficha-carta";
-import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
+import { prepararVoz } from "@/lib/voz-postal";
+import { generarRespuesta, sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
 import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, prepararSaludo, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
 
@@ -65,6 +66,7 @@ const rincones = [
 type TabActiva = "postal" | "recientes";
 const CLAVE_BLOQUEO = "correo-bloqueo-v1";
 /** Reloj leído solo desde manejadores de eventos y efectos (nunca durante el render). */
+const relojEnvio = () => performance.now();
 const marcaDeTiempo = () => Date.now();
 
 /** Quita cartas repetidas (mismo id) conservando el orden: la más reciente primero. */
@@ -252,91 +254,32 @@ export default function Home() {
     };
   }, [locale, sonido]);
 
-  const vozCtx = useRef<AudioContext | null>(null);
-  const vozAbort = useRef<AbortController | null>(null);
-  const textoPostalRef = useRef<string>("");
-
+  const voz = useRef<ReturnType<typeof prepararVoz> | null>(null);
+  const alSellar = useRef<(() => void) | null>(null);
+  const envio = useRef<AbortController | null>(null);
+  const textoPostalRef = useRef("");
   function detenerVoz() {
-    vozAbort.current?.abort();
-    vozAbort.current = null;
-    if (vozCtx.current) {
-      void vozCtx.current.close();
-      vozCtx.current = null;
-    }
+    voz.current?.detener();
+    voz.current = null;
   }
-
-  async function reproducirVozSanta(texto: string) {
-    if (!texto.trim()) return;
+  const reir = useCallback(() => {
+    if (!textoPostalRef.current) return;
     detenerVoz();
-    const ctrl = new AbortController();
-    vozAbort.current = ctrl;
-
-    try {
-      const res = await fetch("/api/carta/voz", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ texto, locale }),
-        signal: ctrl.signal,
-      });
-      if (!res.ok || !res.body) return;
-
-      const ctx = new AudioContext({ sampleRate: 24000 });
-      vozCtx.current = ctx;
-      if (ctx.state === "suspended") await ctx.resume();
-
-      const reader = res.body.getReader();
-      let nextTime = ctx.currentTime;
-      let sobrante = new Uint8Array(0);
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done || ctrl.signal.aborted) break;
-        if (!value || value.length === 0) continue;
-
-        // Combinar con byte sobrante si el chunk anterior tenía longitud impar
-        const combinado = new Uint8Array(sobrante.length + value.length);
-        combinado.set(sobrante, 0);
-        combinado.set(value, sobrante.length);
-
-        const usableBytes = combinado.length - (combinado.length % 2);
-        sobrante = combinado.slice(usableBytes);
-        if (usableBytes === 0) continue;
-
-        const samples = usableBytes / 2;
-        const float32 = new Float32Array(samples);
-        const view = new DataView(combinado.buffer, combinado.byteOffset, usableBytes);
-        for (let i = 0; i < samples; i++) {
-          float32[i] = view.getInt16(i * 2, true) / 32768;
-        }
-
-        const buffer = ctx.createBuffer(1, samples, 24000);
-        buffer.getChannelData(0).set(float32);
-        const source = ctx.createBufferSource();
-        source.buffer = buffer;
-        source.connect(ctx.destination);
-
-        const startAt = Math.max(nextTime, ctx.currentTime);
-        source.start(startAt);
-        nextTime = startAt + buffer.duration;
-      }
-    } catch {
-      // Si se aborta o falla la síntesis de voz, la postal sigue siendo legible sin audio.
-    }
-  }
-
-  function reir() {
-    if (textoPostalRef.current) {
-      void reproducirVozSanta(textoPostalRef.current);
-    }
-  }
+    voz.current = prepararVoz(locale);
+    voz.current.abrir();
+    void voz.current.leer(textoPostalRef.current);
+  }, [locale]);
+  useEffect(() => {
+    if (vista === "inicio") detenerVoz();
+  }, [vista]);
   useEffect(()=>{
     function mostrarLista() {
       setVista(actual => actual === "sentando" ? "buzon" : actual);
     }
     window.addEventListener("santa-en-sillon",mostrarLista);
     window.addEventListener("postal-polar-abierta",reir);
-    return ()=>{window.removeEventListener("santa-en-sillon",mostrarLista);window.removeEventListener("postal-polar-abierta",reir);detenerVoz();};
-  },[]);
+    return ()=>{window.removeEventListener("santa-en-sillon",mostrarLista);window.removeEventListener("postal-polar-abierta",reir);envio.current?.abort();envio.current = null;detenerVoz();};
+  },[reir]);
   function leer() {
     setLectura(n=>n+1);
     if(!audio.current) activar(true);
@@ -426,6 +369,9 @@ export default function Home() {
   // Modo entrega: la postal recién llegada se muestra sola, sin pestañas ni botones del HUD.
   const [modoEntrega, setModoEntrega] = useState(false);
   const enEntrega = modoEntrega && vista === "buzon";
+  useEffect(() => {
+    if (enEntrega && abierta) voz.current?.abrir();
+  }, [enEntrega, abierta]);
 
   function abrirRecientes() {
     setModoEntrega(false);
@@ -518,11 +464,57 @@ export default function Home() {
       return;
     }
 
+    const inicio = relojEnvio();
+    const ctrl = new AbortController();
+    envio.current = ctrl;
+    detenerVoz();
+    voz.current = prepararVoz(locale);
     setEnviando(true);
+    const limite = window.setTimeout(() => ctrl.abort("plazo"), inicio + 2800 - relojEnvio());
+    const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let viaje: number | undefined;
+    const recepcion = new Promise<void>(resolve => {
+      const salir = async () => {
+        if (alSellar.current !== salir || envio.current !== ctrl) return;
+        alSellar.current = null;
+        clearTimeout(viaje);
+        setEntregando(true);
+        setVista("viaje");
+        efecto(ctx => cascabeles(ctx, 4));
+        await taller.current?.entregar();
+        resolve();
+      };
+      alSellar.current = salir;
+      // Si el navegador omite la animación CSS, la entrega sigue adelante.
+      viaje = window.setTimeout(salir, reducir ? 0 : 2000);
+    });
+
+    let registro: CartaRecord = {
+      nombre: nombre.trim(), ciudad: ciudad.trim(), carta: carta.trim(), sello,
+      respuesta: "", fecha: new Date().toISOString(), id: String(marcaDeTiempo()),
+    };
+    let abiertaAhora = false;
+    async function presentar(postal: CartaRecord) {
+      clearTimeout(limite);
+      void voz.current?.leer(postal.respuesta);
+      await recepcion;
+      if (envio.current !== ctrl) return;
+      abiertaAhora = true;
+      setPostalActual(postal);
+      setLectura(0);
+      setModoEntrega(true);
+      setVista("buzon");
+      setAbierta(reducir);
+      setAbriendo(!reducir);
+      setLlegando(!reducir);
+      setTabActiva("postal");
+      requestAnimationFrame(() => document.getElementById("buzon")?.focus({ preventScroll: true }));
+    }
     try {
       const res = await fetch("/api/carta", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept-Language": locale },
+        signal: ctrl.signal,
+        headers: { "Content-Type": "application/json", "Accept-Language": locale, Accept: "application/x-ndjson" },
         body: JSON.stringify({
           sello,
           nombre: nombre.trim(),
@@ -532,7 +524,7 @@ export default function Home() {
         }),
       });
 
-      const data = await res.json();
+      const data = !res.ok ? await res.json() : null;
 
       if (res.status === 429) {
         bloquearFormulario(Number(data?.espera) || 300);
@@ -551,35 +543,49 @@ export default function Home() {
         return;
       }
 
-      const nuevaCarta = data.carta as CartaRecord;
-      // Era la última carta permitida en esta ventana: el formulario queda en pausa hasta que pase la espera.
-      if (Number(data?.espera) > 0) bloquearFormulario(Number(data.espera));
-      setEntregando(true); setVista("viaje"); tono(880,.75);
-      efecto(ctx => cascabeles(ctx, 8));
-      await taller.current?.entregar(() => {
-        reir();
-        [523,659,784,1047].forEach((hz,i)=>tono(hz,.12+i*.15,.018));
-      });
-      setLectura(0);
-      setModoEntrega(true);
-      setVista("buzon"); setAbierta(true);
-      setAbriendo(false);
-      textoPostalRef.current = nuevaCarta.respuesta;
-      setPostalActual(nuevaCarta);
-      // Se muestra al instante y luego se sincroniza con el servidor (cartas de otras personas, sin duplicados).
-      setCartasRecientes((prev) => unicas([nuevaCarta, ...prev]));
+      if (!res.body) throw new Error("Sin flujo");
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let pendiente = "";
+      let completo = false;
+      while (!completo) {
+        const { value, done } = await reader.read();
+        pendiente += value ?? "";
+        const lineas = pendiente.split("\n");
+        pendiente = done ? "" : lineas.pop()!;
+        for (const linea of lineas) {
+          if (!linea.trim()) continue;
+          const evento = JSON.parse(linea);
+          if (evento.inicio || evento.carta) {
+            registro = evento.inicio ?? evento.carta;
+            if (evento.espera > 0) bloquearFormulario(evento.espera);
+          }
+          if (evento.delta) registro = { ...registro, respuesta: registro.respuesta + evento.delta };
+          if (evento.local) registro = { ...registro, respuesta: evento.local };
+          completo = Boolean(evento.fin || evento.carta);
+        }
+        if (done) break;
+      }
+      if (!completo || !registro.respuesta) throw new Error("Flujo incompleto");
+      await presentar(registro);
+      const recibida = registro;
+      setCartasRecientes(prev => unicas([recibida, ...prev]));
       void cargarCartasRecientes();
-      setTabActiva("postal");
       setCarta("");
       setSugerenciaActiva(null);
-      requestAnimationFrame(() => {
-        const buzon = document.getElementById("buzon");
-        buzon?.focus({ preventScroll: true });
-        buzon?.scrollIntoView();
-      });
     } catch {
-      setError("No pudimos conectar con el Polo Norte. Inténtalo de nuevo.");
+      if (ctrl.signal.aborted && ctrl.signal.reason !== "plazo") return;
+      if (process.env.NODE_ENV === "development") console.warn("[Santa] Flujo interrumpido. Usando plantilla local.");
+      await presentar({ ...registro, respuesta: generarRespuesta(registro, locale) });
     } finally {
+      clearTimeout(limite);
+      clearTimeout(viaje);
+      alSellar.current = null;
+      if (!abiertaAhora) {
+        taller.current?.finalizar();
+        setVista("mesa");
+        detenerVoz();
+      }
+      envio.current = null;
       setEntregando(false);
       setEnviando(false);
     }
@@ -606,7 +612,7 @@ export default function Home() {
           <button type="button" disabled={enviando} onClick={switchLanguage} lang={locale === "es" ? "en" : "es"}>{locale === "es" ? "English" : "Español"}</button>
           {!enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setPaso(0);tono(784);}}>{t("？ Guía")}</button>}
           <span className={cx("control-musica", pasos[paso]?.resalta === "sonido" && "resaltado-guia")}>
-          <button onClick={e => {activar(!sonido); e.currentTarget.focus();}} aria-pressed={sonido}>{sonido ? t("♪ Sonido") : t("♪ Silencio")}</button>
+          <button onClick={e => {if (sonido) detenerVoz(); activar(!sonido); e.currentTarget.focus();}} aria-pressed={sonido}>{sonido ? t("♪ Sonido") : t("♪ Silencio")}</button>
           <label className="volumen-musica">{t("Música")} <input type="range" min="0" max="100" value={volumen} aria-label={t("Volumen de la música")} aria-valuetext={volumen+" %"} onChange={e=>setVolumen(Number(e.target.value))} /></label>
           </span>
           {!enEntrega && <button className={cx(pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || vista==="sentando"} onClick={abrirRecientes}>{t("📬 Cartas recientes (")}{cartasRecientes.length})</button>}
@@ -664,6 +670,7 @@ export default function Home() {
             <fieldset disabled={enviando || bloqueado} className={cx("min-w-0", bloqueado && "formulario-bloqueado")}>
               {/* Hoja de papel saliendo del rodillo */}
               <div className="hoja-carta">
+                {enviando && <span aria-hidden="true" className="golpe-lacre" onAnimationEnd={() => alSellar.current?.()}>❄</span>}
                 <div className="cabecera-hoja">
                   <div className="renglones-datos">
                     <Input label={t("Tu nombre")} name="nombre" value={nombre} onChange={v => escribirCampo("nombre", v, setNombre)} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre && t(errores.nombre)} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
@@ -780,7 +787,7 @@ export default function Home() {
           <div className="buzon-scroll">
           {tabActiva === "postal" ? (
             <div className="flex flex-1 flex-col">
-              {enviando ? (
+              {enviando && !enEntrega ? (
                 <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-[#C59B27]/40 bg-[#FDFBF7] p-8 text-center">
                   <p className="animate-bounce text-4xl" aria-hidden="true">
                     🛷
@@ -840,7 +847,9 @@ export default function Home() {
                       <p
                         className="respuesta-postal"
                       >
-                        {postalActual.respuesta}
+                        {enEntrega ? postalActual.respuesta.split(/(\s+)/).map((palabra, i) =>
+                          <span key={i} className="palabra-postal">{palabra}</span>
+                        ) : postalActual.respuesta}
                       </p>
                     </div>
 

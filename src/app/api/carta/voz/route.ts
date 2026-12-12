@@ -44,8 +44,8 @@ export async function POST(request: Request) {
 
   const prompt =
     locale === "en-US"
-      ? `Read the following postcard aloud in a natural, native General American English accent (with zero foreign accent), using the warm, deep, slightly raspy, and cheerful voice of a kind 70-year-old Santa Claus:\n\n${textoLimpio}`
-      : `Lee en voz alta la siguiente postal en español con la voz grave, cálida, un poco ronca y muy alegre de un Papá Noel amable de unos 70 años:\n\n${textoLimpio}`;
+      ? `You are Santa Claus, a man aged 65 to 75. Read only the postcard in natural American English. Keep your voice deep, warm, gently gravelly and joyful throughout. Speak at a relaxed storytelling pace with a smile, a short pause after the greeting and a tender farewell:\n\n${textoLimpio}`
+      : `Eres Papá Noel, un hombre mayor de entre 65 y 75 años. Lee únicamente la postal en español latinoamericano. Mantén una voz masculina grave, cálida, ronca y alegre durante toda la lectura. Cuenta la historia con calma y una sonrisa, como junto a la chimenea. Haz una breve pausa tras el saludo y despídete con ternura:\n\n${textoLimpio}`;
 
   try {
     const ai = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta" } });
@@ -53,6 +53,7 @@ export async function POST(request: Request) {
       model,
       contents: prompt,
       config: {
+        abortSignal: request.signal,
         responseModalities: ["AUDIO"],
         speechConfig: {
           voiceConfig: {

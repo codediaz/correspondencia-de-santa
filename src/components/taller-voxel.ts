@@ -2281,7 +2281,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const objetivo = new T.Vector3();
   const suavizar = T.MathUtils.smoothstep;
   let inicio = 0;
-  let terminar: (() => void) | undefined;
+  let enViaje = false;
+  let alRecibir: (() => void) | undefined;
+  function confirmarRecepcion() {
+    alRecibir?.();
+    alRecibir = undefined;
+  }
   let entregada = false;
   let visible = false;
   let frame = 0;
@@ -2405,7 +2410,6 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   let mensajeroMostrado: string | undefined;
   let inicioCambio = -1;
   const anclaSelector = new T.Vector3();
-  let recibir: (()=>void) | undefined;
   let lecturaSaludada=0;
   let inicioCaminata=0;
   let ultimaLectura=0, inicioLectura=0;
@@ -2423,7 +2427,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const alternar = preferencia.matches;
     const ambiente = alternar ? 0 : ahora / 1000;
     const view=game?.dataset.view;
-    if(view==="mesa" || (view==="inicio" && !terminar)) entregada=false;
+    if(view==="mesa" || (view==="inicio" && !enViaje)) entregada=false;
     const messenger=game?.dataset.sello;
     if(mensajeroMostrado===undefined || alternar){mensajeroMostrado=messenger;inicioCambio=-1;}
     else if(messenger!==mensajeroMostrado && inicioCambio<0) inicioCambio=ahora;
@@ -2434,14 +2438,14 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     duende.piernas.forEach(pierna => {pierna.visible=duende.cuerpo.visible});
     snowman.visible=mensajeroMostrado==="Muñeco de nieve";
     reno.visible=mensajeroMostrado==="Rodolfo";
-    const t = entregada || (alternar && terminar) ? duracion : terminar ? (ahora - inicio) / 1000 : 0;
+    const segundos = Math.max(0, (ahora - inicio) / 1000);
+    const t = entregada || (alternar && enViaje) ? duracion : enViaje ? segundos : 0;
     const lectura=Number(game?.dataset.lectura ?? 0);
     if(lectura && !ultimaLectura) inicioCaminata=ahora;
     const reloj=alternar?6:(ahora-inicioCaminata)/1000;
     if(lectura!==ultimaLectura){ultimaLectura=lectura;inicioLectura=ahora;}
     const gesto=alternar?1:(ahora-inicioLectura)/1000;
     const regreso=suavizar(t,4.55,7.65);
-    if(t>=4.24 && recibir){recibir();recibir=undefined;}
     const toma = suavizar(t, 0, .76);
     const avance = suavizar(t, .85, 3.78);
     const entrega = suavizar(t, 3.79, 4.24);
@@ -2451,7 +2455,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     // Una pisada cada vez que la zancada del mensajero cruza el centro: nieve fuera, madera en el porche.
     const pisada = Math.floor(paso / Math.PI);
     if (pisada !== pisadaMensajero) {
-      if (andando > .35 && !alternar && terminar) sonar(duende.raiz.position.z > 10.6 ? "paso-nieve" : "paso-madera");
+      if (andando > .35 && !alternar && enViaje) sonar(duende.raiz.position.z > 10.6 ? "paso-nieve" : "paso-madera");
       pisadaMensajero = pisada;
     }
 
@@ -2478,7 +2482,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     santa.raiz.rotation.y = -.19 - suavizar(t, 2.6, 3.6) * .73 + suavizar(t, 4.27, 5.05) * .68;
     santa.cuerpo.position.y = Math.sin(ambiente * 1.9) * .024;
     santa.cabeza.rotation.y = Math.sin(ambiente * 1.25) * .085;
-    santa.cabeza.rotation.x = .36 * suavizar(t, 3.9, 4.32) - suavizar(t, 4.38, 4.75) * .53
+    santa.cabeza.rotation.x = -.22 * Math.sin(avance * Math.PI) + .36 * suavizar(t, 3.9, 4.32) - suavizar(t, 4.38, 4.75) * .53
       + suavizar(t, 4.9, 5.38) * .22;
     santa.brazos[0].rotation.x = -.15 - suavizar(t, 3.3, 3.87) * 1.31 + reaccion * .42;
     santa.brazos[0].rotation.z = -.11;
@@ -2513,7 +2517,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
     gafas.visible=ajustarGafas>0;
     gafas.position.y=.32+.1*ajustarGafas;
-    cartaAbierta.visible=lectura?abrir>0:((!!terminar || view==="buzon") && entrega>=1);
+    cartaAbierta.visible=lectura?abrir>0:((enViaje || view==="buzon") && entrega>=1);
     cartaAbierta.scale.x=lectura?.15+.85*abrir:1;
     brillo.visible=cartaAbierta.visible;
     brillo.scale.setScalar(lectura && gesto<2 ? .8+Math.sin(gesto*9)*.65 : .45);
@@ -2538,7 +2542,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       hayPose=true; inicioRetorno=-1;
     }else{
       if(hayPose){hayPose=false;inicioRetorno=ahora;}
-      if(!terminar && !entregada){
+      if(!enViaje && !entregada){
         // Saludo ocasional con la mano mientras descansa.
         const ciclo=ambiente%9, saludo=ciclo>6.4?Math.sin((ciclo-6.4)/2.6*Math.PI):0;
         santa.brazos[1].rotation.x=-.14-saludo*1.55;
@@ -2564,7 +2568,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       const dt=Math.min(.1,Math.max(0,(ahora-ultimoClaus)/1000)); ultimoClaus=ahora;
       const enFase=(ahora-desdeClaus)/1000;
       const conTaza=visitasClaus%2===1;
-      const santaLibre=!terminar && !entregada && !lectura && !cartaAbierta.visible && inicioRetorno<0;
+      const santaLibre=!enViaje && !entregada && !lectura && !cartaAbierta.visible && inicioRetorno<0;
       const pasar=(f: typeof faseClaus)=>{faseClaus=f;desdeClaus=ahora;};
       const DUR_CHARLA=conTaza?14:9;
       if(alternar){faseClaus="puesto";recorridoClaus=0;tazaConSanta=false;}
@@ -2683,13 +2687,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       p.material.opacity = .55 * (1 - k);
     });
     animarMundo(ambiente);
-    const radioChispas = (t - 4.2) * 2;
-    chispasEntrega.visible = !!terminar && radioChispas > 0;
+    chispasEntrega.visible = enViaje && entrega >= 1 && !alternar;
     if (chispasEntrega.visible) {
+      const centro = cartaAbierta.getWorldPosition(new T.Vector3());
+      santa.cabeza.rotation.x = .25 + Math.sin(ambiente * 6) * .04;
       for (let i = 0; i < chispasEntrega.count; i++) {
-        situarParticula(chispasEntrega, i, 2.55 + Math.cos(i * 8) * radioChispas,
-          2 + radioChispas * (1 + i % 4 * .3) - radioChispas ** 2 * .28,
-          10.2 + Math.sin(i * 8) * radioChispas, .09);
+        const fase = ((segundos - 4.24) * 1.8 + i * .37) % 1;
+        situarParticula(chispasEntrega, i, centro.x + Math.cos(i * 8) * (.3 + fase * .45),
+          centro.y + fase * 1.2, centro.z + Math.sin(i * 8) * .24,
+          .065 * Math.sin(fase * Math.PI));
       }
       chispasEntrega.instanceMatrix.needsUpdate = true;
     }
@@ -2742,7 +2748,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         cameraPosition.x += guide===1?-2:2.5;
         cameraPosition.y += 1.7;
         cameraPosition.z += guide===0?6:5;
-      }else if(lectura || (entrega>0 && (terminar || view==="buzon"))){
+      }else if(lectura || (entrega>0 && (enViaje || view==="buzon"))){
         const pos=santa.raiz.position;
         cameraTarget.set(pos.x,1.48,pos.z);
         cameraPosition.set(pos.x,1.72,pos.z+(ancho>820?6.9:12.5));
@@ -2773,7 +2779,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       camara.position.lerp(cameraPosition,blend);
       objetivo.lerp(cameraTarget,blend);
       camara.lookAt(objetivo);
-      const reading = !!entregada && view==="buzon" || !!terminar && entrega>0;
+      const reading = !!entregada && view==="buzon" || enViaje && entrega>0;
       const move = lectura || view==="mesa" ? 1 : reading ? entrega : 0;
       const sidePanel = ancho > 820;
       const panelWidth = view==="mesa" ? Math.min(780,Math.max(620,ancho*.55)) : Math.min(820,ancho*.635,Math.max(640,ancho*.56));
@@ -2802,13 +2808,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       if (alListo) { const avisar = alListo; alListo = undefined; requestAnimationFrame(() => avisar()); }
     }
 
-    if (terminar && t >= duracion) {
+    if (enViaje && entrega >= 1) confirmarRecepcion();
+    if (enViaje && t >= duracion) {
       entregada = true;
-      const resolver = terminar;
-      terminar = undefined;
-      resolver();
+      enViaje = false;
     }
-    if ((visible && !preferencia.matches) || terminar) programar();
+    if ((visible && !preferencia.matches) || enViaje) programar();
   }
 
   function programar() {
@@ -2821,12 +2826,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
 
   function omitirEntrega() {
-    if (!terminar) return;
-    recibir=undefined;
+    if (!enViaje) return;
+    confirmarRecepcion();
     entregada = true;
-    const resolver = terminar;
-    terminar = undefined;
-    resolver();
+    enViaje = false;
     programar();
   }
 
@@ -2856,15 +2859,14 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   ajustar();
 
   return {
-    entregar(alRecibir: ()=>void) {
-      recibir=alRecibir;
-      if (document.hidden || !renderer.domElement.isConnected) {recibir=undefined;return Promise.resolve();}
+    finalizar() { omitirEntrega(); entregada = true; programar(); },
+    entregar() {
+      if (document.hidden || !renderer.domElement.isConnected) return Promise.resolve();
       inicio = performance.now();
       entregada = false;
-      return new Promise<void>((resolver) => {
-        terminar = resolver;
-        programar();
-      });
+      enViaje = true;
+      programar();
+      return new Promise<void>(resolve => { alRecibir = resolve; });
     },
     limpiar() {
       host.removeEventListener("pointermove",interact);

@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import type { Locale } from "./locale";
 
 export const sellosNavidenos = ["Muñeco de nieve", "Duende navideño", "Rodolfo"] as const;
@@ -90,13 +90,16 @@ const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
  * Genera una respuesta amigable e inspiradora de Santa usando Gemini API.
  * Si falta GEMINI_API_KEY o falla la llamada, usa las plantillas locales como respaldo.
  */
-export async function generarRespuestaConGemini(
+export async function* generarRespuestaConGemini(
   input: CartaInput,
   locale: Locale = "es",
-): Promise<string> {
+  abortSignal?: AbortSignal,
+) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
-    return generarRespuesta(input, locale);
+    if (process.env.NODE_ENV === "development") console.warn("[Santa] Falta GEMINI_API_KEY. Usando plantilla local.");
+    yield { local: generarRespuesta(input, locale) };
+    return;
   }
 
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
@@ -112,25 +115,36 @@ export async function generarRespuestaConGemini(
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
+    const response = await ai.models.generateContentStream({
       model,
       contents: prompt,
       config: {
         systemInstruction,
-        temperature: 0.85,
-        maxOutputTokens: 160,
+        abortSignal,
+        thinkingConfig: model.includes("gemini-3.")
+          ? { thinkingLevel: ThinkingLevel.MINIMAL }
+          : { thinkingBudget: 0 },
+        temperature: 0.8,
+        maxOutputTokens: 110,
       },
     });
 
-    const texto = response.text?.trim();
-    if (texto) {
-      return texto;
+    let recibido = false;
+    for await (const chunk of response) {
+      const delta = chunk.text;
+      if (!delta || (!recibido && !delta.trim())) continue;
+      recibido = true;
+      yield { delta };
     }
+    if (recibido) return;
+    throw new Error("Respuesta vacía");
   } catch (err) {
-    console.error("Error al generar respuesta con Gemini:", err);
+    if (abortSignal?.aborted) return;
+    if (process.env.NODE_ENV === "development") {
+      console.warn("[Santa] Falló Gemini", model, err instanceof Error ? [err.name, "status" in err ? err.status : "sin estado HTTP"] : "", "Usando plantilla local.");
+    }
+    yield { local: generarRespuesta(input, locale) };
   }
-
-  return generarRespuesta(input, locale);
 }
 
 /**

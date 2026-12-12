@@ -68,25 +68,47 @@ export async function POST(request: Request) {
     return NextResponse.json({ carta: registroSimulado, respuesta: respuestaSimulada, ...cupo }, { status: 201 });
   }
 
-  // 5. Generar respuesta de Santa con Gemini API (Gemini detecta lenguaje inapropiado y responde de forma amigable)
-  const respuesta = await generarRespuestaConGemini({ nombre, ciudad, carta }, locale);
-
   const registro: CartaRecord = {
-    sello,
-    id: crypto.randomUUID(),
-    nombre,
-    ciudad,
-    carta,
-    respuesta,
-    fecha: new Date().toISOString(),
+    sello, nombre, ciudad, carta, id: crypto.randomUUID(),
+    respuesta: "", fecha: new Date().toISOString(),
   };
 
-  // 6. Solo guardar en el muro público si pasa la moderación
-  const motivo = moderar(nombre, ciudad, carta);
-  if (!motivo) {
-    cartasRecientes.unshift(registro);
-    if (cartasRecientes.length > MAX_CARTAS_EN_MEMORIA) cartasRecientes.length = MAX_CARTAS_EN_MEMORIA;
+  async function* eventos() {
+    yield { inicio: registro, ...cupo };
+    for await (const parte of generarRespuestaConGemini({ nombre, ciudad, carta }, locale, request.signal)) {
+      registro.respuesta = parte.local ?? registro.respuesta + parte.delta;
+      yield parte;
+    }
+    if (request.signal.aborted || !registro.respuesta) return;
+    if (!moderar(nombre, ciudad, carta)) {
+      cartasRecientes.unshift(registro);
+      if (cartasRecientes.length > MAX_CARTAS_EN_MEMORIA) cartasRecientes.pop();
+    }
+    yield { fin: true };
   }
 
-  return NextResponse.json({ carta: registro, respuesta: registro.respuesta, ...cupo }, { status: 201 });
+  const flujo = eventos();
+  if (!request.headers.get("accept")?.includes("application/x-ndjson")) {
+    for await (const evento of flujo) {
+      if ("fin" in evento) break;
+    }
+    return NextResponse.json({ carta: registro, respuesta: registro.respuesta, ...cupo }, { status: 201 });
+  }
+
+  const encoder = new TextEncoder();
+  return new Response(new ReadableStream({
+    async pull(controller) {
+      const { done, value } = await flujo.next();
+      if (done) controller.close();
+      else controller.enqueue(encoder.encode(JSON.stringify(value) + "\n"));
+    },
+    async cancel() { await flujo.return(undefined); },
+  }), {
+    status: 201,
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store, no-transform",
+      "X-Accel-Buffering": "no",
+    },
+  });
 }

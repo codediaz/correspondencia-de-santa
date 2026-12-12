@@ -1,7 +1,7 @@
 import { useLanguage } from "@/components/language";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 
-export type TallerPolarHandle = { entregar: (recibir: () => void) => Promise<void> };
+export type TallerPolarHandle = { finalizar: () => void; entregar: () => Promise<void> };
 
 function reservaDeRecursos() {
   type Crear = typeof import("./taller-voxel").crearRecursosTaller;
@@ -22,7 +22,8 @@ export function TallerPolar({ ref }: { ref: Ref<TallerPolarHandle> }) {
   const [lista, setLista] = useState(false);
 
   useImperativeHandle(ref, () => ({
-    entregar: (recibir) => taller.current?.entregar(recibir) ?? Promise.resolve(),
+    finalizar: () => taller.current?.finalizar(),
+    entregar: () => taller.current?.entregar() ?? Promise.resolve(),
   }), []);
 
   useEffect(() => {
