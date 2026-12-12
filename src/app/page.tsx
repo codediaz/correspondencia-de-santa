@@ -8,7 +8,7 @@ import { SelloPostal } from "@/components/sello-postal";
 import { FichaCarta } from "@/components/ficha-carta";
 import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, risaSanta } from "@/lib/audio-polar";
+import { burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, risaSanta, silbatoVapor, chuchuVapor, siseoVapor } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
 const MENSAJES_CHOCOLATE = [
@@ -43,7 +43,7 @@ const pasos = [
   "Acércate al escritorio para escribir tu carta a Santa.",
   "Este es tu mensajero mágico. En la mesa de escribir, usa las flechas ◀ ▶ junto a él para cambiarlo: Muñeco de nieve, Duende o Rodolfo.",
   "Sella y envía tu carta: tu mensajero la llevará hasta Santa y recibirás su postal, que puedes guardar como PDF o como imagen.",
-  "Explora la aldea: toca la Torre del Reloj para oír su campanada, el trineo para escuchar los cascabeles o el puesto de chocolate caliente.",
+  "Explora la aldea: toca la Torre del Reloj para oír su campanada, el trineo para escuchar los cascabeles, el Expreso Polar para su silbato o el puesto de chocolate caliente.",
   "Arrastra con el ratón o el dedo para girar la cámara y usa la rueda para acercarte. Al soltarla, vuelve sola al encuadre.",
 ];
 const rincones = [
@@ -115,6 +115,7 @@ export default function Home() {
       const { tipo, x, y } = (e as CustomEvent<{ tipo: string; x: number; y: number }>).detail;
       if (tipo === "reloj") efectoRef.current(ctx => campanadaReloj(ctx));
       else if (tipo === "trineo") efectoRef.current(ctx => cascabeles(ctx));
+      else if (tipo === "tren") efectoRef.current(ctx => silbatoVapor(ctx));
       else if (tipo === "chocolate") {
         efectoRef.current(ctx => burbujaChocolate(ctx));
         setBurbuja({ x, y, texto: MENSAJES_CHOCOLATE[siguiente++ % MENSAJES_CHOCOLATE.length], id: Date.now() });
@@ -130,7 +131,9 @@ export default function Home() {
       const tipo = (e as CustomEvent<string>).detail;
       if (tipo === "paso-nieve") efectoRef.current(ctx => pasoNieve(ctx));
       else if (tipo === "paso-madera") efectoRef.current(ctx => pasoMadera(ctx));
-      else setFogata(tipo === "fogata-on");
+      else if (tipo === "tren-llega") efectoRef.current(ctx => { silbatoVapor(ctx, [[0, .9]]); siseoVapor(ctx); });
+      else if (tipo === "tren-sale") efectoRef.current(ctx => { silbatoVapor(ctx); chuchuVapor(ctx); });
+      else if (tipo === "fogata-on" || tipo === "fogata-off") setFogata(tipo === "fogata-on");
     };
     window.addEventListener("sonido-aldea", alSonar);
     return () => window.removeEventListener("sonido-aldea", alSonar);

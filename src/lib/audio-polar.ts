@@ -454,3 +454,103 @@ export function iniciarFogata(ctx: AudioContext) {
     },
   };
 }
+
+// ---- Sonidos del tren ---------------------------------------------------------
+/**
+ * Silbato de vapor: acorde de tres tubos agudo (Si♭5–Re6–Fa6), fuera del registro y la tonalidad
+ * de la música para que se distinga, con soplo de aire y una leve subida de tono al abrir la válvula.
+ */
+export function silbatoVapor(ctx: AudioContext, toques: [number, number][] = [[0, .35], [.5, 1.2]]) {
+  const t0 = ctx.currentTime + .01;
+  const suave = ctx.createBiquadFilter();
+  suave.type = "lowpass";
+  suave.frequency.value = 4800;
+  const salida = ctx.createGain();
+  salida.gain.value = .04;
+  suave.connect(salida).connect(ctx.destination);
+  const fin = Math.max(...toques.map(([i, d]) => i + d)) + .6;
+  const vibrato = ctx.createOscillator();
+  vibrato.frequency.value = 6;
+  const hondo = ctx.createGain();
+  hondo.gain.value = 6;
+  vibrato.connect(hondo);
+  vibrato.start(t0); vibrato.stop(t0 + fin);
+  for (const [inicio, dur] of toques) {
+    const t = t0 + inicio;
+    for (const [frec, nivel] of [[932.3, .45], [1174.7, .4], [1396.9, .32]]) {
+      for (const onda of ["sawtooth", "sine"] as const) {
+        const osc = ctx.createOscillator();
+        osc.type = onda;
+        osc.frequency.setValueAtTime(frec * .93, t);
+        osc.frequency.exponentialRampToValueAtTime(frec, t + .12);
+        osc.frequency.setValueAtTime(frec, t + dur);
+        osc.frequency.exponentialRampToValueAtTime(frec * .96, t + dur + .22);
+        hondo.connect(osc.detune);
+        const pico = nivel * (onda === "sine" ? .7 : .12);
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(.0001, t);
+        env.gain.exponentialRampToValueAtTime(pico, t + .08);
+        env.gain.setValueAtTime(pico, t + dur);
+        env.gain.exponentialRampToValueAtTime(.0001, t + dur + .28);
+        osc.connect(env).connect(suave);
+        osc.start(t); osc.stop(t + dur + .32);
+      }
+    }
+    const soplo = ctx.createBufferSource();
+    soplo.buffer = ruido(ctx);
+    soplo.loop = true;
+    const banda = ctx.createBiquadFilter();
+    banda.type = "bandpass";
+    banda.frequency.value = 2300;
+    banda.Q.value = .9;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(.0001, t);
+    env.gain.exponentialRampToValueAtTime(.22, t + .05);
+    env.gain.setValueAtTime(.16, t + dur);
+    env.gain.exponentialRampToValueAtTime(.0001, t + dur + .35);
+    soplo.connect(banda).connect(env).connect(suave);
+    soplo.start(t); soplo.stop(t + dur + .4);
+  }
+}
+
+/** "Chu-chu" del vapor al arrancar: soplidos que se aceleran poco a poco. */
+export function chuchuVapor(ctx: AudioContext, soplidos = 9) {
+  let t = ctx.currentTime + .02, hueco = .48;
+  const salida = ctx.createGain();
+  salida.gain.value = .16;
+  salida.connect(ctx.destination);
+  for (let k = 0; k < soplidos; k++) {
+    const fuente = ctx.createBufferSource();
+    fuente.buffer = ruido(ctx);
+    const banda = ctx.createBiquadFilter();
+    banda.type = "bandpass";
+    banda.frequency.value = k % 2 ? 750 : 950;
+    banda.Q.value = .9;
+    const env = ctx.createGain();
+    const nivel = k % 2 ? .6 : 1;
+    env.gain.setValueAtTime(.0001, t);
+    env.gain.exponentialRampToValueAtTime(nivel, t + .02);
+    env.gain.exponentialRampToValueAtTime(.0001, t + Math.min(.26, hueco * .8));
+    fuente.connect(banda).connect(env).connect(salida);
+    fuente.start(t, azar(0, .2)); fuente.stop(t + .3);
+    t += hueco;
+    hueco = Math.max(.2, hueco * .9);
+  }
+}
+
+/** Siseo de vapor al frenar en el andén. */
+export function siseoVapor(ctx: AudioContext) {
+  const t = ctx.currentTime + .02;
+  const fuente = ctx.createBufferSource();
+  fuente.buffer = ruido(ctx);
+  fuente.loop = true;
+  const agudos = ctx.createBiquadFilter();
+  agudos.type = "highpass";
+  agudos.frequency.value = 2500;
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(.0001, t);
+  env.gain.exponentialRampToValueAtTime(.025, t + .15);
+  env.gain.exponentialRampToValueAtTime(.0001, t + 1.6);
+  fuente.connect(agudos).connect(env).connect(ctx.destination);
+  fuente.start(t); fuente.stop(t + 1.7);
+}

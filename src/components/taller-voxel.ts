@@ -7,7 +7,8 @@ const verde = "#31885d";
 const madera = "#76452f";
 const piel = "#ffbd92";
 
-export function montarTaller(host: HTMLElement) {
+/** `alListo` se llama una sola vez, tras dibujar el primer fotograma (equivalente al onCreated de un Canvas 3D). */
+export function montarTaller(host: HTMLElement, alListo?: () => void) {
   const renderer = new T.WebGLRenderer({ antialias: false });
   const escena = new T.Scene();
   escena.background = new T.Color("#253751");
@@ -718,9 +719,281 @@ export function montarTaller(host: HTMLElement) {
     return aMundo(g, -.7, 0, 2);
   }
   const puertaA = cabana(-15, -4, "#8a5a3c", 1);
-  const puertaB = cabana(-22, 5, "#7a4b33", .95);
-  const puertaD = cabana(-21, -14, "#93603f", 1.1);
+  // B y D se retiran hacia el fondo para dejar sitio a la estación del Expreso Polar.
+  const puertaB = cabana(-16.5, -12.5, "#7a4b33", .95);
+  const puertaD = cabana(-12.5, -20, "#93603f", 1.1);
   cabana(18.5, -6, "#7a4b33", 1);
+
+  // ==== Estación del Expreso Polar (izquierda, entre la torre del reloj y la cabaña A) ====
+  // La vía cruza en diagonal desde el lateral izquierdo hasta el bosque del fondo.
+  const dirVia = new T.Vector3(.258, 0, -.966).normalize();
+  const normalVia = new T.Vector3(-dirVia.z, 0, dirVia.x); // hacia la cámara
+  const centroVia = new T.Vector3(-23.5, 0, -7.5);
+  const anguloVia = Math.atan2(dirVia.x, dirVia.z);
+  const VIA_DESDE = -50, VIA_HASTA = 92;
+  const via = grupo(fuera, centroVia.x, 0, centroVia.z);
+  via.rotation.y = anguloVia;
+  {
+    const largo = VIA_HASTA - VIA_DESDE, medio = (VIA_HASTA + VIA_DESDE) / 2;
+    bloque(via, 0, .01, medio, 2, .06, largo, "#9a97a0");
+    for (let u = VIA_DESDE; u < VIA_HASTA; u += .9) bloque(via, 0, .07, u, 1.7, .1, .34, "#5a3a26");
+    for (const lado of [-1, 1]) {
+      bloque(via, lado * .55, .17, medio, .1, .12, largo, "#8d939c");
+      bloque(via, lado * .55, .235, medio, .12, .02, largo, "#c3c9d1");
+      for (let u = VIA_DESDE; u < VIA_HASTA; u += 2.6) {
+        bloque(via, lado * (1.15 + Math.sin(u) * .08), .06, u + .6, .45, .14 + Math.abs(Math.sin(u * 1.7)) * .08, 2.4, "#f4f9ff");
+      }
+    }
+    for (let u = VIA_DESDE; u < VIA_HASTA; u += 3) {
+      const p = centroVia.clone().addScaledVector(dirVia, u);
+      claros.push([p.x, p.z, 2.6]);
+    }
+  }
+
+  // Andén al otro lado de la vía: así el tren pasa por delante y no queda tapado.
+  const estacion = grupo(fuera, 0, 0, 0);
+  estacion.position.copy(centroVia).addScaledVector(normalVia, -2.4);
+  estacion.rotation.y = anguloVia + Math.PI;
+  estacion.userData.toque = "tren";
+  via.userData.toque = "tren";
+  // En coordenadas locales la vía queda en x = +2.4 (frente del andén) y z = -u: el extremo con z positiva es el visible junto a la torre.
+  const ANDEN_Z0 = -6, ANDEN_Z1 = 7.5;
+  {
+    const largo = ANDEN_Z1 - ANDEN_Z0, medio = (ANDEN_Z0 + ANDEN_Z1) / 2;
+    bloque(estacion, 0, .28, medio, 3, .5, largo, "#8a5638");
+    for (let z = ANDEN_Z0 + .4; z < ANDEN_Z1; z += .8) bloque(estacion, 0, .535, z, 3.02, .02, .05, "#6b3f2a");
+    bloque(estacion, 1.46, .545, medio, .08, .03, largo, oro);
+    bloque(estacion, -1.42, .57, medio, .16, .07, largo, "#f4f9ff");
+    for (const z of [ANDEN_Z0 - .3, ANDEN_Z1 + .3]) bloque(estacion, 0, .12, z, 2.6, .24, .6, "#7a4b33");
+    // Pilares carmesí con remate dorado y techo a dos aguas nevado
+    for (const x of [-1.2, 1.2]) for (const z of [6.6, 2, -2.6]) {
+      bloque(estacion, x, 2, z, .22, 2.9, .22, "#8b1e24");
+      bloque(estacion, x, 3.42, z, .3, .1, .3, oro);
+    }
+    for (const x of [-1.2, 1.2]) bloque(estacion, x, 3.52, 2, .2, .18, 10.2, "#5a3a26");
+    const techo = grupo(estacion, 0, 0, 2);
+    techoDosAguas(techo, 3.9, 10.8, 3.6, 1.35, 6, "#4a2e1b");
+    // Rótulo del Expreso Polar colgado del frente del techo
+    const lienzoEstacion = document.createElement("canvas");
+    lienzoEstacion.width = 512; lienzoEstacion.height = 112;
+    const c2 = lienzoEstacion.getContext("2d");
+    if (c2) {
+      c2.fillStyle = "#2b1d12"; c2.fillRect(0, 0, 512, 112);
+      c2.strokeStyle = "#e5c17b"; c2.lineWidth = 6; c2.strokeRect(8, 8, 496, 96);
+      c2.fillStyle = "#ffe8b0"; c2.textAlign = "center"; c2.textBaseline = "middle";
+      c2.font = "700 52px Georgia, serif";
+      c2.fillText("EXPRESO POLAR", 256, 58);
+    }
+    const texEstacion = new T.CanvasTexture(lienzoEstacion);
+    texEstacion.colorSpace = T.SRGBColorSpace;
+    const matRotuloEstacion = new T.MeshBasicMaterial({ map: texEstacion });
+    extras.push(texEstacion, matRotuloEstacion);
+    const rotuloEstacion = new T.Mesh(new T.PlaneGeometry(2.9, .64), matRotuloEstacion);
+    extras.push(rotuloEstacion.geometry);
+    rotuloEstacion.position.set(1.32, 3.0, 2);
+    rotuloEstacion.rotation.y = Math.PI / 2;
+    estacion.add(rotuloEstacion);
+    for (const z of [3.2, .8]) bloque(estacion, 1.3, 3.36, z, .03, .34, .03, "#2b2a2e");
+  }
+  // Guirnaldas de luces cálidas: festones bajo los aleros y espirales en los pilares
+  const lucesEstacion: T.Mesh[] = [];
+  const tonosLuz = ["#ffd36b", "#ff8a5c", "#fff1c2", "#ffb347"];
+  for (const x of [-1.9, 1.9]) {
+    for (let z = -3.1; z <= 7.1; z += .42) {
+      const tramo = ((z + 2.6) / 4.6 % 1 + 1) % 1;
+      lucesEstacion.push(bloque(estacion, x, 3.48 - Math.sin(tramo * Math.PI) * .32, z, .09, .09, .09, tonosLuz[lucesEstacion.length % 4], true));
+    }
+  }
+  for (const x of [-1.2, 1.2]) for (const z of [6.6, 2, -2.6]) {
+    for (let k = 0; k < 6; k++) {
+      const ang = k * 1.6;
+      lucesEstacion.push(bloque(estacion, x + Math.cos(ang) * .15, .9 + k * .42, z + Math.sin(ang) * .15, .08, .08, .08, tonosLuz[(k + lucesEstacion.length) % 4], true));
+    }
+  }
+  const luzEstacion = new T.PointLight("#ffc979", 7, 10, 2);
+  luzEstacion.position.set(0, 3, 2);
+  estacion.add(luzEstacion);
+  // Bancos, maletas y regalos apilados en el extremo visible del andén
+  for (const z of [6.2, -1.2]) {
+    const banco = grupo(estacion, -.8, .55, z);
+    bloque(banco, 0, .32, 0, .45, .08, 1.5, "#93583c");
+    bloque(banco, -.22, .6, 0, .07, .5, 1.5, "#93583c");
+    for (const dz of [-.6, .6]) bloque(banco, 0, .14, dz, .4, .28, .08, "#2b2a2e");
+    bloque(banco, -.05, .37, 0, .5, .03, 1.55, "#f4f9ff");
+  }
+  {
+    const pila = grupo(estacion, -.4, .55, 4.4);
+    bloque(pila, 0, .22, 0, .9, .44, .6, "#7a4b33");
+    bloque(pila, 0, .22, 0, .92, .46, .08, oro);
+    bloque(pila, .02, .62, .02, .75, .36, .5, "#345874");
+    bloque(pila, .02, .82, .02, .2, .05, .08, "#2b2a2e");
+    cajaRegalo(pila, .05, .8, 0, .42, rojo, oro);
+    cajaRegalo(pila, .1, 0, .7, .5, verde, "#f4f9ff");
+    cajaRegalo(pila, -.25, 0, -.65, .38, "#e2343f", oro);
+  }
+  // Duende jefe de estación con un farol encendido
+  const jefeEstacion = personaje(0, 0, false, "#2c4a7a");
+  jefeEstacion.raiz.position.copy(aMundo(estacion, 4.15, 0, 4.2));
+  jefeEstacion.raiz.rotation.y = Math.atan2(normalVia.x, normalVia.z);
+  jefeEstacion.raiz.scale.setScalar(.78);
+  jefeEstacion.raiz.userData.toque = "tren";
+  bloque(jefeEstacion.cabeza, 0, .8, 0, .78, .14, .72, "#1c2f4f");
+  bloque(jefeEstacion.cabeza, 0, .9, 0, .62, .12, .6, "#2c4a7a");
+  bloque(jefeEstacion.cabeza, 0, .82, .37, .3, .07, .03, oro);
+  jefeEstacion.brazos[1].rotation.x = -.85;
+  const farolJefe = grupo(jefeEstacion.mano, 0, -.22, .12);
+  bloque(farolJefe, 0, .2, 0, .04, .16, .04, "#2b2a2e");
+  bloque(farolJefe, 0, 0, 0, .26, .3, .26, "#2b2a2e");
+  const llamaJefe = bloque(farolJefe, 0, 0, 0, .2, .24, .2, "#ffd36b", true);
+  const luzJefe = new T.PointLight("#ffb347", 3, 5, 2);
+  farolJefe.add(luzJefe);
+
+  // ==== Trenes del Polo Norte: tres composiciones largas que se turnan en cada pasada ====
+  const negroTren = "#1d1b1f", ventanaTren = "#ffd77a";
+  type Coche = { obj: T.Object3D; mitad: number };
+  type Tren = { grupo: T.Group; coches: Coche[]; halo: T.Mesh; chimenea: T.Object3D };
+  function rueda(padre: T.Object3D, x: number, z: number, lado: number, color: string, buje: string) {
+    bloque(padre, x, .42, z, .12, lado, lado, color);
+    bloque(padre, x + Math.sign(x) * .05, .42, z, .06, lado * .4, lado * .4, buje);
+  }
+  function locomotoraVapor(padre: T.Object3D, cuerpo: string, detalle: string) {
+    const l = grupo(padre, 0, 0, 0);
+    bloque(l, 0, .5, 0, 1.4, .26, 3.7, negroTren);
+    for (const x of [-.76, .76]) for (const z of [-1.2, -.25, .7]) rueda(l, x, z, .78, cuerpo, detalle);
+    for (const x of [-.84, .84]) bloque(l, x, .42, -.25, .04, .08, 2, detalle);
+    bloque(l, 0, 1.2, .55, 1.15, 1.05, 2.35, cuerpo);
+    for (const z of [-.3, .5, 1.3]) bloque(l, 0, 1.2, z, 1.19, 1.09, .08, detalle);
+    bloque(l, 0, 1.2, 1.78, 1.2, 1.12, .22, negroTren);
+    bloque(l, 0, 1.2, 1.9, .5, .5, .04, detalle);
+    bloque(l, 0, 1.92, 1.72, .36, .32, .22, "#fff2b0", true);
+    bloque(l, 0, 1.92, 1.6, .44, .4, .2, negroTren);
+    const halo = new T.Mesh(cubo, traslucido("#fff1b8", .35));
+    (halo.material as T.MeshBasicMaterial).blending = T.AdditiveBlending;
+    halo.scale.setScalar(.75);
+    halo.position.set(0, 1.92, 1.9);
+    l.add(halo);
+    const charco = new T.Mesh(geoLuz, matLuz);
+    charco.rotation.x = -Math.PI / 2;
+    charco.position.set(0, .03, 3.4);
+    charco.scale.setScalar(3.2);
+    l.add(charco);
+    bloque(l, 0, 2.05, 1.2, .38, .75, .38, negroTren);
+    bloque(l, 0, 2.47, 1.2, .52, .14, .52, detalle);
+    const chimenea = grupo(l, 0, 2.6, 1.2);
+    bloque(l, 0, 1.82, .2, .42, .26, .46, detalle);
+    bloque(l, 0, .38, 2.0, 1.3, .36, .3, cuerpo);
+    bloque(l, 0, .45, 2.12, 1.1, .2, .1, detalle);
+    bloque(l, 0, 1.5, -1.1, 1.45, 1.65, 1.35, cuerpo);
+    bloque(l, 0, 2.38, -1.1, 1.65, .14, 1.6, negroTren);
+    bloque(l, 0, 2.48, -1.1, 1.5, .08, 1.45, "#f4f9ff");
+    for (const x of [-.735, .735]) {
+      bloque(l, x, 1.75, -1.1, .04, .45, .62, ventanaTren, true);
+      bloque(l, x, 1.0, -1.1, .04, .07, 1.3, detalle);
+    }
+    bloque(l, 0, 1.75, -1.79, .7, .45, .04, ventanaTren, true);
+    return { obj: l, halo, chimenea };
+  }
+  function tender(padre: T.Object3D, cuerpo: string, detalle: string): Coche {
+    const t = grupo(padre, 0, 0, 0);
+    bloque(t, 0, .5, 0, 1.4, .24, 2.2, negroTren);
+    for (const x of [-.76, .76]) for (const z of [-.6, .6]) rueda(t, x, z, .56, cuerpo, detalle);
+    bloque(t, 0, 1.05, 0, 1.4, .9, 2.2, cuerpo);
+    bloque(t, 0, 1.52, 0, 1.2, .1, 2, "#232026");
+    for (let k = 0; k < 6; k++) bloque(t, (k % 3 - 1) * .35, 1.6 + (k % 2) * .06, -.7 + Math.floor(k / 3) * 1.2, .35, .18, .4, "#141215");
+    bloque(t, 0, 1.68, 0, 1.1, .05, 1.8, "#f4f9ff");
+    for (const x of [-.705, .705]) bloque(t, x, 1.0, 0, .03, .07, 2.1, detalle);
+    return { obj: t, mitad: 1.1 };
+  }
+  function cochePasajeros(padre: T.Object3D, cuerpo: string, franja: string, rayas = false): Coche {
+    const v = grupo(padre, 0, 0, 0);
+    bloque(v, 0, .5, 0, 1.4, .24, 3.2, negroTren);
+    for (const x of [-.76, .76]) for (const z of [-1.05, -.45, .45, 1.05]) rueda(v, x, z, .56, negroTren, franja);
+    bloque(v, 0, 1.3, 0, 1.45, 1.38, 3.2, cuerpo);
+    if (rayas) for (let z = -1.45; z <= 1.45; z += .58) bloque(v, 0, 1.3, z, 1.47, 1.4, .16, "#d42f3b");
+    bloque(v, 0, 2.05, 0, 1.6, .16, 3.4, negroTren);
+    bloque(v, 0, 2.17, 0, 1.45, .1, 3.2, "#f4f9ff");
+    for (const x of [-.74, .74]) {
+      for (const z of [-1.16, -.39, .39, 1.16]) bloque(v, x, 1.45, z, .04, .5, .5, ventanaTren, true);
+      bloque(v, x, .82, 0, .03, .08, 3.1, franja);
+      bloque(v, x, 1.92, 0, .03, .06, 3.1, franja);
+    }
+    return { obj: v, mitad: 1.6 };
+  }
+  function plataformaRegalos(padre: T.Object3D, semilla: number): Coche {
+    const f = grupo(padre, 0, 0, 0);
+    bloque(f, 0, .55, 0, 1.45, .2, 3, "#6b3f2a");
+    for (const x of [-.76, .76]) for (const z of [-.95, .95]) rueda(f, x, z, .56, negroTren, oro);
+    for (const x of [-.7, .7]) for (const z of [-1.4, 0, 1.4]) bloque(f, x, .85, z, .08, .45, .08, "#4a2e1b");
+    const colores = [rojo, verde, "#345874", "#e2343f", oro, "#8b5cc4"];
+    for (let k = 0; k < 5; k++) {
+      const lado = .55 + ((k + semilla) % 3) * .12;
+      cajaRegalo(f, (k % 2 ? .25 : -.25), .65 + (k > 2 ? .72 : 0), -1 + (k % 3) * 1, lado, colores[(k + semilla) % 6], k % 2 ? "#f4f9ff" : oro);
+    }
+    return { obj: f, mitad: 1.5 };
+  }
+  function cisternaChocolate(padre: T.Object3D): Coche {
+    const c = grupo(padre, 0, 0, 0);
+    bloque(c, 0, .5, 0, 1.4, .24, 3, negroTren);
+    for (const x of [-.76, .76]) for (const z of [-.95, .95]) rueda(c, x, z, .56, negroTren, oro);
+    bloque(c, 0, 1.25, 0, 1.3, 1.1, 2.9, "#6b3f2a");
+    bloque(c, 0, 1.25, 0, 1.1, 1.3, 2.9, "#6b3f2a");
+    for (const z of [-1, 0, 1]) bloque(c, 0, 1.25, z, 1.34, 1.34, .08, oro);
+    bloque(c, 0, 1.95, 0, .45, .2, .45, oro);
+    bloque(c, 0, 1.92, 0, 1, .06, 2.6, "#f4f9ff");
+    for (const x of [-.67, .67]) bloque(c, x, 1.25, -.5, .02, .3, .8, crema);
+    return { obj: c, mitad: 1.45 };
+  }
+  function cabus(padre: T.Object3D, cuerpo: string, detalle: string): Coche {
+    const c = grupo(padre, 0, 0, 0);
+    bloque(c, 0, .5, 0, 1.4, .24, 2.6, negroTren);
+    for (const x of [-.76, .76]) for (const z of [-.8, .8]) rueda(c, x, z, .56, negroTren, detalle);
+    bloque(c, 0, 1.3, 0, 1.45, 1.38, 2.2, cuerpo);
+    bloque(c, 0, 2.05, 0, 1.6, .14, 2.6, negroTren);
+    bloque(c, 0, 2.4, 0, .9, .6, 1, cuerpo);
+    bloque(c, 0, 2.75, 0, 1.05, .1, 1.15, negroTren);
+    bloque(c, 0, 2.82, 0, .95, .06, 1.05, "#f4f9ff");
+    for (const x of [-.74, .74]) for (const z of [-.5, .5]) bloque(c, x, 1.45, z, .04, .45, .45, ventanaTren, true);
+    bloque(c, 0, 1.45, -1.12, .5, .5, .04, "#ff5a4f", true);
+    return { obj: c, mitad: 1.3 };
+  }
+  function armarTren(cuerpo: string, detalle: string, coches: ((g: T.Group) => Coche)[]): Tren {
+    const g = grupo(fuera, 0, 0, 0);
+    g.userData.toque = "tren";
+    g.visible = false;
+    const loco = locomotoraVapor(g, cuerpo, detalle);
+    return { grupo: g, halo: loco.halo, chimenea: loco.chimenea, coches: [{ obj: loco.obj, mitad: 1.85 }, ...coches.map((c) => c(g))] };
+  }
+  const trenes: Tren[] = [
+    // Expreso Polar: carmesí y dorado, con coches de pasajeros iluminados
+    armarTren("#9b1b24", oro, [
+      (g) => tender(g, "#9b1b24", oro),
+      ...Array.from({ length: 5 }, () => (g: T.Group) => cochePasajeros(g, "#7d1820", oro)),
+      (g) => cabus(g, "#9b1b24", oro),
+    ]),
+    // Tren de regalos: verde abeto, plataformas cargadas y cisterna de chocolate caliente
+    armarTren("#1f5a43", oro, [
+      (g) => tender(g, "#1f5a43", oro),
+      (g) => plataformaRegalos(g, 0), (g) => plataformaRegalos(g, 2), (g) => cisternaChocolate(g),
+      (g) => plataformaRegalos(g, 4), (g) => plataformaRegalos(g, 1), (g) => cisternaChocolate(g),
+      (g) => cabus(g, "#b8323d", oro),
+    ]),
+    // Tren de caramelo: azul hielo con coches blancos a rayas de bastón de caramelo
+    armarTren("#2f5d9a", "#e8eef7", [
+      (g) => tender(g, "#2f5d9a", "#e8eef7"),
+      ...Array.from({ length: 5 }, () => (g: T.Group) => cochePasajeros(g, "#f4f0ea", "#d42f3b", true)),
+      (g) => cabus(g, "#d42f3b", "#e8eef7"),
+    ]),
+  ];
+  const vaporExpreso = Array.from({ length: 12 }, () => bloque(escena, 0, -50, 0, .4, .4, .4, "#f4f6fb"));
+  const chimeneaTren = new T.Vector3();
+  // Ciclo de cada pasada: entra (14 s), espera en el andén (30 s), sale (16 s) y tarda un minuto en volver.
+  const U_PARADA = 7.6, T_ENTRA = 14, T_ESPERA = 30, T_SALE = 16, T_AUSENTE = 60;
+  const CICLO_TREN = T_ENTRA + T_ESPERA + T_SALE + T_AUSENTE;
+  let faseTrenAnterior = "";
+  function colocarVagon(obj: T.Object3D, u: number) {
+    obj.position.copy(centroVia).addScaledVector(dirVia, u);
+    obj.rotation.y = anguloVia;
+  }
 
   // Establo de los renos (derecha, detrás del trineo)
   const establo = grupo(fuera, 12.2, 0, -2.5);
@@ -1231,6 +1504,49 @@ export function montarTaller(host: HTMLElement) {
       });
     }
     halo.opacity = .16 + .08 * Math.sin(a * 2.2);
+    // Trenes: entran frenando, esperan frente al andén soltando vapor y arrancan hacia el horizonte.
+    {
+      const pasada = a > 0 ? Math.floor(a / CICLO_TREN) : 0;
+      const t = a > 0 ? a % CICLO_TREN : T_ENTRA + 5;
+      const tren = trenes[pasada % trenes.length];
+      trenes.forEach((x) => { x.grupo.visible = x === tren && t < T_ENTRA + T_ESPERA + T_SALE; });
+      let u = U_PARADA, detenido = false, fase = "fuera";
+      if (t < T_ENTRA) { u = U_PARADA - 62 * (1 - t / T_ENTRA) ** 2; fase = "entra"; }
+      else if (t < T_ENTRA + T_ESPERA) { detenido = true; fase = "espera"; }
+      else if (t < T_ENTRA + T_ESPERA + T_SALE) { u = U_PARADA + 95 * ((t - T_ENTRA - T_ESPERA) / T_SALE) ** 2; fase = "sale"; }
+      // Silbato al llegar al andén y al arrancar (solo en la vista principal y con animaciones activas).
+      const clave = `${pasada}-${fase}`;
+      if (clave !== faseTrenAnterior) {
+        if (faseTrenAnterior && a > 0 && game?.dataset.view === "inicio") {
+          if (fase === "espera") window.dispatchEvent(new CustomEvent("sonido-aldea", { detail: "tren-llega" }));
+          if (fase === "sale") window.dispatchEvent(new CustomEvent("sonido-aldea", { detail: "tren-sale" }));
+        }
+        faseTrenAnterior = clave;
+      }
+      if (tren.grupo.visible) {
+        let posicion = u;
+        tren.coches.forEach((c, k) => {
+          if (k > 0) posicion -= tren.coches[k - 1].mitad + .35 + c.mitad;
+          colocarVagon(c.obj, posicion);
+        });
+        tren.coches[0].obj.position.y = detenido ? 0 : Math.abs(Math.sin(a * 14)) * .025;
+        tren.chimenea.updateWorldMatrix(true, false);
+        tren.chimenea.getWorldPosition(chimeneaTren);
+        tren.halo.scale.setScalar(.7 + Math.sin(a * 3) * .05);
+      }
+      const fuerza = detenido ? 1 : .55;
+      vaporExpreso.forEach((p, i) => {
+        const k = (a * (detenido ? .55 : .9) + i / vaporExpreso.length) % 1;
+        p.visible = tren.grupo.visible;
+        p.position.copy(chimeneaTren).addScaledVector(dirVia, -k * (detenido ? .4 : 2.2));
+        p.position.y += k * (detenido ? 3 : 1.6);
+        p.position.x += Math.sin(i * 2.3 + a) * .25 * k;
+        p.scale.setScalar(Math.max(.001, (.35 + k * .9) * (1 - k) * fuerza));
+      });
+    }
+    lucesEstacion.forEach((l, i) => l.scale.setScalar(.085 * (.8 + .3 * Math.sin(a * 2.4 + i * 1.3))));
+    llamaJefe.scale.set(.2, .24 * (.9 + .15 * Math.sin(a * 11)), .2);
+    luzJefe.intensity = 3 + Math.sin(a * 9) * .4;
     const campanada = inicioCampanada < 0 ? 1 : (performance.now() - inicioCampanada) / 1600;
     if (campanada < 1) {
       matDestelloReloj.opacity = (1 - campanada) * .9;
@@ -1841,6 +2157,7 @@ export function montarTaller(host: HTMLElement) {
         if(fuera) delete selector.dataset.anclado; else selector.dataset.anclado="";
       }
       renderer.render(escena, camara);
+      if (alListo) { const avisar = alListo; alListo = undefined; requestAnimationFrame(() => avisar()); }
     }
 
     if (terminar && t >= duracion) {
