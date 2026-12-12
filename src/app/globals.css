@@ -463,7 +463,7 @@ main > section {background-color:#fffbef;}
 #buzon .buzon-scroll {scrollbar-color:#c59b27 transparent}
 #buzon .buzon-scroll::-webkit-scrollbar-thumb {background:#c59b27}
 #escribir .hoja-carta [data-invalid] label {color:#8b1e24}
-.texto-hoja[aria-invalid=true] {box-shadow:inset 0 -2px 0 #8b1e24}
+.texto-hoja[aria-invalid=true] {box-shadow:inset 0 -2px 0 #991b1b}
 #escribir #titulo-formulario + p {color:#d6c19b;font-size:1rem}
 .maquina-escribir {display:flex;flex-direction:column}
 
@@ -568,16 +568,13 @@ html {background:#162238}
 @media print {.carga-taller{display:none}}
 
 /* ---- Avisos del formulario: bien visibles sobre el papel ----------------------- */
-#escribir .hoja-carta [slot=errorMessage],.aviso-hoja {display:flex;align-items:flex-start;gap:.45rem;margin-top:.5rem;padding:.45rem .65rem;border-left:4px solid #a3202b;border-radius:0 6px 6px 0;background:#a3202b17;color:#7a1520;font:600 .92rem/1.4 Georgia,serif;letter-spacing:0}
-#escribir .hoja-carta [slot=errorMessage]::before,.aviso-hoja::before {content:"!";flex:none;display:grid;place-items:center;width:1.15rem;height:1.15rem;margin-top:.08rem;border-radius:50%;background:#a3202b;color:#fff4dc;font:700 .75rem/1 Georgia,serif}
-#escribir .hoja-carta input[data-invalid] {background:#a3202b0d}
-#escribir .hoja-carta [role=presentation][data-invalid] {border-bottom-color:#a3202b;border-bottom-width:3px}
-#escribir .hoja-carta [data-invalid] label {color:#a3202b;font-weight:700}
-.texto-hoja[aria-invalid=true] {box-shadow:inset 0 -3px 0 #a3202b;background-color:#a3202b0a}
-.aviso-faltan {padding:.65rem .85rem;border:1px solid #f0a59c;border-left:5px solid #ff7b6b;border-radius:6px;background:#5a1b1f;color:#ffe6de;font:500 .95rem/1.4 Georgia,serif;animation:aviso-entra .3s ease-out}
-.aviso-faltan strong {color:#fff4dc}
-@keyframes aviso-entra {from {opacity:0;transform:translateY(-4px)}}
-@media (prefers-reduced-motion:reduce) {.aviso-faltan {animation:none}}
+#escribir .hoja-carta [role=presentation][data-invalid] {border-bottom-color:#991b1b}
+/* Avisos de una sola línea: el hueco (h-4 + mt-1) está siempre reservado, así la hoja no crece al aparecer */
+#escribir .campo-hoja {position:relative;padding-bottom:1.25rem}
+#escribir .hoja-carta .campo-hoja [slot=errorMessage],#escribir .aviso-linea {height:1rem;margin-top:.25rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  font:500 .75rem/1rem Georgia,serif;letter-spacing:0;color:#991b1b}
+#escribir .hoja-carta .campo-hoja [slot=errorMessage] {position:absolute;left:0;right:0;bottom:0;margin:0}
+#escribir .hoja-carta [data-invalid] label {color:#991b1b}
 
 /* ---- Móvil y tablet vertical: paneles como hoja inferior ----------------------- */
 @media screen and (max-width:820px) {

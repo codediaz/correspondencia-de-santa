@@ -311,9 +311,9 @@ export default function Home() {
     setError(null);
 
     const faltan = {
-      nombre: nombre.trim() ? undefined : "Escribe tu nombre para que Santa sepa quién le escribe.",
-      ciudad: ciudad.trim() ? undefined : "Indica tu ciudad para que la postal llegue a tu casa.",
-      carta: carta.trim() ? undefined : "Tu carta está en blanco: cuéntale a Santa qué deseas.",
+      nombre: nombre.trim() ? undefined : "* Ingresa tu nombre",
+      ciudad: ciudad.trim() ? undefined : "* Ingresa tu ciudad",
+      carta: carta.trim() ? undefined : "* Escribe tu mensaje para Santa",
     };
     setErrores(faltan);
     const primero = (["nombre", "ciudad", "carta"] as const).find(campo => faltan[campo]);
@@ -426,8 +426,8 @@ export default function Home() {
               <div className="hoja-carta">
                 <div className="cabecera-hoja">
                   <div className="renglones-datos">
-                    <Input label="Tu nombre" name="nombre" value={nombre} onChange={v => { setNombre(v); limpiarError("nombre"); }} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre} maxLength={80} isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#8B1E24] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
-                    <Input label="Tu ciudad" name="ciudad" value={ciudad} onChange={v => { setCiudad(v); limpiarError("ciudad"); }} onKeyDown={teclear} isInvalid={!!errores.ciudad} errorMessage={errores.ciudad} maxLength={80} isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#8B1E24] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
+                    <Input label="Tu nombre" name="nombre" value={nombre} onChange={v => { setNombre(v); limpiarError("nombre"); }} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre} className="campo-hoja" maxLength={80} isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
+                    <Input label="Tu ciudad" name="ciudad" value={ciudad} onChange={v => { setCiudad(v); limpiarError("ciudad"); }} onKeyDown={teclear} isInvalid={!!errores.ciudad} errorMessage={errores.ciudad} className="campo-hoja" maxLength={80} isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
                   </div>
                   {/* Estampilla postal: la ilustración sigue al mensajero elegido en la escena 3D */}
                   <EstampillaPostal sello={sello} className="estampilla-hoja" />
@@ -459,7 +459,7 @@ export default function Home() {
                     required
                     className="texto-hoja"
                   />
-                  {errores.carta && <p id="carta-aviso" className="aviso-hoja">{errores.carta}</p>}
+                  <p id="carta-aviso" className="aviso-linea">{errores.carta}</p>
                 </div>
 
                 <div className="sugerencias-hoja" role="group" aria-label="Sugerencias rápidas para tu carta">
@@ -491,12 +491,6 @@ export default function Home() {
                 <div className="teclas-vintage" aria-hidden="true">
                   {TECLAS_DECORATIVAS.map(t => <span key={t}>{t}</span>)}
                 </div>
-                {Object.values(errores).some(Boolean) && (
-                  <div role="alert" className="aviso-faltan">
-                    <strong>Antes de sellar tu carta, completa:</strong>{" "}
-                    {(["nombre", "ciudad", "carta"] as const).filter(c => errores[c]).map(c => ({ nombre: "tu nombre", ciudad: "tu ciudad", carta: "tu carta" })[c]).join(", ").replace(/, ([^,]*)$/, " y $1")}.
-                  </div>
-                )}
                 {error && (
                   <div role="alert" className="aviso-chasis">
                     {error}
