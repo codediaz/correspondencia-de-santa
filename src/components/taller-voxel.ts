@@ -266,21 +266,25 @@ export function montarTaller(host: HTMLElement) {
     bloque(reno,lado*.34,2.08,.43,.25,.09,.11,madera);
     for(const z of [-.4,.4]) bloque(reno,lado*.27,.36,z,.21,.72,.22,madera);
   }
-  bloque(escena,0,-.48,13,65,.6,60,"#cfdfec");
-  for(let i=0;i<38;i++){
-    if(i===9 || i===27) continue; // claro para el trineo y los renos
-    const x=(i%2?1:-1)*(10.4+(i*17%19)), z=-10+(i*13%46);
-    for(let j=0;j<3;j++){
-      const w=3.2-j*.85;
-      bloque(escena,x,.8+j*1.05,z,w,1.45,w,"#315c53");
-      bloque(escena,x,1.55+j*1.05,z,w*.94,.18,w*.94,"#e6eee7");
-    }
-  }
+  // Suelo de nieve blanco-azulada luminosa; se extiende hasta perderse en la niebla.
+  const suelo = bloque(escena,0,-.48,-5,180,.6,130,"#eef6ff");
+  const matSuelo = new T.MeshLambertMaterial({ color: "#eef6ff", emissive: "#2b3a52" });
+  suelo.material = matSuelo;
+  const matMonticulo = new T.MeshLambertMaterial({ color: "#f4f9ff", emissive: "#2b3a52" });
+  const extrasSuelo: T.Material[] = [matSuelo, matMonticulo];
   const flakes = Array.from({length:95},(_,i)=>bloque(escena,Math.sin(i*38)*15,0,8+i*19%22,.055,.055,.055,crema,true));
   const sparks = Array.from({length:28},()=>bloque(escena,0,0,0,.09,.09,.09,oro,true));
   const smoke = Array.from({length:12},()=>bloque(escena,0,0,0,.5,.4,.5,"#9c98a1"));
-  bloque(escena,4,6.8,0,1,1.3,1,"#935e50");
-  bloque(escena,4,7.5,0,1.12,.16,1.12,"#f4f7fb");
+  // Chimenea de ladrillo que atraviesa la pendiente derecha del techo
+  for (let f = 0; f < 13; f++) {
+    for (const dx of [-.27, .27]) {
+      bloque(escena, 4.2 + dx + (f % 2) * .06 - .03, 6.4 + f * .3, 0, .52, .28, 1, ["#935e50", "#a4664f", "#86524a"][(f + (dx > 0 ? 1 : 0)) % 3]);
+    }
+  }
+  bloque(escena, 4.2, 10.3, 0, 1.3, .22, 1.2, "#6e4038");
+  for (const [dx, dz, w, d] of [[-.55, 0, .22, 1.22], [.55, 0, .22, 1.22], [0, -.5, 1.32, .22], [0, .5, 1.32, .22]]) {
+    bloque(escena, 4.2 + dx, 10.46, dz, w, .12, d, "#f4f9ff");
+  }
 
   // ---- Escenografía exterior y animada --------------------------------------
   const extras: (T.Material | T.BufferGeometry | T.Texture)[] = [];
@@ -311,21 +315,21 @@ export function montarTaller(host: HTMLElement) {
     escena.add(e);
   }
 
-  // Cordillera voxel con picos nevados en el horizonte
-  const roca = ["#3b4f63", "#44596e", "#34475a", "#4a6075"];
-  function montana(x: number, z: number, alto: number, base: number) {
-    const capas = Math.max(4, Math.round(alto / .75));
-    const h = alto / capas;
-    for (let k = 0; k < capas; k++) {
-      const f = k / capas;
-      const ancho = base * (1 - f * .9);
-      const nevada = f > .6 || (f > .45 && k % 2 === 0);
-      bloque(escena, x + Math.sin(k * 1.7 + x) * .3 * (1 - f), -.18 + h * (k + .5), z, ancho, h + .02, ancho * .65,
-        nevada ? (k % 2 ? "#eef3f8" : "#dce6ef") : roca[(k + Math.abs(Math.round(x))) % roca.length]);
+  // Tres siluetas de montañas bajas e irregulares, muy al fondo, fundidas con la niebla
+  function silueta(cx: number, z: number, largo: number, alto: number, semilla: number) {
+    const columnas = Math.round(largo / 1.6);
+    for (let k = 0; k < columnas; k++) {
+      const u = k / (columnas - 1);
+      const forma = Math.sin(u * Math.PI);
+      const h = Math.max(.8, alto * forma * (.75 + .25 * Math.sin(k * 1.9 + semilla)) + Math.sin(k * .7 + semilla * 2) * .6);
+      const x = cx - largo / 2 + k * 1.6;
+      bloque(escena, x, -.18 + h / 2, z, 1.7, h, 6, k % 2 ? "#3a4d61" : "#33465a");
+      if (forma > .55) bloque(escena, x, -.18 + h - .3, z + .05, 1.72, .65, 6.05, "#dfe9f3");
     }
   }
-  for (let i = 0; i < 13; i++) montana(-54 + i * 9 + (i % 2) * 1.5, -24 - (i % 3) * 1.5, 9 + (i * 37 % 6), 11 + (i % 3) * 2);
-  for (let i = 0; i < 12; i++) montana(-48 + i * 9 + 4, -19.5, 4.5 + (i * 23 % 4), 8 + (i % 2) * 2);
+  silueta(-46, -62, 34, 8, 1);
+  silueta(6, -70, 40, 10, 4);
+  silueta(52, -60, 30, 7, 7);
 
   // Camino de losas nevadas: entrada del taller → escritorio del mensajero, y ramal al trineo
   function losa(x: number, z: number, i: number) {
@@ -346,7 +350,7 @@ export function montarTaller(host: HTMLElement) {
   }
 
   // Poste del Polo Norte rayado con esfera dorada
-  const poste = grupo(fuera, -5.3, 0, 17.4);
+  const poste = grupo(fuera, -9.5, 0, 19.7);
   for (let i = 0; i < 12; i++) bloque(poste, 0, .15 + i * .3, 0, .32, .3, .32, i % 2 ? "#f8f4e8" : "#c9323b");
   bloque(poste, 0, .05, 0, .6, .1, .6, "#f4f7fb");
   const geoEsfera = new T.SphereGeometry(.3, 16, 12);
@@ -456,6 +460,39 @@ export function montarTaller(host: HTMLElement) {
     return m;
   });
 
+  // Porche de entrada: dos escalones de madera nevados hacia el camino de piedras
+  for (const [z, y, h] of [[10.74, -.07, .14], [11.18, -.14, .1]]) {
+    bloque(fuera, 1.2, y + .18, z, 4.4, h, .46, "#8a5638");
+    bloque(fuera, 1.2, y + .18 + h / 2 + .01, z + .2, 4.4, .02, .05, "#6b3f2a");
+    for (const x of [-.85, 3.25]) bloque(fuera, x, y + .18 + h / 2 + .03, z, .5, .06, .4, "#f4f9ff");
+  }
+  for (const x of [-1.05, 3.45]) {
+    bloque(fuera, x, .45, 10.75, .16, .9, .16, "#6b3f2a");
+    bloque(fuera, x, .93, 10.75, .22, .08, .22, "#f4f9ff");
+  }
+  // Buzón rojo del Polo Norte
+  const buzon = grupo(fuera, -1.9, 0, 11.3);
+  buzon.rotation.y = .35;
+  bloque(buzon, 0, .45, 0, .14, .9, .14, "#2b2a2e");
+  bloque(buzon, 0, 1.1, 0, .6, .45, .8, "#b8202c");
+  bloque(buzon, 0, 1.36, 0, .48, .1, .8, "#b8202c");
+  bloque(buzon, 0, 1.43, 0, .52, .06, .84, "#f4f9ff");
+  bloque(buzon, 0, 1.18, .41, .36, .05, .02, "#2b2a2e");
+  bloque(buzon, 0, 1, .41, .5, .1, .02, oro);
+  bloque(buzon, .33, 1.2, -.1, .04, .38, .06, "#2b2a2e");
+  bloque(buzon, .34, 1.35, .02, .03, .14, .22, "#e2343f");
+  // Sacos de cartas junto al buzón
+  for (const [x, z, giro] of [[-2.75, 10.9, .3], [-2.95, 11.75, -.5]]) {
+    const saco = grupo(fuera, x, 0, z);
+    saco.rotation.y = giro;
+    bloque(saco, 0, .3, 0, .62, .6, .5, "#b48a5a");
+    bloque(saco, 0, .64, 0, .5, .1, .4, "#a17a4c");
+    bloque(saco, 0, .7, 0, .22, .1, .22, "#7a5a36");
+    bloque(saco, 0, .3, .26, .3, .3, .02, "#d9c29a");
+    bloque(saco, .1, .78, .05, .26, .18, .03, "#fff3d6").rotation.z = .3;
+    bloque(saco, -.08, .76, -.06, .24, .16, .03, "#f6e6c4").rotation.z = -.25;
+  }
+
   // Dos faroles delgados a los lados exteriores de la entrada, con luz puntual cálida
   const lucesFarol: T.PointLight[] = [];
   function farol(x: number, z: number) {
@@ -467,12 +504,414 @@ export function montarTaller(host: HTMLElement) {
     for (const dx of [-1, 1]) for (const dz of [-1, 1]) bloque(g, dx * .11, 3.04, dz * .11, .035, .4, .035, bronce);
     bloque(g, 0, 3.27, 0, .32, .07, .32, bronce);
     bloque(g, 0, 3.34, 0, .24, .06, .24, nevado);
-    const luzF = new T.PointLight("#ffc979", 5, 5.5, 2);
+    const luzF = new T.PointLight("#ffc979", 9, 9, 2);
     luzF.position.set(0, 3.04, 0);
     g.add(luzF);
     lucesFarol.push(luzF);
   }
   for (const x of [-8.6, 8.6]) farol(x, 11.2);
+
+  extras.push(...extrasSuelo);
+
+  // ---- Charcos de luz cálida en la nieve (degradado suave, sin bordes) ----
+  const lienzoLuz = document.createElement("canvas");
+  lienzoLuz.width = lienzoLuz.height = 128;
+  const pLuz = lienzoLuz.getContext("2d");
+  if (pLuz) {
+    const g = pLuz.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "rgba(255,210,140,.55)");
+    g.addColorStop(.45, "rgba(255,190,110,.22)");
+    g.addColorStop(1, "rgba(255,180,100,0)");
+    pLuz.fillStyle = g; pLuz.fillRect(0, 0, 128, 128);
+  }
+  const texLuz = new T.CanvasTexture(lienzoLuz);
+  const geoLuz = new T.PlaneGeometry(1, 1);
+  const matLuz = new T.MeshBasicMaterial({ map: texLuz, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+  extras.push(texLuz, geoLuz, matLuz);
+  function charcoLuz(x: number, z: number, radio: number) {
+    const m = new T.Mesh(geoLuz, matLuz);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, -.15, z);
+    m.scale.setScalar(radio * 2);
+    escena.add(m);
+  }
+  charcoLuz(-8.6, 11.2, 3.2); charcoLuz(8.6, 11.2, 3.2);
+
+  // ---- Estanque congelado con pingüinos (izquierda, junto al bosque) ----
+  const estanque = grupo(fuera, -9.8, 0, 13.6);
+  for (let i = 0; i < 7; i++) {
+    const w = 3.8 - Math.abs(i - 3) * .45;
+    bloque(estanque, 0, .02, (i - 3) * .42, w, .05, .44, i % 2 ? "#b9dcf2" : "#c6e5f7");
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * Math.PI * 2;
+    bloque(estanque, Math.cos(a) * 2.05, .08, Math.sin(a) * 1.45, .5, .16, .4, "#f4f9ff").rotation.y = -a;
+  }
+  const pinguinos = [0, 1].map((k) => {
+    const g = grupo(estanque, 0, .05, k ? .5 : -.45);
+    const cuerpo = grupo(g, 0, 0, 0);
+    bloque(cuerpo, 0, .32, 0, .36, .5, .3, "#24262e");
+    bloque(cuerpo, 0, .3, .13, .26, .38, .08, "#f6f6f2");
+    bloque(cuerpo, 0, .66, 0, .28, .22, .26, "#24262e");
+    bloque(cuerpo, 0, .64, .16, .1, .06, .1, "#f39a2a");
+    for (const lado of [-1, 1]) {
+      bloque(cuerpo, lado * .08, .7, .13, .045, .045, .02, "#ffffff");
+      bloque(cuerpo, lado * .2, .34, 0, .06, .3, .18, "#1c1d24").rotation.z = lado * .35;
+      bloque(cuerpo, lado * .09, .04, .06, .1, .05, .16, "#f39a2a");
+    }
+    return { g, cuerpo, fase: k * 2.4 };
+  });
+
+  // ---- Conejos blancos saltando junto a los pinos ----
+  const conejos = [[-12.2, 17.2, 0], [-11.6, 9.4, 2.7]].map(([x, z, fase]) => {
+    const g = grupo(fuera, x, 0, z);
+    const c = grupo(g, 0, 0, 0);
+    bloque(c, 0, .22, 0, .3, .26, .42, "#fbfbf8");
+    bloque(c, 0, .38, .2, .24, .22, .22, "#fbfbf8");
+    for (const lado of [-1, 1]) {
+      bloque(c, lado * .06, .6, .17, .06, .26, .05, "#fbfbf8");
+      bloque(c, lado * .06, .6, .19, .03, .18, .02, "#f4c7cf");
+      bloque(c, lado * .07, .42, .31, .035, .035, .02, "#2c2730");
+    }
+    bloque(c, 0, .3, -.24, .12, .12, .1, "#ffffff");
+    return { g, c, x, z, fase };
+  });
+
+  // ---- Casita del duende con ventanas iluminadas (derecha) ----
+  const casita = grupo(fuera, 16.2, 0, 3.2);
+  casita.rotation.y = -.55;
+  bloque(casita, 0, 1.05, 0, 3, 2.1, 2.4, "#7a4b33");
+  for (let i = 0; i < 5; i++) bloque(casita, 0, .2 + i * .42, 1.21, 3.02, .04, .02, "#5f3826");
+  for (let k = 0; k < 4; k++) {
+    bloque(casita, 0, 2.25 + k * .3, 0, 3.4 - k * .82, .3, 2.7, k % 2 ? "#9b2f35" : "#b8323d");
+    bloque(casita, 0, 2.42 + k * .3, 0, 3.3 - k * .82, .08, 2.75, "#f4f9ff");
+  }
+  bloque(casita, 0, .6, 1.22, .7, 1.2, .06, "#4a2a1c");
+  bloque(casita, .2, .62, 1.26, .07, .07, .04, oro);
+  for (const x of [-.95, .95]) {
+    bloque(casita, x, 1.25, 1.22, .55, .5, .05, "#ffd77a", true);
+    bloque(casita, x, 1.25, 1.25, .6, .05, .03, "#5f3826");
+    bloque(casita, x, 1.25, 1.25, .05, .55, .03, "#5f3826");
+  }
+  bloque(casita, .9, 3.2, -.4, .4, .9, .4, "#6b4a3a");
+  const luzCasita = new T.PointLight("#ffc56e", 7, 7, 2);
+  luzCasita.position.set(0, 1.3, 2);
+  casita.add(luzCasita);
+  charcoLuz(15.6, 4.9, 2.6);
+
+  // ---- Caseta de chocolate caliente con vapor ----
+  const caseta = grupo(fuera, 10.6, 0, 9.2);
+  caseta.rotation.y = -.25;
+  bloque(caseta, 0, .55, 0, 1.9, 1.1, .9, "#8a5638");
+  bloque(caseta, 0, 1.13, .05, 2.05, .1, 1.05, "#c98b57");
+  for (const x of [-.88, .88]) bloque(caseta, x, 1.6, -.3, .1, 1.05, .1, "#6b3f2a");
+  for (let i = 0; i < 6; i++) bloque(caseta, -.85 + i * .34, 2.18, .05, .34, .18, 1.25, i % 2 ? "#f8f4e8" : "#c9323b");
+  bloque(caseta, 0, 2.32, -.05, 2.1, .1, 1.1, "#f4f9ff");
+  bloque(caseta, -.45, 1.32, 0, .5, .38, .4, "#9aa0a8");
+  bloque(caseta, -.45, 1.53, 0, .4, .06, .3, "#5a3220");
+  for (const [x, c] of [[.25, rojo], [.55, verde], [.8, "#345874"]] as const) {
+    bloque(caseta, x, 1.27, .15, .16, .2, .16, c);
+    bloque(caseta, x, 1.375, .15, .12, .02, .12, "#5a3220");
+  }
+  bloque(caseta, 0, .75, .47, 1.2, .3, .03, "#fff0c9", true);
+  const luzCaseta = new T.PointLight("#ffbf70", 4, 5, 2);
+  luzCaseta.position.set(0, 1.6, .8);
+  caseta.add(luzCaseta);
+  charcoLuz(10.6, 10, 1.8);
+  const matVapor = traslucido("#ffffff", .32);
+  const vaporOlla = Array.from({ length: 7 }, () => {
+    const m = new T.Mesh(cubo, matVapor);
+    caseta.add(m);
+    return m;
+  });
+
+  // ---- Duendes que van y vienen cargando cajas ----
+  const andantes: { d: ReturnType<typeof personaje>; caja: T.Object3D; desde: T.Vector3; hasta: T.Vector3; periodo: number; fase: number }[] = [];
+  function duendeAndante(desde: T.Vector3, hasta: T.Vector3, traje: string, periodo: number, fase: number) {
+    const d = personaje(desde.x, desde.z, false, traje);
+    d.raiz.scale.setScalar(.72);
+    const caja = cajaRegalo(d.cuerpo, 0, 1.12, .42, .5, [rojo, "#345874", verde][andantes.length % 3], oro);
+    andantes.push({ d, caja, desde, hasta, periodo, fase });
+  }
+  duendeAndante(new T.Vector3(15.2, .05, 5), new T.Vector3(11.3, .05, 12.4), "#2f7a5a", 12, 0);
+
+  // Vaho de los renos
+  const matVaho = traslucido("#f2f6ff", .3);
+  const vahos: T.Mesh[] = [];
+  const puntoVaho = new T.Vector3();
+  for (let i = 0; i < renos.length * 4; i++) {
+    const m = new T.Mesh(cubo, matVaho);
+    m.visible = false;
+    escena.add(m);
+    vahos.push(m);
+  }
+
+  // ==== Aldea de Santa: cabañas, establo, torre del reloj, cercas, senderos y pinos ====
+  const claros: [number, number, number][] = [];
+  const humos: { x: number; y: number; z: number; puffs: T.Mesh[] }[] = [];
+  function aMundo(g: T.Object3D, x: number, y: number, z: number) {
+    g.updateWorldMatrix(true, false);
+    return g.localToWorld(new T.Vector3(x, y, z));
+  }
+  function chimeneaConHumo(padre: T.Object3D, x: number, y: number, z: number) {
+    bloque(padre, x, y, z, .45, 1, .45, "#86524a");
+    bloque(padre, x, y + .55, z, .55, .12, .55, "#f4f9ff");
+    const p = aMundo(padre, x, y + .6, z);
+    humos.push({ x: p.x, y: p.y, z: p.z, puffs: Array.from({ length: 6 }, () => bloque(escena, 0, -50, 0, .35, .3, .35, "#b4b1ba")) });
+  }
+  function techoDosAguas(padre: T.Object3D, ancho: number, fondo: number, base: number, alto: number, pasos: number, teja: string) {
+    const px = ancho / 2 / pasos, py = alto / pasos;
+    for (let k = 0; k < pasos; k++) {
+      for (const lado of [-1, 1]) {
+        const x = lado * (ancho / 2 - (k + .5) * px), y = base + (k + .5) * py;
+        bloque(padre, x, y, 0, px + .02, py + .02, fondo, k % 2 ? teja : "#3f2716");
+        bloque(padre, x, y + py / 2 + .07, 0, px + .04, .14 + (k % 3) * .04, fondo + .1, k % 2 ? "#f4f9ff" : "#eaf2fb");
+      }
+      for (const z of [fondo / 2 - .12, -fondo / 2 + .12]) {
+        bloque(padre, 0, base + (k + .5) * py, z, 2 * (ancho / 2 - (k + 1) * px) + .02, py + .02, .12, "#6b4530");
+      }
+    }
+    bloque(padre, 0, base + alto + .1, 0, .45, .22, fondo + .15, "#f4f9ff");
+  }
+  function sendero(x0: number, z0: number, x1: number, z1: number) {
+    const pasos = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.05));
+    for (let k = 0; k <= pasos; k++) {
+      const t = k / pasos, x = x0 + (x1 - x0) * t + Math.sin(k * 1.7) * .12, z = z0 + (z1 - z0) * t;
+      losa(x, z, nLosa++);
+      claros.push([x, z, 1.4]);
+    }
+  }
+  function cerca(x0: number, z0: number, x1: number, z1: number) {
+    const largo = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(largo / 1.1)), ang = Math.atan2(x1 - x0, z1 - z0);
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+      bloque(fuera, x, .35, z, .14, .7, .14, "#6b4530");
+      bloque(fuera, x, .74, z, .19, .08, .19, "#f4f9ff");
+    }
+    for (const y of [.3, .58]) bloque(fuera, (x0 + x1) / 2, y, (z0 + z1) / 2, .07, .09, largo, "#7a5035").rotation.y = ang;
+    bloque(fuera, (x0 + x1) / 2, .65, (z0 + z1) / 2, .1, .04, largo, "#f4f9ff").rotation.y = ang;
+    claros.push([(x0 + x1) / 2, (z0 + z1) / 2, largo / 2 + .8]);
+  }
+
+  // Cabañas de duendes: orientadas hacia la cámara principal, con ventanas encendidas
+  function cabana(x: number, z: number, pared: string, escala: number) {
+    const g = grupo(fuera, x, 0, z);
+    g.rotation.y = Math.atan2(7 - x, 36 - z);
+    g.scale.setScalar(escala);
+    bloque(g, 0, 1.1, 0, 3.2, 2.2, 2.6, pared);
+    for (let i = 0; i < 5; i++) bloque(g, 0, .22 + i * .44, 1.31, 3.22, .04, .02, "#4a2e1b");
+    techoDosAguas(g, 3.8, 3.2, 2.2, 1.6, 6, "#4a2e1b");
+    bloque(g, -.7, .6, 1.32, .7, 1.2, .06, "#3a2216");
+    bloque(g, -.45, .62, 1.36, .06, .06, .04, oro);
+    bloque(g, .75, 1.25, 1.32, .7, .6, .05, "#ffd77a", true);
+    bloque(g, .75, 1.25, 1.35, .75, .05, .03, "#4a2e1b");
+    bloque(g, .75, 1.25, 1.35, .05, .65, .03, "#4a2e1b");
+    bloque(g, 1.62, 1.25, 0, .05, .6, .7, "#ffd77a", true);
+    bloque(g, .75, .9, 1.42, .8, .1, .18, "#f4f9ff");
+    chimeneaConHumo(g, -.9, 3.3, -.5);
+    const luz = aMundo(g, .4, 0, 2.4);
+    charcoLuz(luz.x, luz.z, 2.4 * escala);
+    claros.push([x, z, 3.4 * escala]);
+    return aMundo(g, -.7, 0, 2);
+  }
+  const puertaA = cabana(-15, -4, "#8a5a3c", 1);
+  const puertaB = cabana(-22, 5, "#7a4b33", .95);
+  const puertaD = cabana(-21, -14, "#93603f", 1.1);
+  cabana(18.5, -6, "#7a4b33", 1);
+
+  // Establo de los renos (derecha, detrás del trineo)
+  const establo = grupo(fuera, 12.2, 0, -2.5);
+  establo.rotation.y = -.13;
+  bloque(establo, 0, 1.4, 0, 5.2, 2.8, 3.6, "#7a3b2a");
+  for (let i = 0; i < 9; i++) bloque(establo, -2.3 + i * .575, 1.4, 1.81, .04, 2.7, .02, "#5e2c20");
+  bloque(establo, 0, 1, 1.83, 1.8, 2, .06, "#5b3826");
+  for (const lado of [-1, 1]) bloque(establo, 0, 1, 1.88, 2.62, .14, .04, "#e8dcc4").rotation.z = lado * Math.atan2(2, 1.8);
+  bloque(establo, 0, 2.05, 1.88, 1.96, .14, .04, "#e8dcc4");
+  for (const lado of [-1, 1]) bloque(establo, lado * .95, 1, 1.88, .14, 2.1, .04, "#e8dcc4");
+  techoDosAguas(establo, 6, 4.2, 2.8, 2.2, 7, "#4a2e1b");
+  bloque(establo, 0, 3.4, 2.1, .7, .55, .05, "#ffd77a", true);
+  for (const lado of [-1, 1]) {
+    bloque(establo, lado * 1.4, 2.1, 1.98, .18, .26, .18, "#ffd27a", true);
+    bloque(establo, lado * 1.4, 2.27, 1.98, .24, .06, .24, "#2b2a2e");
+  }
+  for (const [x, z] of [[2.1, 2.3], [2.5, 2.9], [-2.2, 2.4]]) {
+    bloque(establo, x, .3, z, .8, .6, .55, "#d9b45a");
+    bloque(establo, x, .62, z, .82, .06, .57, "#f4f9ff");
+  }
+  { const luz = aMundo(establo, 0, 0, 3); charcoLuz(luz.x, luz.z, 3); }
+  claros.push([12.2, -2.5, 4.6]);
+  cerca(9.8, 0, 9.8, 2.4); cerca(9.8, 2.4, 11.2, 2.4); cerca(12.8, 2.4, 14.2, 2.4); cerca(14.2, 2.4, 14.2, 0);
+
+  // Torre del Reloj del Polo Norte (izquierda, detrás del cartel) marcando las 11:55
+  const torre = grupo(fuera, -13.5, 0, 12.5);
+  torre.userData.torre = true;
+  torre.rotation.y = Math.atan2(7 + 13.5, 36 - 12.5);
+  for (let f = 0; f < 10; f++) {
+    const extra = f === 0 ? .3 : 0;
+    bloque(torre, 0, .35 + f * .7, 0, 2 + extra, .7, 2 + extra, f % 2 ? "#8a4a3a" : "#9b5442");
+  }
+  bloque(torre, 0, 3.6, 0, 2.3, .18, 2.3, "#f4f9ff");
+  bloque(torre, 0, 7.05, 0, 2.4, .2, 2.4, "#5b3826");
+  bloque(torre, 0, 2, 1.02, .5, .8, .05, "#ffd77a", true);
+  const reloj = grupo(torre, 0, 5.4, 1.02);
+  bloque(reloj, 0, 0, 0, 1.5, 1.5, .06, "#5b3826");
+  bloque(reloj, 0, 0, .04, 1.3, 1.3, .04, "#fff6dc", true);
+  for (let h = 0; h < 12; h++) {
+    const ang = h / 12 * Math.PI * 2;
+    bloque(reloj, Math.sin(ang) * .52, Math.cos(ang) * .52, .08, h % 3 ? .05 : .08, h % 3 ? .1 : .16, .02, "#2b2a2e").rotation.z = -ang;
+  }
+  const manecillaHora = grupo(reloj, 0, 0, .1);
+  manecillaHora.rotation.z = -((11 + 55 / 60) / 12) * Math.PI * 2;
+  bloque(manecillaHora, 0, .19, 0, .07, .38, .02, "#2b2a2e");
+  const manecillaMinuto = grupo(reloj, 0, 0, .12);
+  manecillaMinuto.rotation.z = -(55 / 60) * Math.PI * 2;
+  bloque(manecillaMinuto, 0, .27, 0, .045, .54, .02, "#2b2a2e");
+  // Destello dorado de las agujas al tocar la torre
+  const matDestelloReloj = traslucido("#ffd36b", 0);
+  matDestelloReloj.blending = T.AdditiveBlending;
+  for (const [g, largo, ancho] of [[manecillaHora, .38, .07], [manecillaMinuto, .54, .045]] as const) {
+    const brillo = new T.Mesh(cubo, matDestelloReloj);
+    brillo.scale.set(ancho * 2.4, largo * 1.15, .03);
+    brillo.position.set(0, largo / 2, .02);
+    g.add(brillo);
+  }
+  const chispasReloj = Array.from({ length: 10 }, (_, i) => {
+    const m = new T.Mesh(cubo, matDestelloReloj);
+    m.userData.angulo = i / 10 * Math.PI * 2;
+    m.scale.setScalar(.001);
+    reloj.add(m);
+    return m;
+  });
+  let inicioCampanada = -1;
+  bloque(reloj, 0, 0, .14, .1, .1, .03, oro);
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) bloque(torre, dx * .95, 7.65, dz * .95, .25, 1.1, .25, "#5b3826");
+  bloque(torre, 0, 7.6, 0, .6, .55, .6, oro, true);
+  for (let k = 0; k < 5; k++) {
+    const w = 2.6 - k * .5;
+    bloque(torre, 0, 8.35 + k * .3, 0, w, .3, w, k % 2 ? "#9b2f35" : "#b8323d");
+    bloque(torre, 0, 8.52 + k * .3, 0, w + .04, .06, w + .04, "#f4f9ff");
+  }
+  bloque(torre, 0, 10.1, 0, .12, .6, .12, oro);
+  bloque(torre, 0, 10.45, 0, .22, .22, .22, "#ffe9a0", true);
+  { const luz = aMundo(torre, 0, 0, 2.2); charcoLuz(luz.x, luz.z, 2.2); }
+  claros.push([-13.5, 12.5, 2.8]);
+
+  // Senderos hacia las cabañas y el establo
+  sendero(-9.4, 9.4, puertaA.x, puertaA.z);
+  sendero(puertaA.x, puertaA.z, puertaB.x, puertaB.z);
+  sendero(puertaA.x - .5, puertaA.z - .5, puertaD.x, puertaD.z);
+  sendero(8.6, 9.6, 12, 1);
+  sendero(12.6, 3.4, 15.3, 4.6);
+
+  // Cercas bajas con nieve a ambos lados de parte del camino principal
+  {
+    const [x0, z0, x1, z1] = [1.1, 11.6, -3.2, 22.2];
+    const largo = Math.hypot(x1 - x0, z1 - z0), nx = (z1 - z0) / largo, nz = -(x1 - x0) / largo;
+    for (const lado of [-1, 1]) {
+      const p = (t: number) => [x0 + (x1 - x0) * t + lado * nx * 1.15, z0 + (z1 - z0) * t + lado * nz * 1.15] as const;
+      const [ax, az] = p(.3), [bx, bz] = p(.7);
+      cerca(ax, az, bx, bz);
+    }
+  }
+
+  // Más duendes yendo y viniendo
+  duendeAndante(new T.Vector3(12, .05, 1.2), new T.Vector3(11.9, .05, 11.2), "#8e5751", 14, 5);
+  duendeAndante(new T.Vector3(puertaA.x, .05, puertaA.z), new T.Vector3(puertaB.x, .05, puertaB.z), "#397d76", 13, 2);
+
+  // Zorros árticos cerca de los pinos de la izquierda
+  const zorros = [[-17.5, 20, 0], [-18.5, 10, 3]].map(([x, z, fase]) => {
+    const g = grupo(fuera, x, 0, z);
+    const cuerpo = grupo(g, 0, 0, 0);
+    bloque(cuerpo, 0, .38, 0, .34, .3, .7, "#f2f4f7");
+    bloque(cuerpo, 0, .55, .42, .3, .28, .3, "#f2f4f7");
+    bloque(cuerpo, 0, .5, .62, .14, .12, .16, "#f2f4f7");
+    bloque(cuerpo, 0, .52, .71, .06, .06, .04, "#2c2730");
+    for (const lado of [-1, 1]) {
+      bloque(cuerpo, lado * .1, .74, .42, .08, .16, .06, "#f2f4f7");
+      bloque(cuerpo, lado * .07, .6, .58, .03, .03, .02, "#2c2730");
+      for (const dz of [-.25, .25]) bloque(cuerpo, lado * .11, .12, dz, .08, .26, .08, "#e8ebef");
+    }
+    const cola = grupo(cuerpo, 0, .45, -.35);
+    bloque(cola, 0, .05, -.25, .2, .18, .5, "#ffffff");
+    claros.push([x, z, 2]);
+    return { g, cuerpo, cola, x, z, fase };
+  });
+
+  // Pinos nevados agrupados en el borde, con alturas variadas
+  claros.push([-15, -4, 3.4], [-9.8, 13.6, 3], [-12.2, 17.2, 1.8], [-11.6, 9.4, 1.8], [-7.2, 18.2, 2.2], [-9.5, 19.7, 1.4],
+    [16.2, 3.2, 3], [10.6, 9.2, 2.2], [11.2, 24.6, 1.6]);
+  // Pinos con silueta natural: tronco visible, copa cónica dentada con ramas irregulares
+  // y nieve en las puntas. Dos plantillas instanciadas para que cientos de bloques cuesten pocas llamadas.
+  type PiezaPino = { matriz: T.Matrix4; material: T.Material };
+  const ejeY = new T.Vector3(0, 1, 0);
+  function materialDe(color: string) {
+    let m = materiales.get(color);
+    if (!m) { m = new T.MeshLambertMaterial({ color }); materiales.set(color, m); }
+    return m;
+  }
+  function plantillaPino(semilla: number, niveles: number): PiezaPino[] {
+    const piezas: PiezaPino[] = [];
+    const pieza = (x: number, y: number, z: number, w: number, h: number, d: number, material: T.Material, ry = 0) =>
+      piezas.push({ matriz: new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(ejeY, ry), new T.Vector3(w, h, d)), material });
+    pieza(0, .06, 0, 3.2, .3, 3, matMonticulo);
+    pieza(0, .55, 0, .42, 1.1, .42, materialDe("#6b4630"));
+    pieza(0, .2, 0, .58, .25, .58, materialDe("#5a3a26"), .4);
+    for (let k = 0; k < niveles; k++) {
+      const f = k / niveles, y = 1.15 + k * .62, radio = 2.9 * (1 - f) + .4;
+      const tono = materialDe(k % 2 ? "#2f5d4c" : "#24493d"), tono2 = materialDe(k % 2 ? "#24493d" : "#2f5d4c");
+      pieza(0, y, 0, radio, .7, radio, tono, semilla * .3);
+      pieza(0, y - .05, 0, radio * .86, .62, radio * .86, tono2, semilla * .3 + Math.PI / 4);
+      pieza(0, y + .33, 0, radio * .58, .08, radio * .58, materialDe("#e9f1f7"), semilla + k);
+      for (let b = 0; b < 3; b++) {
+        const ang = b * 2.1 + k * 1.3 + semilla, largo = radio * .5 * (.85 + .3 * Math.sin(k * 3.1 + b + semilla));
+        pieza(Math.cos(ang) * largo, y - .22, Math.sin(ang) * largo, .5, .3, .5, tono, -ang);
+        pieza(Math.cos(ang) * largo, y - .04, Math.sin(ang) * largo, .44, .08, .44, materialDe("#f2f7fb"), -ang);
+      }
+    }
+    const cima = 1.15 + niveles * .62;
+    pieza(0, cima, 0, .32, .6, .32, materialDe("#2f5d4c"));
+    pieza(0, cima + .34, 0, .34, .1, .34, materialDe("#f4f9ff"));
+    return piezas;
+  }
+  const plantillasPino = [plantillaPino(0, 6), plantillaPino(2.3, 7)];
+  const pinos: T.Matrix4[][] = [[], []];
+  const mallasInstanciadas: T.InstancedMesh[] = [];
+  function abeto(x: number, z: number, e: number) {
+    const semilla = Math.abs(Math.sin(x * 12.9898 + z * 78.233));
+    const escala = e * (.92 + semilla * .16);
+    pinos[semilla > .5 ? 1 : 0].push(new T.Matrix4().compose(
+      new T.Vector3(x, -.18, z), new T.Quaternion().setFromAxisAngle(ejeY, semilla * Math.PI * 2),
+      new T.Vector3(escala * (.95 + semilla * .1), escala, escala * (1.05 - semilla * .1))));
+  }
+  function plantarPinos() {
+    const total = new T.Matrix4();
+    plantillasPino.forEach((piezas, v) => {
+      if (!pinos[v].length) return;
+      for (const { matriz, material } of piezas) {
+        const malla = new T.InstancedMesh(cubo, material, pinos[v].length);
+        pinos[v].forEach((arbolM, i) => malla.setMatrixAt(i, total.multiplyMatrices(arbolM, matriz)));
+        malla.instanceMatrix.needsUpdate = true;
+        malla.computeBoundingSphere();
+        escena.add(malla);
+        mallasInstanciadas.push(malla);
+      }
+    });
+  }
+  const bosques: [number, number, number][] = [
+    [-17, 23, 7], [-24, 15, 6], [-28, 2, 6], [-27, -10, 5], [-14, -17, 6], [-4, -17, 5], [6, -17, 5], [16, -15, 6],
+    [24, -1, 5], [26, 10, 5], [20, 20, 6], [17, 31, 4], [-19, 32, 4], [30, 24, 4], [-34, 22, 5], [-33, -4, 4],
+  ];
+  bosques.forEach(([cx, cz, n], ci) => {
+    for (let j = 0; j < n; j++) {
+      const ang = j * 2.4 + ci, rad = (.8 + (j * 1.7 % 3.2)) * 1.4;
+      const x = cx + Math.cos(ang) * rad, z = cz + Math.sin(ang) * rad;
+      if (x > -10.5 && x < 11 && z > -7) continue;            // centro de la aldea, camino y trineo
+      if (z > 27 && Math.abs(x) < 15) continue;               // no tapar el primer plano de la cámara
+      if (claros.some(([qx, qz, qr]) => Math.hypot(x - qx, z - qz) < qr + 1.2)) continue;
+      abeto(x, z, .65 + ((j * 7 + ci * 3) % 6) * .13);
+    }
+  });
+  plantarPinos();
 
   // Bastones de caramelo, letrero y muñecos de nieve
   function baston(x: number, z: number, alto: number) {
@@ -499,9 +938,9 @@ export function montarTaller(host: HTMLElement) {
     pincel.strokeStyle = "#8a5a35"; pincel.lineWidth = 10; pincel.strokeRect(8, 8, 496, 161);
     pincel.fillStyle = "#7a1f27";
     pincel.textAlign = "center"; pincel.textBaseline = "middle";
-    let tam = 72;
+    let tam = 64;
     do pincel.font = `bold ${tam}px Georgia, serif`;
-    while (pincel.measureText("POLO NORTE").width > 400 && (tam -= 2) > 30);
+    while (pincel.measureText("POLO NORTE").width > 360 && (tam -= 2) > 30);
     pincel.fillText("POLO NORTE", 256, 74);
     pincel.fillStyle = "#31604a"; pincel.font = "bold 30px Georgia, serif";
     pincel.fillText("✦ Taller de Santa ✦", 256, 132);
@@ -533,26 +972,80 @@ export function montarTaller(host: HTMLElement) {
   }
   muneco(11.2, 24.6, .55, -.9);
 
-  // Guirnalda fina de pino (1 voxel) pegada al borde del techo, con foquitos diminutos
-  const bombillas: T.Mesh[] = [];
-  for (let i = 0; i <= 98; i++) {
-    const x = -7.84 + i * .16;
-    const y = 5.93 - Math.abs(Math.sin(i / 98 * Math.PI * 8)) * .14;
-    bloque(sala, x, y, 10.58, .17, .14, .14, i % 3 ? "#1d4632" : "#26583f");
-    if (i % 4 === 2) bombillas.push(bloque(sala, x, y - .11, 10.62, .07, .09, .07, ["#ff3b3b", "#ffc94a", "#fff1c8"][(i >> 2) % 3], true));
+  // ---- Techo a dos aguas escalonado (voxel), con el frente abierto tipo diorama ----
+  const ALERO = 8.6, CUMBRE = 4.2, PASOS = 12, BASE_TECHO = 6.26;
+  const pasoX = ALERO / PASOS, pasoY = CUMBRE / PASOS;
+  const fondoTecho = 16.6, zTecho = 2.7, frenteTecho = zTecho + fondoTecho / 2;
+  for (let k = 0; k < PASOS; k++) {
+    for (const lado of [-1, 1]) {
+      const x = lado * (ALERO - (k + .5) * pasoX);
+      const y = BASE_TECHO + (k + .5) * pasoY;
+      bloque(sala, x, y, zTecho, pasoX + .03, pasoY + .02, fondoTecho, k % 2 ? "#4a2e1b" : "#3f2716");
+      // Nieve gruesa e irregular sobre cada escalón
+      const grosor = .17 + (k * 7 % 3) * .05;
+      bloque(sala, x, y + pasoY / 2 + grosor / 2 - .02, zTecho, pasoX + .06, grosor, fondoTecho + .12, k % 2 ? "#f4f9ff" : "#eaf2fb");
+      for (let m = 0; m < 4; m++) {
+        const z = -5 + ((k * 5 + m * 7 + (lado > 0 ? 3 : 0)) % 15) + .5;
+        bloque(sala, x + lado * (m % 2) * .08, y + pasoY / 2 + grosor + .04, z, pasoX * .8, .1 + (m % 3) * .05, .7 + (m % 2) * .5, "#f4f9ff");
+      }
+    }
+  }
+  bloque(sala, 0, BASE_TECHO + CUMBRE + .1, zTecho, .6, .3, fondoTecho + .1, "#4a2e1b");
+  bloque(sala, 0, BASE_TECHO + CUMBRE + .34, zTecho, .8, .22, fondoTecho + .2, "#f4f9ff");
+
+  // Hastiales (frente y fondo): tablas de madera escalonadas bajo las pendientes
+  for (const [z, grosor] of [[frenteTecho - .45, .2], [zTecho - fondoTecho / 2 + .45, .2]]) {
+    for (let k = 0; k < PASOS; k++) {
+      bloque(sala, 0, BASE_TECHO + (k + .5) * pasoY, z, 2 * (ALERO - (k + 1) * pasoX) + .02, pasoY + .02, grosor, k % 2 ? "#5b3826" : "#53321f");
+    }
+  }
+  for (let x = -7; x <= 7.01; x += .7) {
+    const h = (ALERO - Math.abs(x)) / ALERO * CUMBRE - .5;
+    if (h > .3) bloque(sala, x, BASE_TECHO + h / 2 + .1, frenteTecho - .33, .05, h, .03, "#3a2216");
   }
 
-  // Nieve acumulada sobre el techo y carámbanos en el borde frontal
-  bloque(sala, 0, 6.33, 2.75, 16.1, .14, 15.6, "#f4f7fb");
-  for (let i = 0; i < 26; i++) {
-    const x = -7.85 + i * .63;
-    bloque(sala, x, 6.42 + (i * 7 % 3) * .04, 10.42, .66, .12 + (i * 5 % 3) * .05, .32, i % 2 ? "#ffffff" : "#e8eff6");
+  // Vigas gruesas que enmarcan el pico
+  const largoViga = Math.hypot(ALERO, CUMBRE) + .5, anguloTecho = Math.atan2(CUMBRE, ALERO);
+  for (const lado of [-1, 1]) {
+    bloque(sala, lado * ALERO / 2, BASE_TECHO + CUMBRE / 2 + .12, frenteTecho + .05, largoViga, .34, .32, "#2e1c10").rotation.z = -lado * anguloTecho;
   }
-  for (let i = 0; i < 25; i++) {
-    const x = -7.52 + i * .64;
-    const largo = .16 + (i * 7 % 5) * .07;
-    bloque(sala, x, 5.99 - largo / 2, 10.68, .07, largo, .07, "#d5ecff", true);
-    bloque(sala, x, 5.99 - largo - .02, 10.68, .035, .05, .035, "#f2fbff", true);
+  bloque(sala, 0, BASE_TECHO + .12, frenteTecho - .1, 17.4, .34, .32, "#2e1c10");
+  bloque(sala, 0, BASE_TECHO + 3.1, frenteTecho - .1, .3, 2.1, .3, "#2e1c10");
+
+  // Corona navideña voxel con lazo rojo en el centro del hastial
+  const corona = grupo(sala, 0, BASE_TECHO + 1.15, frenteTecho - .05);
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * Math.PI * 2;
+    bloque(corona, Math.cos(a) * .62, Math.sin(a) * .62, 0, .3, .3, .22, i % 3 ? "#245a3f" : "#1d4632").rotation.z = a;
+    if (i % 3 === 1) bloque(corona, Math.cos(a) * .66, Math.sin(a) * .66, .14, .09, .09, .06, "#e2343f", true);
+  }
+  for (const lado of [-1, 1]) {
+    bloque(corona, lado * .2, -.64, .16, .3, .18, .08, rojo).rotation.z = lado * .45;
+    bloque(corona, lado * .14, -.86, .16, .09, .3, .06, rojo).rotation.z = lado * .25;
+  }
+  bloque(corona, 0, -.64, .2, .12, .12, .08, "#9b2430");
+
+  // Guirnalda de luces cálidas recorriendo el borde inclinado del techo
+  const bombillas: T.Mesh[] = [];
+  const PIEZAS = 52;
+  for (const lado of [-1, 1]) {
+    for (let i = 0; i <= PIEZAS; i++) {
+      const t = i / PIEZAS;
+      const x = lado * ALERO * (1 - t);
+      const y = BASE_TECHO + t * CUMBRE - .18 - Math.abs(Math.sin(t * Math.PI * 5)) * .1;
+      bloque(sala, x, y, frenteTecho + .26, .2, .14, .14, i % 3 ? "#1d4632" : "#26583f").rotation.z = -lado * anguloTecho;
+      if (i % 3 === 1) bombillas.push(bloque(sala, x, y - .11, frenteTecho + .3, .07, .09, .07, ["#ffcf6a", "#fff1c8", "#ff7a4a"][(i + (lado > 0 ? 1 : 0)) % 3], true));
+    }
+  }
+
+  // Carámbanos colgando de los aleros laterales
+  for (const lado of [-1, 1]) {
+    for (let i = 0; i < 30; i++) {
+      const z = -5.4 + i * .56;
+      const largo = .16 + (i * 7 % 5) * .07;
+      bloque(sala, lado * (ALERO + .02), BASE_TECHO - largo / 2, z, .07, largo, .07, "#d5ecff", true);
+      bloque(sala, lado * (ALERO + .02), BASE_TECHO - largo - .02, z, .035, .05, .035, "#f2fbff", true);
+    }
   }
 
   // Aurora boreal: cortinas de luz ondulantes con degradado y mezcla aditiva
@@ -590,14 +1083,21 @@ export function montarTaller(host: HTMLElement) {
     return m;
   });
 
-  // Estrella fugaz ocasional
-  const matFugaz = new T.MeshBasicMaterial({ color: "#fffbe8", transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false });
-  extras.push(matFugaz);
-  const fugaz = new T.Mesh(cubo, matFugaz);
-  fugaz.scale.set(2.6, .07, .07);
-  fugaz.rotation.z = -Math.atan2(5, 14);
+  // Estrellas fugaces: núcleo blanco-dorado con estela de partículas que se desvanece
+  const matNucleo = new T.MeshBasicMaterial({ color: "#fff6d8", fog: false });
+  const matEstela = new T.MeshBasicMaterial({ color: "#ffe3a0", transparent: true, opacity: .75, depthWrite: false, blending: T.AdditiveBlending, fog: false });
+  extras.push(matNucleo, matEstela);
+  const fugaz = new T.Group();
+  const nucleo = new T.Mesh(cubo, matNucleo);
+  nucleo.scale.setScalar(.16);
+  fugaz.add(nucleo);
+  const brilloNucleo = new T.Mesh(cubo, matEstela);
+  brilloNucleo.scale.setScalar(.38);
+  fugaz.add(brilloNucleo);
+  const estela = Array.from({ length: 16 }, () => { const m = new T.Mesh(cubo, matEstela); fugaz.add(m); return m; });
   fugaz.visible = false;
   escena.add(fugaz);
+  const direccionFugaz = new T.Vector3(1, -.36, 0).normalize();
 
   // Trenecito de juguete alrededor del árbol
   const centroArbol = { x: 5.35, z: -2.43 }, radioVia = 1.75;
@@ -625,7 +1125,59 @@ export function montarTaller(host: HTMLElement) {
     }
     return v;
   }
-  const tren = [vagon(rojo, true), vagon(verde, false), vagon("#345874", false)];
+  const tren = [vagon(rojo, true), vagon(verde, false), vagon("#345874", false), vagon(oro, false)];
+  const vaporTren = Array.from({ length: 4 }, () => bloque(sala, 0, -5, 0, .12, .12, .12, "#f4f4f4"));
+  const puntoTren = new T.Vector3();
+
+  // Estanterías de madera con juguetes voxel en las paredes laterales
+  function juguete(padre: T.Object3D, x: number, y: number, z: number, tipo: number) {
+    const g = grupo(padre, x, y, z);
+    g.rotation.y = (tipo * 1.3) % .8 - .4;
+    switch (tipo % 6) {
+      case 0: // cubo de letras
+        bloque(g, 0, .14, 0, .28, .28, .28, ["#e2343f", "#3a78c2", "#f0b429"][tipo % 3]);
+        bloque(g, 0, .14, .145, .12, .14, .01, crema);
+        break;
+      case 1: // soldadito
+        bloque(g, 0, .14, 0, .16, .28, .14, "#c9323b");
+        bloque(g, 0, .34, 0, .14, .12, .12, piel);
+        bloque(g, 0, .47, 0, .15, .16, .13, "#2b2a2e");
+        bloque(g, 0, .02, 0, .18, .04, .16, "#2b2a2e");
+        break;
+      case 2: // osito
+        bloque(g, 0, .14, 0, .26, .26, .2, "#a0683f");
+        bloque(g, 0, .36, 0, .22, .2, .18, "#a0683f");
+        for (const l of [-1, 1]) bloque(g, l * .09, .48, 0, .07, .07, .05, "#7d4f2f");
+        bloque(g, 0, .34, .1, .08, .06, .02, "#e8c9a0");
+        break;
+      case 3: // pelota
+        bloque(g, 0, .13, 0, .26, .26, .26, "#3a9a6a");
+        bloque(g, 0, .13, 0, .27, .07, .27, crema);
+        break;
+      case 4: // cochecito
+        bloque(g, 0, .1, 0, .36, .1, .2, "#3a78c2");
+        bloque(g, -.03, .2, 0, .18, .1, .18, "#9fd0ff");
+        for (const l of [-1, 1]) bloque(g, l * .12, .04, 0, .08, .08, .22, "#2b2a2e");
+        break;
+      default: // caballito
+        bloque(g, 0, .2, 0, .3, .14, .1, "#e9dcc0");
+        bloque(g, .14, .33, 0, .1, .2, .08, "#e9dcc0");
+        bloque(g, 0, .04, 0, .38, .04, .12, "#9b2430");
+        break;
+    }
+  }
+  for (const lado of [-1, 1]) {
+    const x = lado * 7.45;
+    for (const yNivel of [1.7, 2.55, 3.4]) {
+      bloque(sala, x, yNivel, 5.1, .5, .07, 3.4, "#93583c");
+      bloque(sala, x - lado * .23, yNivel - .1, 5.1, .05, .12, 3.4, "#6b3f2a");
+    }
+    for (const z of [3.42, 6.78]) bloque(sala, x, 2.55, z, .5, 1.85, .08, "#6b3f2a");
+    let t = lado > 0 ? 3 : 0;
+    for (const yNivel of [1.735, 2.585, 3.435]) {
+      for (let k = 0; k < 4; k++) juguete(sala, x, yNivel, 3.9 + k * .78, t++);
+    }
+  }
 
   // Chispas de la chimenea y luces del árbol
   const chispas = Array.from({ length: 14 }, (_, i) => bloque(chimenea, 0, 0, .5, .07, .07, .07, i % 2 ? oro : "#ff7a3a", true));
@@ -652,7 +1204,7 @@ export function montarTaller(host: HTMLElement) {
         haloNariz.opacity = .18 + pulso * .3;
       }
     });
-    const parpadeo = 5 + .6 * Math.sin(a * 7) + .4 * Math.sin(a * 13);
+    const parpadeo = 9 + .8 * Math.sin(a * 7) + .5 * Math.sin(a * 13);
     lucesFarol.forEach((l, i) => { l.intensity = parpadeo + i * .3; });
     bombillas.forEach((b, i) => {
       const k = .75 + .4 * Math.max(0, Math.sin(a * 2.6 + i * 1.3));
@@ -660,18 +1212,115 @@ export function montarTaller(host: HTMLElement) {
     });
     lucesArbol.forEach((b, i) => b.scale.setScalar(.13 * (.7 + .6 * Math.max(0, Math.sin(a * 3 + i * 1.7)))));
     cortinas.forEach((m) => { m.uniforms.uTiempo.value = a; });
-    const ciclo = 11, vuelta = Math.floor(a / ciclo), f = (a % ciclo) / 1.1;
-    fugaz.visible = a > 0 && f < 1;
+    // Una estrella fugaz cada 5–8 s (intervalo base 6.5 s con desfase pseudoaleatorio de ±1.5 s)
+    const vuelta = Math.floor(a / 6.5), desfase = (vuelta * 0.618 % 1) * 1.5;
+    const vida = a - vuelta * 6.5 - desfase, duracionFugaz = 1.3;
+    fugaz.visible = a > 0 && vida >= 0 && vida < duracionFugaz;
     if (fugaz.visible) {
-      fugaz.position.set(-24 + (vuelta * 37 % 30) + f * 14, 18 + (vuelta * 13 % 5) - f * 5, -30);
-      matFugaz.opacity = Math.sin(f * Math.PI) * .9;
+      const f = vida / duracionFugaz, brillo = Math.sin(f * Math.PI);
+      fugaz.position.set(-30 + (vuelta * 37 % 34), 17.5 + (vuelta * 13 % 3), -38).addScaledVector(direccionFugaz, f * 22);
+      nucleo.scale.setScalar(.16 * (.4 + brillo * .6));
+      brilloNucleo.scale.setScalar(.4 * brillo);
+      estela.forEach((p, i) => {
+        p.position.copy(direccionFugaz).multiplyScalar(-(i + 1) * .32 * (.4 + f * .6));
+        p.position.y += Math.sin(i * 2.7 + vuelta) * .03;
+        p.scale.setScalar(Math.max(.001, .13 * (1 - i / estela.length) * brillo));
+      });
     }
     halo.opacity = .16 + .08 * Math.sin(a * 2.2);
+    const campanada = inicioCampanada < 0 ? 1 : (performance.now() - inicioCampanada) / 1600;
+    if (campanada < 1) {
+      matDestelloReloj.opacity = (1 - campanada) * .9;
+      chispasReloj.forEach((c) => {
+        const ang = c.userData.angulo as number, radio = .3 + campanada * .7;
+        c.position.set(Math.sin(ang) * radio, Math.cos(ang) * radio, .12);
+        c.scale.setScalar(.07 * (1 - campanada));
+      });
+    } else if (matDestelloReloj.opacity !== 0) {
+      matDestelloReloj.opacity = 0;
+      inicioCampanada = -1;
+      chispasReloj.forEach((c) => c.scale.setScalar(.001));
+    }
     destellosTrineo.forEach((d, i) => d.scale.setScalar(.12 * Math.max(0, Math.sin(a * 1.8 + i * 2.1))));
+
+    // Pingüinos: caminan y se lanzan de panza sobre el hielo
+    pinguinos.forEach(({ g, cuerpo, fase }) => {
+      const u = a * .55 + fase, v = Math.cos(u);
+      g.position.x = Math.sin(u) * 1.3;
+      g.rotation.y = v > 0 ? Math.PI / 2 : -Math.PI / 2;
+      const desliz = Math.min(1, Math.abs(v) * 1.4);
+      cuerpo.rotation.x = desliz * 1.25;
+      cuerpo.position.y = desliz * .1;
+      cuerpo.rotation.z = Math.sin(a * 8 + fase) * .08 * (1 - desliz);
+    });
+    // Conejos saltando en pequeños círculos
+    conejos.forEach(({ g, c, x, z, fase }) => {
+      const t = a * 1.2 + fase, salto = Math.max(0, Math.sin(t * 3)), ang = t * .35;
+      g.position.set(x + Math.cos(ang) * .9, 0, z + Math.sin(ang) * .6);
+      g.rotation.y = Math.atan2(-Math.sin(ang) * .9, Math.cos(ang) * .6);
+      c.position.y = salto * .35;
+      c.rotation.x = -Math.cos(t * 3) * .25 * salto;
+    });
+    // Vapor de la olla de chocolate
+    vaporOlla.forEach((m, i) => {
+      const p = (a * .35 + i / vaporOlla.length) % 1;
+      m.position.set(-.45 + Math.sin(p * 6 + i) * .12, 1.6 + p * 1.4, Math.cos(i) * .08);
+      m.scale.setScalar(Math.max(.001, (.1 + p * .28) * Math.sin(p * Math.PI)));
+    });
+    // Vaho de los renos: bocanadas cortas desde la nariz
+    renos.forEach(({ cabeza, fase }, r) => {
+      for (let k = 0; k < 4; k++) {
+        const vaho = vahos[r * 4 + k];
+        const p = ((a + fase) * .42 + k * .1) % 1;
+        vaho.visible = a > 0 && p < .5;
+        if (!vaho.visible) continue;
+        const q = p / .5;
+        cabeza.localToWorld(puntoVaho.set(0, -.06 + q * .22, .7 + q * .75));
+        vaho.position.copy(puntoVaho);
+        vaho.scale.setScalar(Math.max(.001, (.07 + q * .22) * Math.sin(q * Math.PI)));
+      }
+    });
+    // Duendes que llevan cajas de un punto a otro y vuelven por más
+    andantes.forEach(({ d, caja, desde, hasta, periodo, fase }) => {
+      const u = ((a + fase) % periodo) / periodo;
+      const ida = u < .5;
+      const avance = ida ? T.MathUtils.smoothstep(u, .05, .45) : 1 - T.MathUtils.smoothstep(u, .55, .95);
+      const caminando = a > 0 && (ida ? u > .05 && u < .45 : u > .55 && u < .95);
+      d.raiz.position.lerpVectors(desde, hasta, avance);
+      const rumbo = Math.atan2(hasta.x - desde.x, hasta.z - desde.z);
+      d.raiz.rotation.y = ida ? rumbo : rumbo + Math.PI;
+      caja.visible = ida;
+      const zancada = caminando ? Math.sin(a * 9 + fase) : 0;
+      d.piernas.forEach((pierna, i) => { pierna.rotation.x = (i ? 1 : -1) * zancada * .5; });
+      d.brazos.forEach((brazo, i) => { brazo.rotation.x = ida ? -1.25 : (i ? -1 : 1) * zancada * .45; });
+      d.raiz.position.y = .05 + Math.abs(zancada) * .05;
+    });
+    // Zorros árticos trotando cerca de los pinos
+    zorros.forEach(({ g, cuerpo, cola, x, z, fase }) => {
+      const t = a * .5 + fase, ang = t;
+      g.position.set(x + Math.cos(ang) * 1.3, 0, z + Math.sin(ang) * .9);
+      g.rotation.y = Math.atan2(-Math.sin(ang) * 1.3, Math.cos(ang) * .9);
+      cuerpo.position.y = a > 0 ? Math.abs(Math.sin(t * 7)) * .08 : 0;
+      cola.rotation.y = Math.sin(t * 5) * .35;
+    });
+    // Humo de las chimeneas de la aldea
+    humos.forEach(({ x, y, z, puffs }, h) => puffs.forEach((p, i) => {
+      const k = (a * .4 + i / puffs.length + h * .13) % 1;
+      p.position.set(x + k * .9 + Math.sin(k * 5 + i) * .15, y + k * 2.4, z + Math.sin(i * 3 + k * 4) * .12);
+      p.scale.setScalar(Math.max(.001, (.18 + k * .4) * (1 - k * .6)));
+    }));
     tren.forEach((v, k) => {
       const ang = a * 1.1 - k * .42;
       v.position.set(centroArbol.x + Math.cos(ang) * radioVia, .12, centroArbol.z + Math.sin(ang) * radioVia);
       v.rotation.y = -ang;
+    });
+    tren[0].updateMatrixWorld();
+    vaporTren.forEach((p, i) => {
+      const k = (a * 1.4 + i / vaporTren.length) % 1;
+      tren[0].localToWorld(puntoTren.set(0, .75 + k * .5, .26 - k * .3));
+      sala.worldToLocal(puntoTren);
+      p.position.copy(puntoTren);
+      p.scale.setScalar(Math.max(.001, (.08 + k * .14) * (1 - k)));
     });
     chispas.forEach((c, i) => {
       const p = (a * .7 + i * .37) % 1;
@@ -720,12 +1369,51 @@ export function montarTaller(host: HTMLElement) {
   lista.rotation.x=-.18;
   bloque(lista,0,-.22,0,.61,.94,.04,crema);
   for(let i=0;i<6;i++) bloque(lista,0,.11-i*.11,.024,.42,.025,.015,"#9f7952");
-  const sobre = grupo(escena, -3.51, 1.24, 23.55);
+  const sobre = grupo(escena, -3.51, 1.33, 23.6);
   bloque(sobre, 0, 0, 0, .55, .058, .36, "#fff0bd", true);
   bloque(sobre, 0, .035, .048, .09, .025, .09, rojo, true).rotation.y = Math.PI / 4;
   for (const lado of [-1, 1]) {
     bloque(sobre, lado * .091, .033, -.023, .25, .014, .019, "#d6a66c").rotation.y = lado * -.65;
   }
+
+  // Atril inclinado bajo la carta y destello dorado sutil
+  const atril = grupo(escena, -3.51, 1.22, 23.6);
+  atril.rotation.x = .32;
+  bloque(atril, 0, .03, 0, .98, .04, .66, "#8a5638");
+  bloque(atril, 0, .06, .32, .98, .04, .04, "#6b3f2a");
+  const matHaloSobre = traslucido("#ffd98a", .2);
+  matHaloSobre.blending = T.AdditiveBlending;
+  const haloSobre = new T.Mesh(cubo, matHaloSobre);
+  haloSobre.scale.set(.66, .012, .46);
+  haloSobre.position.y = -.035;
+  sobre.add(haloSobre);
+  const chispaSobre = grupo(sobre, .2, .05, -.1);
+  bloque(chispaSobre, 0, 0, 0, .14, .02, .02, oro, true);
+  bloque(chispaSobre, 0, 0, 0, .02, .02, .14, oro, true);
+
+  // Decoración del escritorio: tintero con pluma, farolito y cartas atadas
+  const deco = grupo(escena, -3.65, 1.21, 23.78);
+  bloque(deco, .82, .09, -.18, .2, .18, .2, "#1f2a3a");
+  bloque(deco, .82, .2, -.18, .12, .05, .12, "#2b2a2e");
+  const pluma = grupo(deco, .86, .22, -.2);
+  pluma.rotation.set(.35, 0, -.35);
+  bloque(pluma, 0, .25, 0, .025, .5, .025, "#e9dcc0");
+  bloque(pluma, .045, .32, 0, .08, .34, .02, "#fffaf0");
+  const farolito = grupo(deco, .82, 0, .24);
+  bloque(farolito, 0, .025, 0, .22, .05, .22, "#2b2a2e");
+  bloque(farolito, 0, .17, 0, .13, .22, .13, "#ffd27a", true);
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) bloque(farolito, dx * .075, .17, dz * .075, .025, .24, .025, "#2b2a2e");
+  bloque(farolito, 0, .31, 0, .2, .05, .2, "#2b2a2e");
+  bloque(farolito, 0, .37, 0, .05, .08, .05, "#2b2a2e");
+  const luzFarolito = new T.PointLight("#ffc979", 3.5, 3.2, 2);
+  luzFarolito.position.set(0, .22, 0);
+  farolito.add(luzFarolito);
+  const atado = grupo(deco, -.8, 0, .04);
+  atado.rotation.y = .25;
+  for (let k = 0; k < 4; k++) bloque(atado, (k % 2) * .03, .03 + k * .045, 0, .42, .04, .28, k % 2 ? "#f3e6c8" : "#fff3d6");
+  bloque(atado, 0, .1, 0, .05, .2, .29, rojo);
+  bloque(atado, 0, .1, 0, .43, .2, .05, rojo);
+  bloque(atado, 0, .21, 0, .16, .05, .08, rojo);
 
   escena.add(new T.HemisphereLight("#fff0db", "#796381", 1.65));
   const luz = new T.DirectionalLight("#ffe1bc", 2.05);
@@ -767,6 +1455,17 @@ export function montarTaller(host: HTMLElement) {
     pointer.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
     ray.setFromCamera(pointer,camara);
     let object: T.Object3D | null = ray.intersectObjects(escena.children,true)[0]?.object ?? null;
+    for (let o: T.Object3D | null = object; o; o = o.parent) {
+      if (!o.userData.torre) continue;
+      clearHover();
+      host.style.cursor = "pointer";
+      if (event.type === "click") {
+        inicioCampanada = performance.now();
+        window.dispatchEvent(new Event("campanada-reloj"));
+        programar();
+      }
+      return;
+    }
     while(object && object.userData.point === undefined) object = object.parent;
     const marker = object && markers[object.userData.point];
     if(!marker || marker.hidden) return clearHover();
@@ -953,10 +1652,15 @@ export function montarTaller(host: HTMLElement) {
 
     duende.raiz.position.y=.05+Math.abs(Math.sin(ambiente*(andando?12:2)))*(.06+andando*.12);
     flakes.forEach((f,i)=>{f.position.y=((i*3.71-ambiente*.65)%10+10)%10;f.position.x=Math.sin(i*38)*15+Math.sin(ambiente*.6+i)*.5});
-    smoke.forEach((p,i)=>{const h=(ambiente*.5+i*.27)%3.2;p.position.set(4+h*.3+Math.sin(h*2.2+i)*.18,7.5+h,Math.sin(i*5+h)*.12);p.scale.setScalar((.2+h*.16)*(1-h/3.2*.45))});
+    smoke.forEach((p,i)=>{const h=(ambiente*.5+i*.27)%3.2;p.position.set(4.2+h*.3+Math.sin(h*2.2+i)*.18,10.55+h,Math.sin(i*5+h)*.12);p.scale.setScalar((.2+h*.16)*(1-h/3.2*.45))});
     animarMundo(ambiente);
     sparks.forEach((p,i)=>{const r=(t-4.2)*2;p.visible=!!terminar&&r>0;p.position.set(2.55+Math.cos(i*8)*r,2+r*(1+i%4*.3)-r*r*.28,10.2+Math.sin(i*8)*r)});
-    sobre.scale.setScalar(1+toma*1.4);
+    sobre.scale.setScalar(1.5+toma*.9);
+    haloSobre.visible = toma < .05;
+    matHaloSobre.opacity = .14 + .1 * Math.sin(ambiente * 2.2);
+    chispaSobre.visible = haloSobre.visible;
+    chispaSobre.rotation.y = ambiente * 1.5;
+    chispaSobre.scale.setScalar(.7 + .4 * Math.max(0, Math.sin(ambiente * 3)));
     duende.mano.getWorldPosition(manoDuende);
     if(reno.visible || snowman.visible) duende.raiz.localToWorld(manoDuende.set(0,reno.visible?1.32:.95,reno.visible?-.15:.56));
     santa.mano.getWorldPosition(manoSanta);
@@ -980,7 +1684,7 @@ export function montarTaller(host: HTMLElement) {
       destellos.forEach(p=>{p.visible=false;});
     }
     sobre.position.copy(mesaSobre).lerp(manoDuende, toma).lerp(manoSanta, entrega);
-    sobre.rotation.set(-toma * .54 + entrega * .25, avance * .85, .18 + reaccion * .3);
+    sobre.rotation.set((1 - toma) * .32 - toma * .54 + entrega * .25, avance * .85, (1 - toma) * .04 + toma * .18 + reaccion * .3);
 
     const ancho=host.clientWidth, alto=host.clientHeight;
     if(ancho && alto){
@@ -1000,8 +1704,8 @@ export function montarTaller(host: HTMLElement) {
         cameraTarget.set(pos.x,1.48,pos.z);
         cameraPosition.set(pos.x,1.72,pos.z+(ancho>820?6.9:12.5));
       }else if(view==="inicio"){
-        cameraPosition.set(7+Math.sin(ambiente*.13)*1.2,9,wide?33:37);
-        cameraTarget.set(0,1.7,8);
+        cameraPosition.set(7+Math.sin(ambiente*.13)*1.2,9.6,wide?36:40);
+        cameraTarget.set(0,2.2,8);
       }else{
         const pos=duende.raiz.position;
         cameraPosition.set(pos.x+2.5,3.2,pos.z+(wide?5.8:7));
@@ -1120,6 +1824,7 @@ export function montarTaller(host: HTMLElement) {
       cubo.dispose();
       extras.forEach((e) => e.dispose());
       materiales.forEach((material) => material.dispose());
+      mallasInstanciadas.forEach((m) => m.dispose());
       renderer.dispose();
       renderer.domElement.remove();
     },

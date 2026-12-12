@@ -184,3 +184,25 @@ export function destelloMagico(ctx: AudioContext) {
     }
   });
 }
+
+/** Campanada suave de la Torre del Reloj: bronce grave con parciales inarmónicos y cola larga. */
+export function campanadaReloj(ctx: AudioContext) {
+  const t = ctx.currentTime + .01;
+  const suave = ctx.createBiquadFilter();
+  suave.type = "lowpass";
+  suave.frequency.value = 2400;
+  const salida = ctx.createGain();
+  salida.gain.value = .05;
+  suave.connect(salida).connect(ctx.destination);
+  const fundamental = 392;
+  [[.5, .5, 3.2], [1, 1, 2.6], [2.01, .35, 1.6], [2.76, .22, 1.1], [5.4, .08, .5]].forEach(([razon, nivel, caida]) => {
+    const osc = ctx.createOscillator();
+    osc.frequency.value = fundamental * razon;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(.0001, t);
+    env.gain.exponentialRampToValueAtTime(nivel, t + .015);
+    env.gain.exponentialRampToValueAtTime(.0001, t + caida);
+    osc.connect(env).connect(suave);
+    osc.start(t); osc.stop(t + caida + .05);
+  });
+}

@@ -8,7 +8,7 @@ import { SelloPostal } from "@/components/sello-postal";
 import { FichaCarta } from "@/components/ficha-carta";
 import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { campanillaRetorno, destelloMagico, golpeTecla, iniciarTeclado, risaSanta } from "@/lib/audio-polar";
+import { campanadaReloj, campanillaRetorno, destelloMagico, golpeTecla, iniciarTeclado, risaSanta } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
 const TECLAS_DECORATIVAS = ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"];
@@ -97,6 +97,14 @@ export default function Home() {
     setSello(opciones[(actual + direccion + opciones.length) % opciones.length]);
     efecto(ctx => destelloMagico(ctx));
   }
+  // La Torre del Reloj de la escena 3D avisa con un evento al tocarla.
+  const efectoRef = useRef(efecto);
+  useEffect(() => { efectoRef.current = efecto; });
+  useEffect(() => {
+    const sonar = () => efectoRef.current(ctx => campanadaReloj(ctx));
+    window.addEventListener("campanada-reloj", sonar);
+    return () => window.removeEventListener("campanada-reloj", sonar);
+  }, []);
   function pulsarTeclaDecorativa(tecla: string) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const teclas = document.querySelectorAll<HTMLElement>(".teclas-vintage span");
