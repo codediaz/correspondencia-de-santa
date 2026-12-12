@@ -554,3 +554,40 @@ export function siseoVapor(ctx: AudioContext) {
   fuente.connect(agudos).connect(env).connect(ctx.destination);
   fuente.start(t); fuente.stop(t + 1.7);
 }
+
+// ---- Redoble de tambor de los cascanueces --------------------------------------
+/** Redoble breve de caja: golpes rápidos de ruido que crecen y un golpe final con cuerpo. */
+export function redobleTambor(ctx: AudioContext) {
+  const t0 = ctx.currentTime + .02;
+  const salida = ctx.createGain();
+  salida.gain.value = .07;
+  salida.connect(ctx.destination);
+  function golpe(t: number, fuerza: number, cuerpo: boolean) {
+    const fuente = ctx.createBufferSource();
+    fuente.buffer = ruido(ctx);
+    const banda = ctx.createBiquadFilter();
+    banda.type = "bandpass";
+    banda.frequency.value = azar(1700, 2200);
+    banda.Q.value = .8;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(.0001, t);
+    env.gain.exponentialRampToValueAtTime(fuerza, t + .003);
+    env.gain.exponentialRampToValueAtTime(.0001, t + (cuerpo ? .22 : .07));
+    fuente.connect(banda).connect(env).connect(salida);
+    fuente.start(t, azar(0, .3)); fuente.stop(t + .25);
+    if (!cuerpo) return;
+    const osc = ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(190, t);
+    osc.frequency.exponentialRampToValueAtTime(110, t + .12);
+    const envOsc = ctx.createGain();
+    envOsc.gain.setValueAtTime(.0001, t);
+    envOsc.gain.exponentialRampToValueAtTime(fuerza * .9, t + .004);
+    envOsc.gain.exponentialRampToValueAtTime(.0001, t + .18);
+    osc.connect(envOsc).connect(salida);
+    osc.start(t); osc.stop(t + .2);
+  }
+  const golpes = 22;
+  for (let k = 0; k < golpes; k++) golpe(t0 + k * .042 + azar(0, .006), .25 + .6 * (k / golpes), false);
+  golpe(t0 + golpes * .042 + .06, 1, true);
+}

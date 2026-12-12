@@ -340,15 +340,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
     bloque(g, 0, 0, 0, ancho, .1, fondo, i % 3 ? "#8d8a91" : "#a09ba3");
     bloque(g, (i % 2 ? .12 : -.1), .06, (i % 3 - 1) * .08, ancho * .55, .05, fondo * .5, "#f4f7fb");
   }
-  const tramos: [number, number, number, number][] = [[1.1, 11.6, -3.2, 22.2], [1.6, 12.4, 4.6, 13.6]];
   let nLosa = 0;
-  for (const [x0, z0, x1, z1] of tramos) {
-    const pasos = Math.round(Math.hypot(x1 - x0, z1 - z0) / .95);
-    for (let k = 0; k <= pasos; k++) {
-      const t = k / pasos;
-      losa(x0 + (x1 - x0) * t + Math.sin(k * 1.3) * .15, z0 + (z1 - z0) * t, nLosa++);
-    }
-  }
 
   // Poste del Polo Norte rayado con esfera dorada
   const poste = grupo(fuera, -9.5, 0, 19.7);
@@ -368,7 +360,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
   poste.add(haloEsfera);
 
   // Trineo y renos: agrupados y llevados hacia el fondo, al claro de la derecha
-  const caravana = grupo(fuera, 1.2, 0, -7);
+  const caravana = grupo(fuera, 4, 0, -4.4);
   caravana.userData.toque = "trineo";
   caravana.userData.ancla = new T.Vector3(8, 0, 21);
 
@@ -446,7 +438,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
   cajaRegalo(trineo, .22, 1.5, -.05, .34, rojo, oro);
   cajaRegalo(caravana, 8.1, 0, 19.3, .5, "#477765", oro);
   cajaRegalo(caravana, 8.7, 0, 22.9, .6, "#345874", crema);
-  for (const [x, z, giro] of [[11.3, 19.4, .3], [11.5, 22.7, -.4]]) {
+  for (const [x, z, giro] of [[11.4, 22.9, -.4], [8.4, 23.7, .3]]) {
     const pila = grupo(caravana, x, 0, z);
     pila.rotation.y = giro;
     cajaRegalo(pila, 0, 0, 0, .62, rojo, oro);
@@ -474,7 +466,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
     bloque(fuera, x, .93, 10.75, .22, .08, .22, "#f4f9ff");
   }
   // Buzón rojo del Polo Norte
-  const buzon = grupo(fuera, -1.9, 0, 11.3);
+  const buzon = grupo(fuera, -3.45, 0, 11.4);
   buzon.rotation.y = .35;
   bloque(buzon, 0, .45, 0, .14, .9, .14, "#2b2a2e");
   bloque(buzon, 0, 1.1, 0, .6, .45, .8, "#b8202c");
@@ -485,7 +477,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
   bloque(buzon, .33, 1.2, -.1, .04, .38, .06, "#2b2a2e");
   bloque(buzon, .34, 1.35, .02, .03, .14, .22, "#e2343f");
   // Sacos de cartas junto al buzón
-  for (const [x, z, giro] of [[-2.75, 10.9, .3], [-2.95, 11.75, -.5]]) {
+  for (const [x, z, giro] of [[-4.35, 10.95, .3], [-4.55, 11.8, -.5]]) {
     const saco = grupo(fuera, x, 0, z);
     saco.rotation.y = giro;
     bloque(saco, 0, .3, 0, .62, .6, .5, "#b48a5a");
@@ -541,14 +533,15 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
   charcoLuz(-8.6, 11.2, 3.2); charcoLuz(8.6, 11.2, 3.2);
 
   // ---- Estanque congelado con pingüinos (izquierda, junto al bosque) ----
-  const estanque = grupo(fuera, -9.8, 0, 13.6);
-  for (let i = 0; i < 7; i++) {
-    const w = 3.8 - Math.abs(i - 3) * .45;
-    bloque(estanque, 0, .02, (i - 3) * .42, w, .05, .44, i % 2 ? "#b9dcf2" : "#c6e5f7");
+  const estanque = grupo(fuera, -5, 0, 15.1);
+  for (let i = 0; i < 9; i++) {
+    const w = 4.2 - Math.abs(i - 4) ** 1.6 * .3;
+    bloque(estanque, 0, .02, (i - 4) * .36, w, .05, .38, i % 2 ? "#b9dcf2" : "#c6e5f7");
   }
-  for (let i = 0; i < 16; i++) {
-    const a = i / 16 * Math.PI * 2;
-    bloque(estanque, Math.cos(a) * 2.05, .08, Math.sin(a) * 1.45, .5, .16, .4, "#f4f9ff").rotation.y = -a;
+  for (let i = 0; i < 6; i++) bloque(estanque, -1.2 + i * .5, .05, -.6 + (i % 3) * .45, .5, .01, .04, "#e9f6ff").rotation.y = .4 + i * .3;
+  for (let i = 0; i < 20; i++) {
+    const a = i / 20 * Math.PI * 2;
+    bloque(estanque, Math.cos(a) * 2.25, .08, Math.sin(a) * 1.75, .55, .16 + (i % 3) * .04, .42, "#f4f9ff").rotation.y = -a;
   }
   const pinguinos = [0, 1].map((k) => {
     const g = grupo(estanque, 0, .05, k ? .5 : -.45);
@@ -566,7 +559,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
   });
 
   // ---- Conejos blancos saltando junto a los pinos ----
-  const conejos = [[-12.2, 17.2, 0], [-11.6, 9.4, 2.7]].map(([x, z, fase]) => {
+  const conejos = [[-15.8, 19.6, 0], [-11.6, 9.4, 2.7]].map(([x, z, fase]) => {
     const g = grupo(fuera, x, 0, z);
     const c = grupo(g, 0, 0, 0);
     bloque(c, 0, .22, 0, .3, .26, .42, "#fbfbf8");
@@ -652,6 +645,10 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
 
   // ==== Aldea de Santa: cabañas, establo, torre del reloj, cercas, senderos y pinos ====
   const claros: [number, number, number][] = [];
+  const matBrilloFarol = traslucido("#ffc979", .28);
+  matBrilloFarol.blending = T.AdditiveBlending;
+  const geoCartel = new T.PlaneGeometry(1.8, .36);
+  extras.push(geoCartel);
   const humos: { x: number; y: number; z: number; puffs: T.Mesh[] }[] = [];
   function aMundo(g: T.Object3D, x: number, y: number, z: number) {
     g.updateWorldMatrix(true, false);
@@ -995,6 +992,257 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
     obj.rotation.y = anguloVia;
   }
 
+  // ==== Personajes, fauna y señalización nuevos ====
+  // Sra. Claus al costado izquierdo del puesto de chocolate, de cuerpo entero, ofreciendo una bandeja
+  const sraClaus = grupo(fuera, 0, 0, 0);
+  sraClaus.position.copy(aMundo(caseta, -.6, 0, 1.25));
+  sraClaus.position.y = 0;
+  sraClaus.rotation.y = -.5;
+  sraClaus.userData.toque = "chocolate";
+  {
+    const vestido = "#b8202c";
+    bloque(sraClaus, 0, .45, 0, .78, .9, .56, vestido);
+    bloque(sraClaus, 0, .07, 0, .84, .14, .6, crema);
+    bloque(sraClaus, 0, 1.15, 0, .66, .6, .46, vestido);
+    bloque(sraClaus, 0, .8, .285, .5, .9, .03, "#f8efdc");
+    bloque(sraClaus, 0, 1.28, .24, .5, .1, .03, "#f8efdc");
+    bloque(sraClaus, 0, 1.47, 0, .7, .1, .5, crema);
+    for (const l of [-1, 1]) bloque(sraClaus, l * .18, -.02, .05, .22, .1, .3, "#2b2a2e");
+  }
+  const cabezaClaus = grupo(sraClaus, 0, 1.52, 0);
+  bloque(cabezaClaus, 0, .3, 0, .56, .56, .5, piel);
+  bloque(cabezaClaus, 0, .58, -.02, .62, .14, .56, "#f2f0ec");
+  bloque(cabezaClaus, 0, .42, -.22, .6, .4, .14, "#f2f0ec");
+  bloque(cabezaClaus, 0, .72, -.12, .3, .22, .3, "#f2f0ec");
+  for (const lado of [-1, 1]) {
+    bloque(cabezaClaus, lado * .3, .4, -.02, .06, .28, .4, "#f2f0ec");
+    bloque(cabezaClaus, lado * .13, .36, .26, .09, .1, .02, "#1b1b1f");
+    bloque(cabezaClaus, lado * .2, .22, .26, .08, .05, .02, "#e78c77");
+  }
+  bloque(cabezaClaus, 0, .14, .26, .14, .04, .02, "#8b5144");
+  const brazosClaus = [-1, 1].map((lado) => {
+    const b = grupo(sraClaus, lado * .42, 1.38, 0);
+    b.rotation.x = -1.25;
+    bloque(b, 0, -.22, 0, .18, .46, .2, "#b8202c");
+    bloque(b, 0, -.48, 0, .17, .1, .19, piel);
+    return b;
+  });
+  // Bandeja con galletas de jengibre y dos tazas humeantes
+  const bandeja = grupo(sraClaus, 0, 1.2, .72);
+  bloque(bandeja, 0, 0, 0, .95, .05, .55, "#c9a24a");
+  bloque(bandeja, 0, .04, 0, .85, .03, .45, "#f8f4e8");
+  for (const [x, z, c] of [[-.26, .05, rojo], [.26, -.05, verde]] as const) {
+    bloque(bandeja, x, .14, z, .16, .2, .16, c);
+    bloque(bandeja, x, .245, z, .12, .02, .12, "#5a3220");
+  }
+  for (const [x, z] of [[0, .12], [0, -.12]]) {
+    bloque(bandeja, x, .07, z, .2, .04, .14, "#b5713c");
+    bloque(bandeja, x, .1, z, .08, .02, .06, "#fffaf0");
+  }
+  const vaporBandeja = [-.26, .26].flatMap((x) => [0, 1].map((k) => {
+    const m = new T.Mesh(cubo, matVapor);
+    m.userData.x = x; m.userData.fase = k / 2;
+    bandeja.add(m);
+    return m;
+  }));
+  function tazaChocolate(padre: T.Object3D, x: number, y: number, z: number) {
+    const g = grupo(padre, x, y, z);
+    bloque(g, 0, .1, 0, .16, .2, .16, rojo);
+    bloque(g, 0, .205, 0, .12, .02, .12, "#5a3220");
+    bloque(g, .11, .1, 0, .05, .1, .04, rojo);
+    const humo = [0, 1].map((k) => {
+      const m = new T.Mesh(cubo, matVapor);
+      m.userData.fase = k / 2;
+      g.add(m);
+      return m;
+    });
+    g.visible = false;
+    return { g, humo };
+  }
+  const tazaClaus = tazaChocolate(brazosClaus[1], 0, -.56, .1);
+  const casaClaus = sraClaus.position.clone();
+  // Junto al porche, a la derecha de los escalones, frente a donde descansa Santa
+  const visitaClaus = new T.Vector3(3.95, 0, 11.05);
+  // Galletas de jengibre en el mostrador y tazas humeantes
+  for (const [x, giro] of [[-.05, .2], [.62, -.25]] as const) {
+    const galleta = grupo(caseta, x, 1.18, .4);
+    galleta.rotation.y = giro;
+    bloque(galleta, 0, .08, 0, .12, .16, .04, "#b5713c");
+    bloque(galleta, 0, .2, 0, .1, .1, .04, "#b5713c");
+    for (const l of [-1, 1]) bloque(galleta, l * .09, .1, 0, .07, .05, .04, "#b5713c");
+    bloque(galleta, 0, .2, .025, .06, .015, .01, "#fffaf0");
+    bloque(galleta, 0, .09, .025, .02, .02, .01, "#e2343f");
+  }
+  bloque(caseta, .2, 1.19, .42, .3, .02, .14, "#f8f4e8");
+  const vaporTazas = [.25, .55, .8].flatMap((x) => [0, 1].map((k) => {
+    const m = new T.Mesh(cubo, matVapor);
+    m.userData.x = x; m.userData.fase = k / 2;
+    caseta.add(m);
+    return m;
+  }));
+
+  // Guardias cascanueces flanqueando los escalones de entrada
+  function cascanueces(x: number, z: number, giro = Math.atan2(7 - x, 36 - z) * .5) {
+    const g = grupo(fuera, x, 0, z);
+    g.userData.toque = "cascanueces";
+    g.rotation.y = giro;
+    const cuerpo = grupo(g, 0, 0, 0);
+    for (const l of [-1, 1]) {
+      bloque(cuerpo, l * .17, .22, .03, .26, .44, .34, "#1d1b1f");
+      bloque(cuerpo, l * .17, .72, 0, .22, .56, .24, "#f4f0ea");
+    }
+    bloque(cuerpo, 0, 1.35, 0, .78, .78, .48, "#c0262f");
+    bloque(cuerpo, 0, 1.02, 0, .8, .12, .5, "#1d1b1f");
+    bloque(cuerpo, 0, 1.02, .26, .16, .1, .02, oro);
+    for (let k = 0; k < 3; k++) bloque(cuerpo, 0, 1.2 + k * .17, .25, .07, .07, .02, oro);
+    bloque(cuerpo, 0, 1.35, .245, .3, .7, .01, "#f4f0ea");
+    for (const l of [-1, 1]) bloque(cuerpo, l * .46, 1.72, 0, .26, .1, .44, oro);
+    const cabeza = grupo(cuerpo, 0, 1.75, 0);
+    bloque(cabeza, 0, .28, 0, .56, .52, .46, piel);
+    bloque(cabeza, 0, .06, .1, .58, .22, .32, "#f4f0ea");
+    bloque(cabeza, 0, .19, .24, .32, .07, .04, "#e9e4dc");
+    bloque(cabeza, 0, .27, .25, .1, .1, .06, "#e9a07f");
+    for (const l of [-1, 1]) {
+      bloque(cabeza, l * .13, .38, .235, .07, .08, .02, "#1d1b1f");
+      bloque(cabeza, l * .2, .22, .235, .08, .06, .02, "#e78c77");
+    }
+    bloque(cabeza, 0, .86, 0, .6, .72, .52, "#1d1b1f");
+    bloque(cabeza, 0, .58, 0, .62, .08, .54, oro);
+    bloque(cabeza, 0, .82, .27, .16, .22, .02, oro);
+    bloque(cabeza, 0, 1.3, 0, .12, .22, .12, "#e2343f");
+    const brazos = [-1, 1].map((l) => {
+      const b = grupo(cuerpo, l * .5, 1.68, 0);
+      bloque(b, 0, -.28, 0, .2, .52, .22, "#c0262f");
+      bloque(b, 0, -.58, 0, .19, .14, .21, "#f4f0ea");
+      return b;
+    });
+    // Lanza dorada en la mano exterior y tambor colgado al frente
+    const lanza = grupo(brazos[0], 0, -.6, .08);
+    bloque(lanza, 0, .35, 0, .06, 1.9, .06, "#6b4530");
+    bloque(lanza, 0, 1.35, 0, .12, .18, .12, oro);
+    const tambor = grupo(cuerpo, 0, .98, .38);
+    bloque(tambor, 0, 0, 0, .46, .32, .3, "#f4f0ea");
+    for (const y of [-.15, .15]) bloque(tambor, 0, y, 0, .5, .05, .34, "#c0262f");
+    bloque(tambor, 0, 0, .155, .4, .04, .01, oro).rotation.z = .6;
+    bloque(tambor, 0, 0, .155, .4, .04, .01, oro).rotation.z = -.6;
+    bloque(g, 0, .02, 0, .9, .05, .7, "#f4f9ff");
+    return { g, cuerpo, brazos };
+  }
+  const enAnden = aMundo(estacion, 4.25, 0, 2.75);
+  const guardias = [cascanueces(-2.15, 11.75), cascanueces(enAnden.x, enAnden.z, Math.atan2(normalVia.x, normalVia.z))];
+  guardias[1].g.scale.setScalar(.85);
+  let inicioSaludo = -1;
+
+  // Oso polar descansando en el claro de la derecha, mirando la aldea
+  const oso = grupo(fuera, 16.4, 0, 7.6);
+  oso.rotation.y = Math.atan2(-1, -.3);
+  const pelaje = "#f2efe4", sombraPelaje = "#dcd8cc";
+  const lomo = grupo(oso, 0, 0, 0);
+  bloque(lomo, 0, .42, -.15, 1.15, .78, 2, pelaje);
+  bloque(lomo, 0, .62, -.5, 1.05, .45, 1.1, sombraPelaje);
+  bloque(lomo, 0, .3, -1.2, .5, .3, .2, pelaje);
+  for (const l of [-1, 1]) {
+    bloque(lomo, l * .32, .12, 1.05, .32, .24, .7, pelaje);
+    bloque(lomo, l * .32, .07, 1.42, .3, .14, .14, "#c9c4b6");
+    bloque(lomo, l * .5, .2, -.9, .3, .36, .6, sombraPelaje);
+  }
+  const cabezaOso = grupo(oso, 0, .55, .95);
+  bloque(cabezaOso, 0, .1, .2, .66, .55, .6, pelaje);
+  bloque(cabezaOso, 0, 0, .58, .36, .3, .3, pelaje);
+  bloque(cabezaOso, 0, .08, .74, .14, .1, .04, "#1d1b1f");
+  for (const l of [-1, 1]) {
+    bloque(cabezaOso, l * .22, .42, .1, .14, .14, .1, sombraPelaje);
+    bloque(cabezaOso, l * .17, .2, .51, .07, .07, .02, "#1d1b1f");
+  }
+  bloque(oso, 0, .02, -.1, 2, .06, 2.8, "#f4f9ff");
+  claros.push([16.4, 7.6, 2.8]);
+
+  // Iglú de bloques de hielo con luz cálida, detrás del establo
+  const iglu = grupo(fuera, 15.6, 0, -9.6);
+  iglu.rotation.y = Math.atan2(7 - 15.6, 36 + 9.6);
+  for (let k = 0; k < 6; k++) {
+    const radio = 1.7 * Math.cos(k * Math.PI / 12.5), n = Math.max(4, 14 - k * 2), y = .22 + k * .42;
+    for (let i = 0; i < n; i++) {
+      const ang = (i + (k % 2) * .5) / n * Math.PI * 2;
+      if (k < 2 && Math.abs(Math.sin(ang / 2)) < .2) continue;
+      const pieza = bloque(iglu, Math.sin(ang) * radio, y, Math.cos(ang) * radio, radio * 2 * Math.PI / n * .96, .4, .42, (i + k) % 2 ? "#e4f3fb" : "#cfe6f2");
+      pieza.rotation.y = ang;
+    }
+  }
+  bloque(iglu, 0, 2.62, 0, .7, .2, .7, "#e4f3fb");
+  bloque(iglu, 0, .45, 1.9, 1, .9, .9, "#d6ecf6");
+  bloque(iglu, 0, .4, 2.34, .62, .72, .04, "#ffb347", true);
+  const luzIglu = new T.PointLight("#ffb347", 4, 6, 2);
+  luzIglu.position.set(0, .7, 2.9);
+  iglu.add(luzIglu);
+  const frenteIglu = aMundo(iglu, 0, 0, 3);
+  charcoLuz(frenteIglu.x, frenteIglu.z, 1.8);
+  claros.push([15.6, -9.6, 3.2]);
+
+  // Guerra de bolas de nieve de orilla a orilla del estanque helado (a la izquierda), con su muñeco de nieve
+  const traviesos = [personaje(-12.8, 14, false, "#c9323b"), personaje(-7.6, 12.6, false, "#2f7a5a")];
+  traviesos.forEach((d) => d.raiz.scale.setScalar(.66));
+  traviesos[0].raiz.rotation.y = Math.atan2(-7.6 + 12.8, 12.6 - 14);
+  traviesos[1].raiz.rotation.y = Math.atan2(-12.8 + 7.6, 14 - 12.6);
+  {
+    const m = grupo(fuera, -11.8, 0, 16.5);
+    m.rotation.y = .6;
+    bloque(m, 0, .45, 0, .9, .9, .9, "#f4f9ff");
+    bloque(m, 0, 1.15, 0, .66, .6, .66, "#f4f9ff");
+    bloque(m, 0, 1.7, 0, .48, .48, .48, "#f4f9ff");
+    bloque(m, 0, 1.7, .3, .08, .08, .26, "#ff8a3c");
+    for (const l of [-1, 1]) bloque(m, l * .1, 1.82, .245, .06, .06, .02, "#1d1b1f");
+    bloque(m, 0, 1.38, 0, .7, .1, .7, rojo);
+    bloque(m, .2, 1.22, .3, .12, .3, .06, rojo);
+    bloque(m, 0, 2, 0, .42, .08, .42, "#2b2a2e");
+    bloque(m, 0, 2.18, 0, .3, .3, .3, "#2b2a2e");
+  }
+  for (const [x, z] of [[-13.6, 14.6], [-7, 13.3], [-12.4, 15.6]]) bloque(fuera, x, .12, z, .5, .24, .5, "#f4f9ff");
+  const bolaNieve = bloque(escena, 0, -10, 0, .2, .2, .2, "#ffffff");
+  const desdeBola = new T.Vector3(), hastaBola = new T.Vector3();
+  claros.push([-12.4, 15, 2.6]);
+
+  // Cinta transportadora en el lado derecho del taller: juguetes y regalos hacia un saco rojo
+  const cinta = grupo(sala, 5.15, 0, 2.3);
+  const LARGO_CINTA = 3.2;
+  for (const x of [-1.4, 0, 1.4]) for (const z of [-.3, .3]) bloque(cinta, x, .35, z, .12, .7, .12, "#4a4f57");
+  bloque(cinta, 0, .76, 0, LARGO_CINTA + .2, .14, .72, "#2b2e33");
+  for (const z of [-.39, .39]) bloque(cinta, 0, .86, z, LARGO_CINTA + .3, .14, .06, "#c9a24a");
+  const tablillas = Array.from({ length: 12 }, () => bloque(cinta, 0, .845, 0, .14, .03, .62, "#5a5f68"));
+  const engranajes = [-1.35, -.45, .45, 1.35].map((x, i) => {
+    const e = grupo(cinta, x, .5, .42);
+    const radio = i % 2 ? .22 : .28;
+    bloque(e, 0, 0, 0, radio * 1.4, radio * 1.4, .06, i % 2 ? oro : "#9aa0a8");
+    for (let d = 0; d < 8; d++) {
+      const diente = bloque(e, Math.cos(d * Math.PI / 4) * radio, Math.sin(d * Math.PI / 4) * radio, 0, .1, .1, .06, i % 2 ? oro : "#9aa0a8");
+      diente.rotation.z = d * Math.PI / 4;
+    }
+    bloque(e, 0, 0, .04, .1, .1, .04, "#2b2a2e");
+    return { e, sentido: i % 2 ? 1.3 : -1 };
+  });
+  const saco = grupo(sala, 7.2, 0, 2.3);
+  bloque(saco, 0, .45, 0, .85, .9, .8, "#b8202c");
+  bloque(saco, 0, .95, 0, .65, .14, .6, "#9b1b24");
+  bloque(saco, 0, 1.03, 0, .5, .08, .5, oro);
+  bloque(saco, 0, .95, 0, .72, .06, .66, crema);
+  function juguetecito(tipo: number) {
+    const g = grupo(cinta, 0, .9, 0);
+    if (tipo === 0) cajaRegalo(g, 0, 0, 0, .34, rojo, oro);
+    else if (tipo === 1) {
+      bloque(g, 0, .14, 0, .24, .28, .2, "#9aa0a8");
+      bloque(g, 0, .36, 0, .2, .16, .18, "#9aa0a8");
+      bloque(g, 0, .38, .1, .12, .04, .02, "#5fd3ff", true);
+      bloque(g, 0, .48, 0, .03, .1, .03, "#e2343f");
+    } else if (tipo === 2) cajaRegalo(g, 0, 0, 0, .3, verde, "#f4f9ff");
+    else {
+      bloque(g, 0, .08, 0, .38, .12, .22, "#3a78c2");
+      bloque(g, -.04, .2, 0, .18, .12, .2, "#9fd0ff");
+      for (const l of [-1, 1]) bloque(g, l * .12, .03, 0, .08, .08, .24, "#2b2a2e");
+    }
+    return g;
+  }
+  const cargas = [0, 1, 2, 3].map((tipo) => juguetecito(tipo));
+
   // Establo de los renos (derecha, detrás del trineo)
   const establo = grupo(fuera, 12.2, 0, -2.5);
   establo.rotation.y = -.13;
@@ -1079,16 +1327,62 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
   sendero(8.6, 9.6, 12, 1);
   sendero(12.6, 3.4, 15.3, 4.6);
 
-  // Cercas bajas con nieve a ambos lados de parte del camino principal
+  // Camino principal de adoquines nevados: sale recto de los escalones del porche y sigue hasta el escritorio,
+  // con cercas bajas simétricas a ambos lados y faroles cálidos (sin luces puntuales extra, solo brillo y charcos de luz).
   {
-    const [x0, z0, x1, z1] = [1.1, 11.6, -3.2, 22.2];
+    const tramosCamino: [number, number, number, number][] = [[1.2, 11.45, 1.2, 13.4], [1.2, 13.4, -3.3, 22.3]];
+    const ANCHO = 2;
+    const piedras = ["#8f8b93", "#9c97a0", "#85818a", "#a5a0a8"];
+    tramosCamino.forEach(([x0, z0, x1, z1], n) => {
+      const largo = Math.hypot(x1 - x0, z1 - z0);
+      const tramo = grupo(fuera, x0, 0, z0);
+      tramo.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+      bloque(tramo, 0, .02, largo / 2, ANCHO + .1, .06, largo + .2, "#5e5a62");
+      const filas = Math.round(largo / .44);
+      for (let f = 0; f < filas; f++) {
+        const z = (f + .5) * largo / filas, desfase = f % 2 ? .25 : 0;
+        for (let c = -2; c <= 2; c++) {
+          const x = (c + desfase) * .46;
+          if (Math.abs(x) > ANCHO / 2 - .12) continue;
+          const k = f * 5 + c + n * 7;
+          bloque(tramo, x, .08, z, .4, .08, .36, piedras[(k * 7 + 3) % 4]);
+          if ((k * 3) % 7 === 0) bloque(tramo, x + .05, .13, z, .2, .03, .16, "#f4f7fb");
+        }
+      }
+      for (const lado of [-1, 1]) {
+        for (let z = .3; z < largo; z += .9) {
+          bloque(tramo, lado * (ANCHO / 2 + .14), .08, z, .3, .12 + Math.abs(Math.sin(z * 2.1)) * .07, .95, "#f4f9ff");
+        }
+      }
+      claros.push([(x0 + x1) / 2, (z0 + z1) / 2, largo / 2 + 1.2]);
+    });
+    // Cercas y faroles a lo largo del tramo diagonal, iguales a izquierda y derecha
+    const [x0, z0, x1, z1] = tramosCamino[1];
     const largo = Math.hypot(x1 - x0, z1 - z0), nx = (z1 - z0) / largo, nz = -(x1 - x0) / largo;
+    const punto = (t: number, lado: number, d: number) => [x0 + (x1 - x0) * t + lado * nx * d, z0 + (z1 - z0) * t + lado * nz * d] as const;
     for (const lado of [-1, 1]) {
-      const p = (t: number) => [x0 + (x1 - x0) * t + lado * nx * 1.15, z0 + (z1 - z0) * t + lado * nz * 1.15] as const;
-      const [ax, az] = p(.3), [bx, bz] = p(.7);
+      const [ax, az] = punto(.08, lado, 1.4), [bx, bz] = punto(.85, lado, 1.4);
       cerca(ax, az, bx, bz);
+      for (const t of [.3, .85]) {
+        const [fx, fz] = punto(t, lado, 1.85);
+        const farolito = grupo(fuera, fx, 0, fz);
+        bloque(farolito, 0, .06, 0, .3, .12, .3, "#f4f9ff");
+        bloque(farolito, 0, .85, 0, .1, 1.7, .1, bronce);
+        bloque(farolito, 0, 1.72, 0, .3, .05, .3, bronce);
+        bloque(farolito, 0, 1.92, 0, .2, .32, .2, "#ffd27a", true);
+        for (const dx of [-1, 1]) for (const dz of [-1, 1]) bloque(farolito, dx * .1, 1.92, dz * .1, .03, .36, .03, bronce);
+        bloque(farolito, 0, 2.12, 0, .3, .06, .3, bronce);
+        bloque(farolito, 0, 2.18, 0, .22, .05, .22, nevado);
+        const brillo = new T.Mesh(cubo, matBrilloFarol);
+        brillo.position.set(0, 1.92, 0);
+        brillo.scale.setScalar(.62);
+        farolito.add(brillo);
+        charcoLuz(fx, fz, 1.7);
+      }
     }
   }
+
+
 
   // Más duendes yendo y viniendo
   duendeAndante(new T.Vector3(12, .05, 1.2), new T.Vector3(11.9, .05, 11.2), "#8e5751", 14, 5);
@@ -1198,39 +1492,43 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
       bloque(g, dx, n * .3 + dy, 0, .3, .3, .26, k ? "#f8f4e8" : "#c9323b");
     });
   }
-  baston(-6.8, 14.6, 3.3); baston(-5.8, 15.2, 2.4);
+  baston(-10.3, 15.6, 3.3); baston(-9.4, 14.8, 2.4);
 
   const rotulo = grupo(fuera, -7.2, 0, 18.2);
   rotulo.rotation.y = .5;
-  for (const x of [-1.05, 1.05]) bloque(rotulo, x, 1.2, 0, .22, 2.4, .22, madera);
-  bloque(rotulo, 0, 2.15, 0, 2.9, 1.05, .18, "#5b3826");
-  bloque(rotulo, 0, 2.72, 0, 3, .16, .24, nevado);
-  // El lienzo tiene la misma proporción que la placa (2.75 × .95) para que el texto no se estire.
-  const lienzo = document.createElement("canvas");
-  lienzo.width = 512; lienzo.height = 177;
-  const pincel = lienzo.getContext("2d");
-  if (pincel) {
-    pincel.fillStyle = "#d9a867"; pincel.fillRect(0, 0, 512, 177);
-    pincel.strokeStyle = "#8a5a35"; pincel.lineWidth = 10; pincel.strokeRect(8, 8, 496, 161);
-    pincel.fillStyle = "#7a1f27";
-    pincel.textAlign = "center"; pincel.textBaseline = "middle";
-    let tam = 64;
-    do pincel.font = `bold ${tam}px Georgia, serif`;
-    while (pincel.measureText("POLO NORTE").width > 360 && (tam -= 2) > 30);
-    pincel.fillText("POLO NORTE", 256, 74);
-    pincel.fillStyle = "#31604a"; pincel.font = "bold 30px Georgia, serif";
-    pincel.fillText("✦ Taller de Santa ✦", 256, 132);
+  // Poste de madera con flechas direccionales (sin el cartel de POLO NORTE)
+  bloque(rotulo, 0, .1, 0, .7, .2, .6, "#f4f9ff");
+  bloque(rotulo, 0, 1.95, 0, .2, 3.9, .2, madera);
+  bloque(rotulo, 0, 3.94, 0, .3, .1, .3, nevado);
+  const flechasRotulo: [string, number, number][] = [["Taller de Santa", 3.45, 1], ["Expreso Polar", 2.9, -1], ["Establo", 2.35, 1]];
+  for (const [texto, y, sentido] of flechasRotulo) {
+    const flecha = grupo(rotulo, 0, y, .14);
+    flecha.scale.x = sentido;
+    bloque(flecha, 1.02, 0, 0, 1.9, .4, .08, "#a26a3e");
+    const punta = bloque(flecha, 2.0, 0, 0, .29, .29, .08, "#a26a3e");
+    punta.rotation.z = Math.PI / 4;
+    bloque(flecha, 1.02, .22, 0, 1.94, .06, .12, nevado);
+    const lienzoFlecha = document.createElement("canvas");
+    lienzoFlecha.width = 512; lienzoFlecha.height = 104;
+    const c2 = lienzoFlecha.getContext("2d");
+    if (c2) {
+      c2.fillStyle = "#a26a3e"; c2.fillRect(0, 0, 512, 104);
+      c2.fillStyle = "#fff3d6"; c2.textAlign = "center"; c2.textBaseline = "middle";
+      let tam = 58;
+      do c2.font = `700 ${tam}px Georgia, serif`;
+      while (c2.measureText(texto).width > 470 && (tam -= 2) > 24);
+      c2.fillText(texto, 256, 55);
+    }
+    const tex = new T.CanvasTexture(lienzoFlecha);
+    tex.colorSpace = T.SRGBColorSpace;
+    const mat = new T.MeshBasicMaterial({ map: tex });
+    extras.push(tex, mat);
+    const cartel = new T.Mesh(geoCartel, mat);
+    // La flecha se refleja con scale.x; el cartel se compensa para que el texto siempre se lea al derecho.
+    cartel.scale.x = sentido;
+    cartel.position.set(1.02, 0, .045);
+    flecha.add(cartel);
   }
-  const textoRotulo = new T.CanvasTexture(lienzo);
-  textoRotulo.magFilter = T.NearestFilter;
-  textoRotulo.colorSpace = T.SRGBColorSpace;
-  extras.push(textoRotulo);
-  const geoRotulo = new T.PlaneGeometry(2.75, .95);
-  const matRotulo = new T.MeshBasicMaterial({ map: textoRotulo });
-  extras.push(geoRotulo, matRotulo);
-  const placa = new T.Mesh(geoRotulo, matRotulo);
-  placa.position.set(0, 2.15, .1);
-  rotulo.add(placa);
 
   function muneco(x: number, z: number, e: number, ry: number) {
     const g = grupo(fuera, x, 0, z);
@@ -1565,7 +1863,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
     // Pingüinos: caminan y se lanzan de panza sobre el hielo
     pinguinos.forEach(({ g, cuerpo, fase }) => {
       const u = a * .55 + fase, v = Math.cos(u);
-      g.position.x = Math.sin(u) * 1.3;
+      g.position.x = Math.sin(u) * 1.6;
       g.rotation.y = v > 0 ? Math.PI / 2 : -Math.PI / 2;
       const desliz = Math.min(1, Math.abs(v) * 1.4);
       cuerpo.rotation.x = desliz * 1.25;
@@ -1585,6 +1883,57 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
       const p = (a * .35 + i / vaporOlla.length) % 1;
       m.position.set(-.45 + Math.sin(p * 6 + i) * .12, 1.6 + p * 1.4, Math.cos(i) * .08);
       m.scale.setScalar(Math.max(.001, (.1 + p * .28) * Math.sin(p * Math.PI)));
+    });
+    // Las tazas de la bandeja de la Sra. Claus humean
+    vaporBandeja.forEach((m) => {
+      const p = (a * .5 + (m.userData.fase as number)) % 1;
+      m.position.set((m.userData.x as number) + Math.sin(p * 7) * .04, .3 + p * .6, 0);
+      m.scale.setScalar(Math.max(.001, (.04 + p * .1) * Math.sin(p * Math.PI)));
+    });
+    vaporTazas.forEach((m) => {
+      const p = (a * .45 + (m.userData.fase as number)) % 1;
+      m.position.set((m.userData.x as number) + Math.sin(p * 7) * .05, 1.42 + p * .7, .15);
+      m.scale.setScalar(Math.max(.001, (.04 + p * .12) * Math.sin(p * Math.PI)));
+    });
+    // Cascanueces: firmes con un leve balanceo; al tocarlos saludan llevando la mano al sombrero
+    const saludo = inicioSaludo < 0 ? 1 : (performance.now() - inicioSaludo) / 1800;
+    const gesto = saludo < 1 ? Math.sin(Math.min(1, saludo * 1.25) * Math.PI) : 0;
+    if (saludo >= 1) inicioSaludo = -1;
+    guardias.forEach(({ cuerpo, brazos }, i) => {
+      cuerpo.rotation.x = gesto * .12;
+      cuerpo.position.y = Math.abs(Math.sin(a * 1.2 + i)) * .015;
+      // Saludo militar: el brazo sube por el costado hasta la visera del sombrero.
+      brazos[1].rotation.x = -gesto * .45;
+      brazos[1].rotation.z = gesto * 2.55;
+      brazos[0].rotation.x = -.15;
+    });
+    // Oso polar: respira despacio y gira la cabeza observando la aldea
+    lomo.scale.y = 1 + Math.sin(a * 1.4) * .03;
+    cabezaOso.rotation.y = Math.sin(a * .35) * .45;
+    cabezaOso.rotation.x = Math.sin(a * .5) * .06;
+    // Bolas de nieve: los dos elfos se las lanzan por turnos
+    {
+      const ciclo = 2.6, vuelta = Math.floor(a / ciclo), f = (a % ciclo) / ciclo;
+      const lanza = traviesos[vuelta % 2], recibe = traviesos[(vuelta + 1) % 2];
+      const vuelo = T.MathUtils.clamp((f - .25) / .45, 0, 1);
+      traviesos.forEach((d) => { d.brazos[1].rotation.x = -.2; d.raiz.position.y = .05; });
+      lanza.brazos[1].rotation.x = f < .25 ? -f / .25 * 2.6 : -2.6 + vuelo * 2.2;
+      recibe.raiz.position.y = .05 + (vuelo > .85 ? Math.sin((vuelo - .85) / .15 * Math.PI) * .15 : 0);
+      lanza.mano.getWorldPosition(desdeBola);
+      recibe.cabeza.getWorldPosition(hastaBola);
+      bolaNieve.visible = a > 0 && vuelo > 0 && vuelo < 1;
+      bolaNieve.position.lerpVectors(desdeBola, hastaBola, vuelo);
+      bolaNieve.position.y += Math.sin(vuelo * Math.PI) * 1.3 - vuelo * .25;
+    }
+    // Cinta transportadora: tablillas y engranajes giran; los juguetes avanzan y caen en el saco
+    tablillas.forEach((t, i) => { t.position.x = -LARGO_CINTA / 2 + ((i / tablillas.length + a * .12) % 1) * LARGO_CINTA; });
+    engranajes.forEach(({ e, sentido }) => { e.rotation.z = a * 1.6 * sentido; });
+    cargas.forEach((c, i) => {
+      const p = (a * .12 + i / cargas.length) % 1;
+      const caida = T.MathUtils.clamp((p - .86) / .14, 0, 1);
+      c.position.set(-LARGO_CINTA / 2 + Math.min(p, .86) / .86 * (LARGO_CINTA - .1) + caida * .5, .9 + caida * .25 - caida * caida * .55, 0);
+      c.rotation.y = caida * 2;
+      c.scale.setScalar(Math.max(.001, p < .05 ? p / .05 : 1 - caida));
     });
     // Vaho de los renos: bocanadas cortas desde la nariz
     renos.forEach(({ cabeza, fase }, r) => {
@@ -1656,6 +2005,11 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
     for(const dx of [-.12,.12]) bloque(gafas,lado*.17+dx,0,0,.025,.17,.035,oro);
   }
   bloque(gafas,0,.018,0,.1,.025,.035,oro);
+  const tazaSanta = tazaChocolate(santa.brazos[1], 0, -.68, .1);
+  // Visitas de la Sra. Claus: va a charlar con Santa y, una visita sí y otra no, le lleva una taza de chocolate.
+  // Si llega una carta mientras tanto, Santa le devuelve la taza y ella regresa al puesto.
+  let faseClaus: "puesto" | "ida" | "charla" | "devuelve" | "vuelta" = "puesto";
+  let desdeClaus = 0, recorridoClaus = 0, visitasClaus = 0, tazaConSanta = false, ultimoClaus = 0, giroClaus = -.5, mirarSanta = 0;
   const asiento = grupo(sala,-2.45,0,-1.55);
   bloque(asiento,0,.49,0,1.52,.75,1.18,"#793c37");
   bloque(asiento,0,1.22,-.47,1.56,1.55,.28,"#934b42");
@@ -1833,6 +2187,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
       host.style.cursor = "pointer";
       if (event.type === "click") {
         if (tipo === "reloj") inicioCampanada = performance.now();
+        if (tipo === "cascanueces") inicioSaludo = performance.now();
         o.localToWorld(puntoToque.copy((o.userData.ancla as T.Vector3 | undefined) ?? new T.Vector3()));
         puntoToque.y += tipo === "reloj" ? 6.4 : 2.6;
         puntoToque.project(camara);
@@ -2024,6 +2379,96 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
         const pasoVuelta=Math.floor(r*6);
         if(pasoVuelta!==pisadaRetorno){if(pasoVuelta>0 && r<1 && !alternar) sonar("paso-madera");pisadaRetorno=pasoVuelta;}
         if(r>=1){inicioRetorno=-1;pisadaRetorno=-1;}
+      }
+    }
+    // ---- Sra. Claus ----
+    {
+      const dt=Math.min(.1,Math.max(0,(ahora-ultimoClaus)/1000)); ultimoClaus=ahora;
+      const enFase=(ahora-desdeClaus)/1000;
+      const conTaza=visitasClaus%2===1;
+      const santaLibre=!terminar && !entregada && !lectura && !cartaAbierta.visible && inicioRetorno<0;
+      const pasar=(f: typeof faseClaus)=>{faseClaus=f;desdeClaus=ahora;};
+      const DUR_CHARLA=conTaza?14:9;
+      if(alternar){faseClaus="puesto";recorridoClaus=0;tazaConSanta=false;}
+      else if(faseClaus==="puesto"){ if(enFase>16 && santaLibre) pasar("ida"); }
+      else if(faseClaus==="ida"){
+        recorridoClaus=Math.min(1,recorridoClaus+dt/5);
+        if(!santaLibre) pasar("vuelta"); else if(recorridoClaus>=1) pasar("charla");
+      }else if(faseClaus==="charla"){
+        if(conTaza && enFase>1 && enFase<DUR_CHARLA-1.2) tazaConSanta=true;
+        if(conTaza && enFase>=DUR_CHARLA-1.2) tazaConSanta=false;
+        if(!santaLibre) pasar(tazaConSanta?"devuelve":"vuelta");
+        else if(enFase>DUR_CHARLA) pasar("vuelta");
+      }else if(faseClaus==="devuelve"){
+        if(enFase>.6) tazaConSanta=false;
+        if(enFase>1.1) pasar("vuelta");
+      }else{
+        recorridoClaus=Math.max(0,recorridoClaus-dt/5);
+        if(recorridoClaus<=0){visitasClaus++;pasar("puesto");}
+      }
+      const andaClaus=faseClaus==="ida" || faseClaus==="vuelta";
+      const enPuesto=faseClaus==="puesto";
+      sraClaus.position.lerpVectors(casaClaus,visitaClaus,recorridoClaus);
+      sraClaus.position.y=andaClaus?Math.abs(Math.sin(ambiente*9))*.05:0;
+      sraClaus.rotation.z=andaClaus?Math.sin(ambiente*9)*.05:0;
+      const haciaSanta=Math.atan2(2.55-sraClaus.position.x,10.2-sraClaus.position.z);
+      const objetivo=enPuesto?-.5+Math.sin(ambiente*.4)*.12
+        :faseClaus==="ida"?Math.atan2(visitaClaus.x-casaClaus.x,visitaClaus.z-casaClaus.z)
+        :faseClaus==="vuelta"?Math.atan2(casaClaus.x-visitaClaus.x,casaClaus.z-visitaClaus.z):haciaSanta;
+      let dif=objetivo-giroClaus; dif=Math.atan2(Math.sin(dif),Math.cos(dif));
+      giroClaus+=dif*Math.min(1,dt*6);
+      sraClaus.rotation.y=giroClaus;
+      bandeja.visible=enPuesto;
+      bandeja.position.y=1.2+Math.sin(ambiente*1.6)*.025;
+      const tazaEnMano=conTaza && !enPuesto && !tazaConSanta;
+      tazaClaus.g.visible=tazaEnMano;
+      tazaSanta.g.visible=tazaConSanta;
+      // Brazo que entrega o recibe la taza
+      const alcance=faseClaus==="devuelve"?Math.sin(Math.min(1,enFase/1.1)*Math.PI)
+        :faseClaus==="charla" && conTaza?Math.sin(suavizar(enFase,.3,1.6)*Math.PI)+Math.sin(suavizar(enFase,DUR_CHARLA-1.9,DUR_CHARLA-.6)*Math.PI):0;
+      const [bIzq,bDer]=brazosClaus;
+      if(enPuesto){
+        brazosClaus.forEach((b)=>{b.rotation.x=-1.25+Math.sin(ambiente*1.6)*.03;b.rotation.z=0;});
+        cabezaClaus.rotation.set(0,Math.sin(ambiente*.7)*.3,0);
+      }else if(andaClaus){
+        bIzq.rotation.x=Math.sin(ambiente*9)*.45; bIzq.rotation.z=0;
+        bDer.rotation.x=tazaEnMano?-1.05:-Math.sin(ambiente*9)*.45; bDer.rotation.z=0;
+        cabezaClaus.rotation.set(0,0,0);
+      }else{
+        // Conversa: gesticula con una mano y asiente
+        bIzq.rotation.x=-.35-Math.max(0,Math.sin(ambiente*2.3))*.55; bIzq.rotation.z=Math.sin(ambiente*1.7)*.2;
+        bDer.rotation.x=(tazaEnMano?-1.05:-.25+Math.sin(ambiente*1.9)*.2)-alcance*.45; bDer.rotation.z=0;
+        cabezaClaus.rotation.set(Math.sin(ambiente*3.1)*.09,0,Math.sin(ambiente*1.3)*.06);
+      }
+      tazaClaus.g.rotation.x=-bDer.rotation.x;
+      // Santa se gira hacia ella mientras conversan, sorbe el chocolate y se lo devuelve
+      const cerca=(faseClaus==="charla" || faseClaus==="devuelve" || (faseClaus==="ida" && recorridoClaus>.85));
+      mirarSanta+=((cerca?1:0)-mirarSanta)*Math.min(1,dt*4);
+      if(mirarSanta>.001 && !cartaAbierta.visible && !lectura && t<2.5){
+        const haciaClaus=Math.atan2(sraClaus.position.x-santa.raiz.position.x,sraClaus.position.z-santa.raiz.position.z);
+        santa.raiz.rotation.y=T.MathUtils.lerp(santa.raiz.rotation.y,haciaClaus,mirarSanta);
+        if(faseClaus==="charla" && santaLibre){
+          const sorbo=tazaConSanta?Math.max(0,Math.sin((enFase-1.5)*1.4))**4:0;
+          santa.cabeza.rotation.x=Math.sin(ambiente*2.2)*.08-sorbo*.2;
+          santa.brazos[0].rotation.x=-.25-Math.max(0,Math.sin(ambiente*1.7+1))*.5;
+          santa.brazos[1].rotation.x=tazaConSanta?-1-sorbo*1.05-alcance*.35:-.14-alcance*1.2;
+          santa.brazos[1].rotation.z=.15;
+          // Una risa cálida a mitad de la charla
+          const risaC=enFase>4 && enFase<5.6?Math.abs(Math.sin((enFase-4)*10))*.04:0;
+          santa.cuerpo.position.y+=risaC;
+        }else if(faseClaus==="devuelve"){
+          santa.brazos[1].rotation.x=-1-alcance*.4;
+          santa.brazos[1].rotation.z=.15;
+        }
+      }
+      tazaSanta.g.rotation.x=-santa.brazos[1].rotation.x;
+      for(const {g,humo} of [tazaClaus,tazaSanta]){
+        if(!g.visible) continue;
+        humo.forEach((m)=>{
+          const q=(ambiente*.5+(m.userData.fase as number))%1;
+          m.position.set(Math.sin(q*7)*.04,.25+q*.5,0);
+          m.scale.setScalar(Math.max(.001,(.04+q*.08)*Math.sin(q*Math.PI)));
+        });
       }
     }
     sobre.visible=!cartaAbierta.visible;

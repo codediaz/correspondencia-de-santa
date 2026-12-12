@@ -8,7 +8,7 @@ import { SelloPostal } from "@/components/sello-postal";
 import { FichaCarta } from "@/components/ficha-carta";
 import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, risaSanta, silbatoVapor, chuchuVapor, siseoVapor } from "@/lib/audio-polar";
+import { burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, risaSanta, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
 const MENSAJES_CHOCOLATE = [
@@ -116,6 +116,7 @@ export default function Home() {
       if (tipo === "reloj") efectoRef.current(ctx => campanadaReloj(ctx));
       else if (tipo === "trineo") efectoRef.current(ctx => cascabeles(ctx));
       else if (tipo === "tren") efectoRef.current(ctx => silbatoVapor(ctx));
+      else if (tipo === "cascanueces") efectoRef.current(ctx => redobleTambor(ctx));
       else if (tipo === "chocolate") {
         efectoRef.current(ctx => burbujaChocolate(ctx));
         setBurbuja({ x, y, texto: MENSAJES_CHOCOLATE[siguiente++ % MENSAJES_CHOCOLATE.length], id: Date.now() });
