@@ -1,4 +1,5 @@
 import * as T from "three";
+import { ajustarRenderVoxel, crearFlama, crearRenderVoxel, superficiesVoxel, texturaPixel } from "./materiales-voxel";
 
 const crema = "#ffe5b6";
 const oro = "#ffbd59";
@@ -11,7 +12,7 @@ const piel = "#ffbd92";
 import { translate, type Locale } from "@/lib/locale";
 
 export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Locale = "es") {
-  const renderer = new T.WebGLRenderer({ antialias: false });
+  const renderer = crearRenderVoxel();
   const escena = new T.Scene();
   escena.background = new T.Color("#253751");
   escena.fog = new T.Fog("#253751", 38, 115);
@@ -19,14 +20,18 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   const cubo = new T.BoxGeometry();
   const materiales = new Map<string, T.MeshLambertMaterial | T.MeshBasicMaterial>();
 
+  const superficies = superficiesVoxel();
+  const extras: (T.Material | T.BufferGeometry | T.Texture)[] = Object.values(superficies);
+
   function bloque(
     padre: T.Object3D, x: number, y: number, z: number,
-    ancho: number, alto: number, fondo: number, color: string, brillante = false,
+    ancho: number, alto: number, fondo: number, color: string, brillante = false, superficie?: keyof typeof superficies,
   ) {
-    const clave = brillante ? color + "*" : color;
+    const clave = (brillante ? color + "*" : color) + (superficie ?? "");
     let material = materiales.get(clave);
     if (!material) {
       material = brillante ? new T.MeshBasicMaterial({ color }) : new T.MeshLambertMaterial({ color });
+      if (superficie) material.map = superficies[superficie];
       materiales.set(clave, material);
     }
     const pieza = new T.Mesh(cubo, material);
@@ -51,7 +56,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   }
   for (let i = 0; i < 20; i++) {
     const x = -7.6 + i * .8;
-    bloque(sala, x, -.055, 2.75, .78, .1, 15.5, ["#955b43", "#844b36", "#a16849"][i % 3]);
+    bloque(sala, x, -.055, 2.75, .78, .1, 15.5, ["#955b43", "#844b36", "#a16849"][i % 3], false, "madera");
     for (let j = 0; j < 4; j++) {
       bloque(sala, x, -.002, -4 + j * 3.4 + i % 3 * .6, .77, .013, .025, "#644034");
     }
@@ -106,7 +111,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
     for (let col = -2; col <= 2; col++) {
       if (fila < 5 && Math.abs(col) < 2) continue;
       bloque(chimenea, col * .52 + fila % 2 * .075, .38 + fila * .31, 0,
-        .5, .295, .89, ["#92534a", "#ad6555", "#80504c"][(fila + col + 3) % 3]);
+        .5, .295, .89, ["#92534a", "#ad6555", "#80504c"][(fila + col + 3) % 3], false, "ladrillo");
     }
   }
   bloque(chimenea, 0, 2.03, .17, 3.02, .23, 1.16, "#a67552");
@@ -116,11 +121,10 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
     bloque(chimenea, x - .067, 1.46, .82, .31, .15, .13, rojo);
   }
   bloque(chimenea, 0, .34, .63, 1.62, .13, .64, "#432a26");
-  const fuego = Array.from({ length: 17 }, (_, i) => {
-    const pieza = bloque(chimenea, (i * 7 % 17 - 8) * .082, .49, .5 + i % 4 * .13,
-      .12 + i % 3 * .07, .7, .19, ["#ff6333", "#ff9a3c", "#ffdb76"][i % 3], true);
-    return { pieza, alto: .3 + (i * 3 % 7) * .095 };
-  });
+  const fuego = crearFlama();
+  fuego.grupo.position.set(0, 1.105, .65);
+  chimenea.add(fuego.grupo);
+  extras.push(...fuego.recursos);
   const luzFuego = new T.PointLight("#ff803c", 20, 8);
   luzFuego.position.set(-4.85, .88, -2.55);
   escena.add(luzFuego);
@@ -159,7 +163,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
 
   bloque(sala, .03, .009, 1.05, 7.7, .024, 3.33, "#743440");
   bloque(sala, .03, .025, 1.05, 7.45, .014, 3.06, "#c98b57");
-  bloque(sala, .03, .034, 1.05, 7.24, .014, 2.87, "#97454b");
+  bloque(sala, .03, .034, 1.05, 7.24, .014, 2.87, "#97454b", false, "alfombra");
   for (let i = 0; i < 15; i++) {
     for (const z of [-.24, 2.33]) {
       bloque(sala, -3.34 + i * .48, .046, z, .16, .012, .14, "#cf9161").rotation.y = Math.PI / 4;
@@ -277,11 +281,16 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   const extrasSuelo: T.Material[] = [matSuelo, matMonticulo];
   const flakes = Array.from({length:95},(_,i)=>bloque(escena,Math.sin(i*38)*15,0,8+i*19%22,.055,.055,.055,crema,true));
   const sparks = Array.from({length:28},()=>bloque(escena,0,0,0,.09,.09,.09,oro,true));
-  const smoke = Array.from({length:12},()=>bloque(escena,0,0,0,.5,.4,.5,"#9c98a1"));
+  function cuboHumo() {
+    const pieza = new T.Mesh(cubo, traslucido("#b4b1ba", .52));
+    escena.add(pieza);
+    return pieza;
+  }
+  const smoke = Array.from({ length: 9 }, cuboHumo);
   // Chimenea de ladrillo que atraviesa la pendiente derecha del techo
   for (let f = 0; f < 13; f++) {
     for (const dx of [-.27, .27]) {
-      bloque(escena, 4.2 + dx + (f % 2) * .06 - .03, 6.4 + f * .3, 0, .52, .28, 1, ["#935e50", "#a4664f", "#86524a"][(f + (dx > 0 ? 1 : 0)) % 3]);
+      bloque(escena, 4.2 + dx + (f % 2) * .06 - .03, 6.4 + f * .3, 0, .52, .28, 1, ["#935e50", "#a4664f", "#86524a"][(f + (dx > 0 ? 1 : 0)) % 3], false, "ladrillo");
     }
   }
   bloque(escena, 4.2, 10.3, 0, 1.3, .22, 1.2, "#6e4038");
@@ -290,7 +299,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   }
 
   // ---- Escenografía exterior y animada --------------------------------------
-  const extras: (T.Material | T.BufferGeometry | T.Texture)[] = [];
+
   function traslucido(color: string, opacidad: number) {
     const m = new T.MeshBasicMaterial({ color, transparent: true, opacity: opacidad, depthWrite: false });
     extras.push(m);
@@ -463,7 +472,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
 
   // Porche de entrada: dos escalones de madera nevados hacia el camino de piedras
   for (const [z, y, h] of [[10.74, -.07, .14], [11.18, -.14, .1]]) {
-    bloque(fuera, 1.2, y + .18, z, 4.4, h, .46, "#8a5638");
+    bloque(fuera, 1.2, y + .18, z, 4.4, h, .43, "#8a5638");
     bloque(fuera, 1.2, y + .18 + h / 2 + .01, z + .2, 4.4, .02, .05, "#6b3f2a");
     for (const x of [-.85, 3.25]) bloque(fuera, x, y + .18 + h / 2 + .03, z, .5, .06, .4, "#f4f9ff");
   }
@@ -525,7 +534,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
     g.addColorStop(1, "rgba(255,180,100,0)");
     pLuz.fillStyle = g; pLuz.fillRect(0, 0, 128, 128);
   }
-  const texLuz = new T.CanvasTexture(lienzoLuz);
+  const texLuz = texturaPixel(lienzoLuz);
   const geoLuz = new T.PlaneGeometry(1, 1);
   const matLuz = new T.MeshBasicMaterial({ map: texLuz, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
   extras.push(texLuz, geoLuz, matLuz);
@@ -656,7 +665,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   matBrilloFarol.blending = T.AdditiveBlending;
   const geoCartel = new T.PlaneGeometry(1.8, .36);
   extras.push(geoCartel);
-  const humos: { x: number; y: number; z: number; puffs: T.Mesh[] }[] = [];
+  const humos: { x: number; y: number; z: number; puffs: ReturnType<typeof cuboHumo>[] }[] = [];
   function aMundo(g: T.Object3D, x: number, y: number, z: number) {
     g.updateWorldMatrix(true, false);
     return g.localToWorld(new T.Vector3(x, y, z));
@@ -665,18 +674,18 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
     bloque(padre, x, y, z, .45, 1, .45, "#86524a");
     bloque(padre, x, y + .55, z, .55, .12, .55, "#f4f9ff");
     const p = aMundo(padre, x, y + .6, z);
-    humos.push({ x: p.x, y: p.y, z: p.z, puffs: Array.from({ length: 6 }, () => bloque(escena, 0, -50, 0, .35, .3, .35, "#b4b1ba")) });
+    humos.push({ x: p.x, y: p.y, z: p.z, puffs: Array.from({ length: 6 }, cuboHumo) });
   }
   function techoDosAguas(padre: T.Object3D, ancho: number, fondo: number, base: number, alto: number, pasos: number, teja: string) {
     const px = ancho / 2 / pasos, py = alto / pasos;
     for (let k = 0; k < pasos; k++) {
       for (const lado of [-1, 1]) {
         const x = lado * (ancho / 2 - (k + .5) * px), y = base + (k + .5) * py;
-        bloque(padre, x, y, 0, px + .02, py + .02, fondo, k % 2 ? teja : "#3f2716");
-        bloque(padre, x, y + py / 2 + .07, 0, px + .04, .14 + (k % 3) * .04, fondo + .1, k % 2 ? "#f4f9ff" : "#eaf2fb");
+        bloque(padre, x, y, 0, px, py, fondo, k % 2 ? teja : "#3f2716");
+        bloque(padre, x, y + py / 2 + .07, 0, px, .14 + (k % 3) * .04, fondo + .1, k % 2 ? "#f4f9ff" : "#eaf2fb");
       }
       for (const z of [fondo / 2 - .12, -fondo / 2 + .12]) {
-        bloque(padre, 0, base + (k + .5) * py, z, 2 * (ancho / 2 - (k + 1) * px) + .02, py + .02, .12, "#6b4530");
+        bloque(padre, 0, base + (k + .5) * py, z, 2 * (ancho / 2 - (k + 1) * px) + .02, py, .12, "#6b4530");
       }
     }
     bloque(padre, 0, base + alto + .1, 0, .45, .22, fondo + .15, "#f4f9ff");
@@ -685,6 +694,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
     const pasos = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.05));
     for (let k = 0; k <= pasos; k++) {
       const t = k / pasos, x = x0 + (x1 - x0) * t + Math.sin(k * 1.7) * .12, z = z0 + (z1 - z0) * t;
+      if (claros.some(([cx, cz, radio]) => radio === 1.4 && Math.hypot(x - cx, z - cz) < .65)) continue;
       losa(x, z, nLosa++);
       claros.push([x, z, 1.4]);
     }
@@ -702,8 +712,10 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   }
 
   // Cabañas de duendes: orientadas hacia la cámara principal, con ventanas encendidas
+  const edificiosFijos: T.Object3D[] = [];
   function cabana(x: number, z: number, pared: string, escala: number) {
     const g = grupo(fuera, x, 0, z);
+    edificiosFijos.push(g);
     g.rotation.y = Math.atan2(7 - x, 36 - z);
     g.scale.setScalar(escala);
     bloque(g, 0, 1.1, 0, 3.2, 2.2, 2.6, pared);
@@ -788,7 +800,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
       c2.font = "700 52px Georgia, serif";
       c2.fillText(translate(locale, "EXPRESO POLAR"), 256, 58);
     }
-    const texEstacion = new T.CanvasTexture(lienzoEstacion);
+    const texEstacion = texturaPixel(lienzoEstacion);
     texEstacion.colorSpace = T.SRGBColorSpace;
     const matRotuloEstacion = new T.MeshBasicMaterial({ map: texEstacion });
     extras.push(texEstacion, matRotuloEstacion);
@@ -1337,7 +1349,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   bloque(torre, 0, 2, 1.02, .5, .8, .05, "#ffd77a", true);
   const reloj = grupo(torre, 0, 5.4, 1.02);
   bloque(reloj, 0, 0, 0, 1.5, 1.5, .06, "#5b3826");
-  bloque(reloj, 0, 0, .04, 1.3, 1.3, .04, "#fff6dc", true);
+  bloque(reloj, 0, 0, .04, 1.3, 1.3, .04, "#fff6dc", true, "reloj");
   for (let h = 0; h < 12; h++) {
     const ang = h / 12 * Math.PI * 2;
     bloque(reloj, Math.sin(ang) * .52, Math.cos(ang) * .52, .08, h % 3 ? .05 : .08, h % 3 ? .1 : .16, .02, "#2b2a2e").rotation.z = -ang;
@@ -1393,7 +1405,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
     const piedras = ["#8f8b93", "#9c97a0", "#85818a", "#a5a0a8"];
     tramosCamino.forEach(([x0, z0, x1, z1], n) => {
       const largo = Math.hypot(x1 - x0, z1 - z0);
-      const tramo = grupo(fuera, x0, 0, z0);
+      const tramo = grupo(fuera, x0, n * .012, z0);
       tramo.rotation.y = Math.atan2(x1 - x0, z1 - z0);
       bloque(tramo, 0, .02, largo / 2, ANCHO + .1, .06, largo + .2, "#5e5a62");
       const filas = Math.round(largo / .44);
@@ -1403,7 +1415,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
           const x = (c + desfase) * .46;
           if (Math.abs(x) > ANCHO / 2 - .12) continue;
           const k = f * 5 + c + n * 7;
-          bloque(tramo, x, .08, z, .4, .08, .36, piedras[(k * 7 + 3) % 4]);
+          bloque(tramo, x, .08, z, .4, .08, .36, piedras[T.MathUtils.euclideanModulo(k * 7 + 3, 4)]);
           if ((k * 3) % 7 === 0) bloque(tramo, x + .05, .13, z, .2, .03, .16, "#f4f7fb");
         }
       }
@@ -1516,9 +1528,17 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
     const total = new T.Matrix4();
     plantillasPino.forEach((piezas, v) => {
       if (!pinos[v].length) return;
+      const porMaterial = new Map<T.Material, T.Matrix4[]>();
       for (const { matriz, material } of piezas) {
-        const malla = new T.InstancedMesh(cubo, material, pinos[v].length);
-        pinos[v].forEach((arbolM, i) => malla.setMatrixAt(i, total.multiplyMatrices(arbolM, matriz)));
+        const lote = porMaterial.get(material);
+        if (lote) lote.push(matriz);
+        else porMaterial.set(material, [matriz]);
+      }
+      for (const [material, matrices] of porMaterial) {
+        const malla = new T.InstancedMesh(cubo, material, pinos[v].length * matrices.length);
+        let indice = 0;
+        for (const arbol of pinos[v]) for (const local of matrices)
+          malla.setMatrixAt(indice++, total.multiplyMatrices(arbol, local));
         malla.instanceMatrix.needsUpdate = true;
         malla.computeBoundingSphere();
         escena.add(malla);
@@ -1546,9 +1566,9 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   function baston(x: number, z: number, alto: number) {
     const g = grupo(fuera, x, 0, z);
     const n = Math.round(alto / .3);
-    for (let i = 0; i < n; i++) bloque(g, 0, i * .3, 0, .26, .3, .26, i % 2 ? "#f8f4e8" : "#c9323b");
-    [[.2, 0, 0], [.4, 0, 1], [.52, -.3, 0]].forEach(([dx, dy, k]) => {
-      bloque(g, dx, n * .3 + dy, 0, .3, .3, .26, k ? "#f8f4e8" : "#c9323b");
+    for (let i = 0; i < n; i++) bloque(g, 0, i * .3, 0, .3, .3, .3, i % 2 ? "#f8f4e8" : "#c9323b");
+    [[0, 0, 0], [.3, 0, 1], [.6, 0, 0], [.6, -.3, 1]].forEach(([dx, dy, k]) => {
+      bloque(g, dx, n * .3 + dy, 0, .3, .3, .3, k ? "#f8f4e8" : "#c9323b");
     });
   }
   baston(-10.3, 15.6, 3.3); baston(-9.4, 14.8, 2.4);
@@ -1579,7 +1599,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
       while (c2.measureText(texto).width > 470 && (tam -= 2) > 24);
       c2.fillText(texto, 256, 55);
     }
-    const tex = new T.CanvasTexture(lienzoFlecha);
+    const tex = texturaPixel(lienzoFlecha);
     tex.colorSpace = T.SRGBColorSpace;
     const mat = new T.MeshBasicMaterial({ map: tex });
     extras.push(tex, mat);
@@ -1614,10 +1634,10 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
     for (const lado of [-1, 1]) {
       const x = lado * (ALERO - (k + .5) * pasoX);
       const y = BASE_TECHO + (k + .5) * pasoY;
-      bloque(sala, x, y, zTecho, pasoX + .03, pasoY + .02, fondoTecho, k % 2 ? "#4a2e1b" : "#3f2716");
+      bloque(sala, x, y, zTecho, pasoX, pasoY, fondoTecho, k % 2 ? "#4a2e1b" : "#3f2716");
       // Nieve gruesa e irregular sobre cada escalón
       const grosor = .17 + (k * 7 % 3) * .05;
-      bloque(sala, x, y + pasoY / 2 + grosor / 2 - .02, zTecho, pasoX + .06, grosor, fondoTecho + .12, k % 2 ? "#f4f9ff" : "#eaf2fb");
+      bloque(sala, x, y + pasoY / 2 + grosor / 2 - .02, zTecho, pasoX, grosor, fondoTecho + .12, k % 2 ? "#f4f9ff" : "#eaf2fb");
       for (let m = 0; m < 4; m++) {
         const z = -5 + ((k * 5 + m * 7 + (lado > 0 ? 3 : 0)) % 15) + .5;
         bloque(sala, x + lado * (m % 2) * .08, y + pasoY / 2 + grosor + .04, z, pasoX * .8, .1 + (m % 3) * .05, .7 + (m % 2) * .5, "#f4f9ff");
@@ -1630,7 +1650,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   // Hastiales (frente y fondo): tablas de madera escalonadas bajo las pendientes
   for (const [z, grosor] of [[frenteTecho - .45, .2], [zTecho - fondoTecho / 2 + .45, .2]]) {
     for (let k = 0; k < PASOS; k++) {
-      bloque(sala, 0, BASE_TECHO + (k + .5) * pasoY, z, 2 * (ALERO - (k + 1) * pasoX) + .02, pasoY + .02, grosor, k % 2 ? "#5b3826" : "#53321f");
+      bloque(sala, 0, BASE_TECHO + (k + .5) * pasoY, z, 2 * (ALERO - (k + 1) * pasoX) + .02, pasoY, grosor, k % 2 ? "#5b3826" : "#53321f");
     }
   }
   for (let x = -7; x <= 7.01; x += .7) {
@@ -1668,7 +1688,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
       const x = lado * ALERO * (1 - t);
       const y = BASE_TECHO + t * CUMBRE - .18 - Math.abs(Math.sin(t * Math.PI * 5)) * .1;
       bloque(sala, x, y, frenteTecho + .26, .2, .14, .14, i % 3 ? "#1d4632" : "#26583f").rotation.z = -lado * anguloTecho;
-      if (i % 3 === 1) bombillas.push(bloque(sala, x, y - .11, frenteTecho + .3, .07, .09, .07, ["#ffcf6a", "#fff1c8", "#ff7a4a"][(i + (lado > 0 ? 1 : 0)) % 3], true));
+      if (i % 3 === 1) bombillas.push(bloque(sala, x, y - .11, frenteTecho + .3, .11, .13, .11, ["#ffcf6a", "#fff1c8", "#ff7a4a"][(i + (lado > 0 ? 1 : 0)) % 3], true));
     }
   }
 
@@ -1814,7 +1834,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   }
 
   // Chispas de la chimenea y luces del árbol
-  const chispas = Array.from({ length: 14 }, (_, i) => bloque(chimenea, 0, 0, .5, .07, .07, .07, i % 2 ? oro : "#ff7a3a", true));
+  const chispas = Array.from({ length: 5 }, (_, i) => bloque(chimenea, 0, 0, .5, .07, .07, .07, i % 2 ? oro : "#ff7a3a", true));
   const lucesArbol = Array.from({ length: 15 }, (_, i) => {
     const lado = 2.78 - Math.floor(i / 5) * .72 - i % 5 * .14;
     const a = i * 2.4;
@@ -1842,7 +1862,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
     lucesFarol.forEach((l, i) => { l.intensity = parpadeo + i * .3; });
     bombillas.forEach((b, i) => {
       const k = .75 + .4 * Math.max(0, Math.sin(a * 2.6 + i * 1.3));
-      b.scale.set(.07 * k, .09 * k, .07 * k);
+      b.scale.set(.11 * k, .13 * k, .11 * k);
     });
     lucesArbol.forEach((b, i) => b.scale.setScalar(.13 * (.7 + .6 * Math.max(0, Math.sin(a * 3 + i * 1.7)))));
     cortinas.forEach((m) => { m.uniforms.uTiempo.value = a; });
@@ -1902,7 +1922,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
         p.scale.setScalar(Math.max(.001, (.35 + k * .9) * (1 - k) * fuerza));
       });
     }
-    lucesEstacion.forEach((l, i) => l.scale.setScalar(.085 * (.8 + .3 * Math.sin(a * 2.4 + i * 1.3))));
+    lucesEstacion.forEach((l, i) => l.scale.setScalar(.115 * (.9 + .15 * Math.sin(a * 2.4 + i * 1.3))));
     llamaJefe.scale.set(.2, .24 * (.9 + .15 * Math.sin(a * 11)), .2);
     luzJefe.intensity = 3 + Math.sin(a * 9) * .4;
     const campanada = inicioCampanada < 0 ? 1 : (performance.now() - inicioCampanada) / 1600;
@@ -2067,7 +2087,8 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
     humos.forEach(({ x, y, z, puffs }, h) => puffs.forEach((p, i) => {
       const k = (a * .4 + i / puffs.length + h * .13) % 1;
       p.position.set(x + k * .9 + Math.sin(k * 5 + i) * .15, y + k * 2.4, z + Math.sin(i * 3 + k * 4) * .12);
-      p.scale.setScalar(Math.max(.001, (.18 + k * .4) * (1 - k * .6)));
+      p.scale.setScalar(.34 - .26 * k);
+      p.material.opacity = .52 * (1 - k);
     }));
     tren.forEach((v, k) => {
       const ang = a * 1.1 - k * .42;
@@ -2083,8 +2104,8 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
       p.scale.setScalar(Math.max(.001, (.08 + k * .14) * (1 - k)));
     });
     chispas.forEach((c, i) => {
-      const p = (a * .7 + i * .37) % 1;
-      c.position.set((i * .37 % 1 - .5) * 1.1 + Math.sin(a * 3 + i) * .1, .75 + p * 1.05, .5);
+      const p = (a * .35 + i / chispas.length) % 1;
+      c.position.set((i * .37 % 1 - .5) * 1.1 + Math.sin(a * 3 + i) * .1, .68 + p * 1.05, .78);
       c.scale.setScalar(.08 * (1 - p) + .02);
     });
   }
@@ -2183,6 +2204,24 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   escena.add(new T.HemisphereLight("#fff0db", "#796381", 1.65));
   const luz = new T.DirectionalLight("#ffe1bc", 2.05);
   luz.position.set(-4, 7, 6);
+  // Solo los edificios fijos y pinos proyectan sobre la nieve. Un mapa compartido
+  // evita volver a dibujar la aldea para cada farol o fotograma de animación.
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  luz.castShadow = true;
+  luz.position.multiplyScalar(7);
+  luz.shadow.mapSize.set(2048, 2048);
+  Object.assign(luz.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 130 });
+  luz.shadow.camera.updateProjectionMatrix();
+  luz.shadow.bias = -.00015;
+  luz.shadow.normalBias = .035;
+  luz.shadow.autoUpdate = false;
+  luz.shadow.needsUpdate = true;
+  for (const edificio of [...edificiosFijos, torre, establo, estacion]) edificio.traverse(obj => {
+    if (obj instanceof T.Mesh && obj.material instanceof T.MeshLambertMaterial) obj.castShadow = true;
+  });
+  for (const pino of mallasInstanciadas) pino.castShadow = true;
+  suelo.receiveShadow = true;
   escena.add(luz);
   const luzVentana = new T.DirectionalLight("#a0c8ff", .62);
   luzVentana.position.set(1, 5, -8);
@@ -2373,12 +2412,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
       pieza.position.x = x + Math.sin(ambiente * .85 + y) * .19;
       pieza.position.y = 1.78 + ((y - ambiente * .49) % 5 + 5) % 5;
     }
-    for (const [i, { pieza, alto }] of fuego.entries()) {
-      const pulso = Math.sin(Math.floor(ambiente * 13) * .79 + i * 1.77);
-      pieza.scale.y = alto + pulso * .16;
-      pieza.position.y = .37 + pieza.scale.y / 2;
-    }
-    luzFuego.intensity = 20 + Math.sin(ambiente * 15) * 3 + Math.sin(ambiente * 7) * 3;
+    luzFuego.intensity = fuego.animar(ambiente);
 
     duende.raiz.position.x = T.MathUtils.lerp(-3.65, 1.32, avance-regreso);
     duende.raiz.position.z = 22.7 - (avance-regreso)*12;
@@ -2590,7 +2624,12 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
 
     duende.raiz.position.y=.05+Math.abs(Math.sin(ambiente*(andando?12:2)))*(.06+andando*.12);
     flakes.forEach((f,i)=>{f.position.y=((i*3.71-ambiente*.65)%10+10)%10;f.position.x=Math.sin(i*38)*15+Math.sin(ambiente*.6+i)*.5});
-    smoke.forEach((p,i)=>{const h=(ambiente*.5+i*.27)%3.2;p.position.set(4.2+h*.3+Math.sin(h*2.2+i)*.18,10.55+h,Math.sin(i*5+h)*.12);p.scale.setScalar((.2+h*.16)*(1-h/3.2*.45))});
+    smoke.forEach((p, i) => {
+      const k = (ambiente * .19 + i / smoke.length) % 1;
+      p.position.set(4.2 + k + Math.sin(k * 7 + i) * .14, 10.55 + k * 3.2, Math.sin(i + k * 4) * .12);
+      p.scale.setScalar(.46 - .35 * k);
+      p.material.opacity = .55 * (1 - k);
+    });
     animarMundo(ambiente);
     sparks.forEach((p,i)=>{const r=(t-4.2)*2;p.visible=!!terminar&&r>0;p.position.set(2.55+Math.cos(i*8)*r,2+r*(1+i%4*.3)-r*r*.28,10.2+Math.sin(i*8)*r)});
     sobre.scale.setScalar(1.5+toma*.9);
@@ -2716,9 +2755,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
   }
 
   function ajustar() {
-    const escala = host.clientWidth < 600 ? 1.5 : 2;
-    renderer.setSize(Math.max(1, Math.round(host.clientWidth / escala)),
-      Math.max(1, Math.round(host.clientHeight / escala)), false);
+    ajustarRenderVoxel(renderer, host);
     programar();
   }
 
@@ -2789,6 +2826,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void, locale: Lo
       extras.forEach((e) => e.dispose());
       materiales.forEach((material) => material.dispose());
       mallasInstanciadas.forEach((m) => m.dispose());
+      luz.shadow.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },

@@ -251,7 +251,7 @@ main > section {background-color:#fffbef;}
 .polar-world {position:sticky;top:0;height:100svh;display:grid;align-items:center;pointer-events:none;}
 .polar-viewport {height:min(88svh,57vw);background:#162238;}
 .polar-viewport:has(canvas){background:radial-gradient(ellipse at center,#77939a44,transparent 68%);}
-.polar-viewport canvas {width:100%;height:100%;image-rendering:pixelated;}
+.polar-viewport canvas {width:100%;height:100%;image-rendering:auto;}
 .salas-polares {min-width:0;padding-top:2.5rem;}
 .salas-polares .rotulo-sala {font:600 clamp(1.4rem,2.3vw,2.25rem) Georgia;text-align:left;color:#ffe0a1;margin:2.5rem 0 1rem;}
 .salas-polares section {background:#fff8e7;border:4px solid #b28d68;border-radius:2px;box-shadow:5px 5px 0 #533e38,10px 10px 0 #112732;}
@@ -285,7 +285,7 @@ main > section {background-color:#fffbef;}
   display: block;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
+  image-rendering: auto;
 }
 
 .taller-polar figcaption {
