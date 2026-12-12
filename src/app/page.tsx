@@ -6,12 +6,16 @@ import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { SelloPostal } from "@/components/sello-postal";
 import { EstampillaPostal } from "@/components/estampilla-postal";
+import { cx } from "@/utils/cx";
 import { FichaCarta } from "@/components/ficha-carta";
 import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
 import { burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, risaSanta, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
+/** Máximo de caracteres por campo (el servidor aplica los mismos límites). */
+const LIMITES = { nombre: 20, ciudad: 30, carta: MAX_CARTA_LENGTH } as const;
+type Campo = keyof typeof LIMITES;
 const MENSAJES_CHOCOLATE = [
   "¡Chocolate calentito con malvaviscos! ☕",
   "Los elfos dicen: una taza más y a envolver regalos 🎁",
@@ -54,6 +58,12 @@ const rincones = [
 ];
 
 type TabActiva = "postal" | "recientes";
+const CLAVE_BLOQUEO = "correo-bloqueo-v1";
+/** Reloj leído solo desde manejadores de eventos y efectos (nunca durante el render). */
+const marcaDeTiempo = () => Date.now();
+
+/** Quita cartas repetidas (mismo id) conservando el orden: la más reciente primero. */
+const unicas = (cartas: CartaRecord[]) => cartas.filter((c, i, todas) => todas.findIndex(o => o.id === c.id) === i);
 
 export default function Home() {
   const [vista,setVista] = useState("inicio");
@@ -217,22 +227,80 @@ export default function Home() {
   const [sello, setSello] = useState<Sello>(sellosNavidenos[0]);
   const [abierta, setAbierta] = useState(false);
   const [abriendo, setAbriendo] = useState(false);
+  // El sobre entra deslizándose antes de abrirse (al elegir "Ver postal" en Cartas recientes).
+  const [llegando, setLlegando] = useState(false);
   const [nombre, setNombre] = useState("");
   const [ciudad, setCiudad] = useState("");
   const [carta, setCarta] = useState("");
   const [sugerenciaActiva, setSugerenciaActiva] = useState<string | null>(null);
   const [errores, setErrores] = useState<Partial<Record<"nombre" | "ciudad" | "carta", string>>>({});
-  const limpiarError = (campo: "nombre" | "ciudad" | "carta") =>
+  const limpiarError = (campo: Campo) =>
     setErrores(prev => (prev[campo] ? { ...prev, [campo]: undefined } : prev));
+  // Si se intenta escribir o pegar más del límite, se recorta y se avisa en la línea del campo durante unos segundos.
+  const temporizadoresLimite = useRef<Partial<Record<Campo, number>>>({});
+  function escribirCampo(campo: Campo, valor: string, guardar: (v: string) => void) {
+    const max = LIMITES[campo];
+    if (valor.length <= max) {
+      guardar(valor);
+      limpiarError(campo);
+      return;
+    }
+    guardar(valor.slice(0, max));
+    const aviso = `* Máximo ${max} caracteres`;
+    setErrores(prev => ({ ...prev, [campo]: aviso }));
+    window.clearTimeout(temporizadoresLimite.current[campo]);
+    temporizadoresLimite.current[campo] = window.setTimeout(
+      () => setErrores(prev => (prev[campo] === aviso ? { ...prev, [campo]: undefined } : prev)),
+      3000,
+    );
+  }
 
   const taller = useRef<TallerPolarHandle>(null);
   const [entregando, setEntregando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Bloqueo anti-abuso: tras 3 cartas en 5 minutos el servidor indica la espera y el formulario queda
+  // deshabilitado (ni escribir ni enviar) con una cuenta regresiva. Se recuerda al recargar la página.
+  const [bloqueoHasta, setBloqueoHasta] = useState(0);
+  const [ahora, setAhora] = useState(0);
+  const segundosBloqueo = Math.max(0, Math.ceil((bloqueoHasta - ahora) / 1000));
+  const bloqueado = segundosBloqueo > 0;
+  const cuentaBloqueo = `${Math.floor(segundosBloqueo / 60)}:${String(segundosBloqueo % 60).padStart(2, "0")}`;
+  function bloquearFormulario(segundos: number) {
+    const t = marcaDeTiempo();
+    const hasta = t + segundos * 1000;
+    setBloqueoHasta(hasta);
+    setAhora(t);
+    try { localStorage.setItem(CLAVE_BLOQUEO, String(hasta)); } catch {}
+  }
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try {
+        const hasta = Number(localStorage.getItem(CLAVE_BLOQUEO));
+        if (Number.isFinite(hasta) && hasta > Date.now()) { setBloqueoHasta(hasta); setAhora(Date.now()); }
+        else localStorage.removeItem(CLAVE_BLOQUEO);
+      } catch {}
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  useEffect(() => {
+    if (!bloqueoHasta) return;
+    const reloj = window.setInterval(() => {
+      const t = Date.now();
+      setAhora(t);
+      if (t >= bloqueoHasta) {
+        setBloqueoHasta(0);
+        setError(null);
+        try { localStorage.removeItem(CLAVE_BLOQUEO); } catch {}
+      }
+    }, 1000);
+    return () => window.clearInterval(reloj);
+  }, [bloqueoHasta]);
   const [postalActual, setPostalActual] = useState<CartaRecord | null>(null);
   const [cartasRecientes, setCartasRecientes] = useState<CartaRecord[]>([]);
   const [cargandoRecientes, setCargandoRecientes] = useState(false);
-  const [tabActiva, setTabActiva] = useState<TabActiva>("postal");
+  const [tabActiva, setTabActiva] = useState<TabActiva>("recientes");
   // Modo entrega: la postal recién llegada se muestra sola, sin pestañas ni botones del HUD.
   const [modoEntrega, setModoEntrega] = useState(false);
   const enEntrega = modoEntrega && vista === "buzon";
@@ -248,19 +316,24 @@ export default function Home() {
     void cargarCartasRecientes();
   }
 
-  // Entrar a "Postal de Santa": si no hay postal elegida pero sí cartas, abre la más reciente con su animación.
-  function abrirPostal() {
-    setTabActiva("postal");
-    if (postalActual) { leer(); return; }
-    const ultima = cartasRecientes[0];
-    if (!ultima) return;
-    setPostalActual(ultima);
+  // "Ver postal" desde Cartas recientes: llega el sobre y se abre con su animación.
+  function verPostal(item: CartaRecord) {
     leer();
+    setPostalActual(item);
+    setTabActiva("postal");
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setAbriendo(false); setAbierta(true);
     } else {
-      setAbierta(false); setAbriendo(true);
+      setAbierta(false); setAbriendo(true); setLlegando(true);
     }
+    requestAnimationFrame(() => document.querySelector(".buzon-scroll")?.scrollTo({ top: 0 }));
+  }
+
+  function volverARecientes() {
+    setTabActiva("recientes");
+    setAbriendo(false); setLlegando(false);
+    void cargarCartasRecientes();
+    requestAnimationFrame(() => document.querySelector(".buzon-scroll")?.scrollTo({ top: 0 }));
   }
 
   async function cargarCartasRecientes() {
@@ -269,7 +342,7 @@ export default function Home() {
       const res = await fetch("/api/carta");
       if (res.ok) {
         const data = (await res.json()) as { cartas: CartaRecord[] };
-        setCartasRecientes(data.cartas ?? []);
+        setCartasRecientes(unicas(data.cartas ?? []));
       }
     } catch {
       // Silencioso en carga inicial; se reintenta al cambiar de pestaña o enviar
@@ -284,7 +357,7 @@ export default function Home() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { cartas?: CartaRecord[] } | null) => {
         if (activo && data?.cartas) {
-          setCartasRecientes(data.cartas);
+          setCartasRecientes(unicas(data.cartas));
         }
       })
       .catch(() => {
@@ -306,7 +379,7 @@ export default function Home() {
 
   async function manejarEnvio(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (enviando) return;
+    if (enviando || bloqueado) return;
     efecto(ctx => campanillaRetorno(ctx));
     setError(null);
 
@@ -332,17 +405,32 @@ export default function Home() {
           nombre: nombre.trim(),
           ciudad: ciudad.trim(),
           carta: carta.trim(),
+          sitio_web: (e.currentTarget.elements.namedItem("sitio_web") as HTMLInputElement | null)?.value ?? "",
         }),
       });
 
       const data = await res.json();
 
+      if (res.status === 429) {
+        bloquearFormulario(Number(data?.espera) || 300);
+        return;
+      }
+
       if (!res.ok) {
-        setError(data?.error ?? "Ocurrió un error al enviar tu carta.");
+        const campo = data?.campo as "nombre" | "ciudad" | "carta" | undefined;
+        const mensaje: string = data?.error ?? "Ocurrió un error al enviar tu carta.";
+        // Los errores de un campo se muestran en su línea de aviso; el resto, en el chasis.
+        if (campo && ["nombre", "ciudad", "carta"].includes(campo)) {
+          setErrores({ [campo]: mensaje.startsWith("*") ? mensaje : `* ${mensaje}` });
+          // El fieldset sigue deshabilitado hasta que termina el envío: enfocamos tras ese render.
+          setTimeout(() => document.querySelector<HTMLElement>(`#escribir [name="${campo}"]`)?.focus(), 60);
+        } else setError(mensaje);
         return;
       }
 
       const nuevaCarta = data.carta as CartaRecord;
+      // Era la última carta permitida en esta ventana: el formulario queda en pausa hasta que pase la espera.
+      if (Number(data?.espera) > 0) bloquearFormulario(Number(data.espera));
       setEntregando(true); setVista("viaje"); tono(880,.75);
       efecto(ctx => cascabeles(ctx, 8));
       await taller.current?.entregar(() => {
@@ -354,7 +442,9 @@ export default function Home() {
       setVista("buzon"); setAbierta(true);
       setAbriendo(false);
       setPostalActual(nuevaCarta);
-      setCartasRecientes((prev) => [nuevaCarta, ...prev]);
+      // Se muestra al instante y luego se sincroniza con el servidor (cartas de otras personas, sin duplicados).
+      setCartasRecientes((prev) => unicas([nuevaCarta, ...prev]));
+      void cargarCartasRecientes();
       setTabActiva("postal");
       setCarta("");
       setSugerenciaActiva(null);
@@ -421,16 +511,18 @@ export default function Home() {
           </div>
 
           <form onSubmit={manejarEnvio} noValidate className="maquina-escribir">
-            <fieldset disabled={enviando} className="min-w-0">
+            <fieldset disabled={enviando || bloqueado} className={cx("min-w-0", bloqueado && "formulario-bloqueado")}>
               {/* Hoja de papel saliendo del rodillo */}
               <div className="hoja-carta">
                 <div className="cabecera-hoja">
                   <div className="renglones-datos">
-                    <Input label="Tu nombre" name="nombre" value={nombre} onChange={v => { setNombre(v); limpiarError("nombre"); }} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre} className="campo-hoja" maxLength={80} isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
-                    <Input label="Tu ciudad" name="ciudad" value={ciudad} onChange={v => { setCiudad(v); limpiarError("ciudad"); }} onKeyDown={teclear} isInvalid={!!errores.ciudad} errorMessage={errores.ciudad} className="campo-hoja" maxLength={80} isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
+                    <Input label="Tu nombre" name="nombre" value={nombre} onChange={v => escribirCampo("nombre", v, setNombre)} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
+                    <Input label="Tu ciudad" name="ciudad" value={ciudad} onChange={v => escribirCampo("ciudad", v, setCiudad)} onKeyDown={teclear} isInvalid={!!errores.ciudad} errorMessage={errores.ciudad} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
                   </div>
                   {/* Estampilla postal: la ilustración sigue al mensajero elegido en la escena 3D */}
                   <EstampillaPostal sello={sello} className="estampilla-hoja" />
+                  {/* Trampa para bots: invisible para personas y lectores de pantalla */}
+                  <input type="text" name="sitio_web" tabIndex={-1} autoComplete="off" aria-hidden="true" className="campo-trampa" defaultValue="" />
                 </div>
 
                 <div className="mt-6">
@@ -448,18 +540,16 @@ export default function Home() {
                     rows={8}
                     value={carta}
                     onChange={(e) => {
-                      setCarta(e.target.value.slice(0, MAX_CARTA_LENGTH));
-                      limpiarError("carta");
+                      escribirCampo("carta", e.target.value, setCarta);
                     }}
                     aria-invalid={!!errores.carta}
                     aria-describedby={errores.carta ? "carta-aviso" : undefined}
                     onKeyDown={teclear}
                     placeholder="Querido Santa, esta Navidad me gustaría..."
-                    maxLength={MAX_CARTA_LENGTH}
                     required
                     className="texto-hoja"
                   />
-                  <p id="carta-aviso" className="aviso-linea">{errores.carta}</p>
+                  <p id="carta-aviso" className="aviso-linea" aria-live="polite">{errores.carta}</p>
                 </div>
 
                 <div className="sugerencias-hoja" role="group" aria-label="Sugerencias rápidas para tu carta">
@@ -491,7 +581,13 @@ export default function Home() {
                 <div className="teclas-vintage" aria-hidden="true">
                   {TECLAS_DECORATIVAS.map(t => <span key={t}>{t}</span>)}
                 </div>
-                {error && (
+                {bloqueado && (
+                  <div role="status" className="aviso-bloqueo">
+                    <span aria-hidden="true">🦌</span>
+                    <p><strong>Los renos están descansando.</strong> Ya enviaste 3 cartas en poco tiempo; podrás escribir otra en <b>{cuentaBloqueo}</b>.</p>
+                  </div>
+                )}
+                {error && !bloqueado && (
                   <div role="alert" className="aviso-chasis">
                     {error}
                   </div>
@@ -499,7 +595,7 @@ export default function Home() {
                 <Button type="submit" disabled={enviando} className="boton-sellar w-full">
                   <span className="contenido-sellar">
                     <svg className="icono-sellar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 14.3 9.7 22.5 12l-8.2 2.3L12 22.5l-2.3-8.2L1.5 12l8.2-2.3Z"/></svg>
-                    {entregando ? "Entregando tu carta…" : enviando ? "Sellando tu carta…" : "Sellar y enviar carta"}
+                    {entregando ? "Entregando tu carta…" : enviando ? "Sellando tu carta…" : bloqueado ? `Disponible en ${cuentaBloqueo}` : "Sellar y enviar carta"}
                   </span>
                 </Button>
               </div>
@@ -524,31 +620,10 @@ export default function Home() {
               {enEntrega ? "Respuesta de Papá Noel" : "Oficina de Papá Noel"}
             </h2>
 
-            {!enEntrega && (
-            <div
-              role="tablist"
-              aria-label="Vistas del buzón"
-              className="pestanas-oficina"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tabActiva === "postal"}
-                onClick={abrirPostal}
-                className="pestana-oficina"
-              >
-                Postal de Santa
+            {!enEntrega && tabActiva === "postal" && (
+              <button type="button" className="volver-recientes" onClick={volverARecientes}>
+                <span aria-hidden="true">←</span> Todas las cartas recientes ({cartasRecientes.length})
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tabActiva === "recientes"}
-                onClick={abrirRecientes}
-                className="pestana-oficina"
-              >
-                Cartas recientes ({cartasRecientes.length})
-              </button>
-            </div>
             )}
           </div>
 
@@ -569,13 +644,13 @@ export default function Home() {
                 </div>
               ) : postalActual && !abierta ? (
                 <div className="mail-stage">
-                  <button type="button" className={abriendo ? "envelope opening" : "envelope"} onPointerMove={e => {
+                  <button type="button" className={cx("envelope", abriendo && "opening", llegando && "llega")} onPointerMove={e => {
                     const box = e.currentTarget.getBoundingClientRect();
                     e.currentTarget.style.setProperty("--tilt", ((e.clientX - box.left) / box.width * 10 - 5) + "deg");
                   }} onPointerLeave={e => e.currentTarget.style.removeProperty("--tilt")} onClick={() => {
                     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setAbierta(true);
                     else setAbriendo(true);
-                  }} onAnimationEnd={e => { if (e.animationName === "lift-flap") { setAbierta(true); setAbriendo(false); } }}>
+                  }} onAnimationEnd={e => { if (e.animationName === "lift-flap") { setAbierta(true); setAbriendo(false); setLlegando(false); } }}>
                     <span className="flap" aria-hidden="true" />
                     <span className="wax" aria-hidden="true">{[0,1].map(i => <i key={i}><SelloPostal sello={postalActual.sello ?? "Luna"} /></i>)}</span>
                     <small>Polo Norte → {postalActual.ciudad}</small>
@@ -676,12 +751,7 @@ export default function Home() {
                   <FichaCarta
                     key={item.id}
                     carta={item}
-                    onVer={() => {
-                      leer(); setAbierta(true);
-                      setAbriendo(false);
-                      setPostalActual(item);
-                      setTabActiva("postal");
-                    }}
+                    onVer={() => verPostal(item)}
                   />
                 ))
               )}

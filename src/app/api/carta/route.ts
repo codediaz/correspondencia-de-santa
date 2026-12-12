@@ -1,68 +1,73 @@
 import { NextResponse } from "next/server";
-import { generarRespuesta, sellos, sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
+import { generarRespuesta, type CartaRecord } from "@/lib/santa";
+import { esquemaCarta, ipCliente, limitar, moderar } from "@/lib/seguridad";
 
-const MAX_CARTA_LENGTH = 500;
 const MAX_CARTAS_EN_MEMORIA = 30;
+const MAX_BYTES_CUERPO = 8 * 1024;
 
 // Almacenamiento en memoria del servidor para las cartas recientes.
 const cartasRecientes: CartaRecord[] = [];
+
+const error = (mensaje: string, status: number, extra: Record<string, unknown> = {}, headers?: HeadersInit) =>
+  NextResponse.json({ error: mensaje, ...extra }, { status, headers });
 
 export async function GET() {
   return NextResponse.json({ cartas: cartasRecientes });
 }
 
 export async function POST(request: Request) {
+  // 1. Tamaño y formato del cuerpo
+  if (!request.headers.get("content-type")?.includes("application/json")) {
+    return error("Formato de carta no válido.", 415);
+  }
+  const crudo = await request.text().catch(() => "");
+  if (crudo.length > MAX_BYTES_CUERPO) return error("Tu carta es demasiado grande para el buzón.", 413);
+  let body: unknown;
   try {
-    const body = await request.json();
-
-    const nombre = typeof body?.nombre === "string" ? body.nombre.trim() : "";
-    const ciudad = typeof body?.ciudad === "string" ? body.ciudad.trim() : "";
-    const carta = typeof body?.carta === "string" ? body.carta.trim() : "";
-
-    if (!nombre || !ciudad || !carta) {
-      return NextResponse.json(
-        {
-          error:
-            "Por favor completa tu nombre, tu ciudad y tu carta para Santa.",
-        },
-        { status: 400 }
-      );
-    }
-
-    if (carta.length > MAX_CARTA_LENGTH) {
-      return NextResponse.json(
-        {
-          error: `La carta no puede superar los ${MAX_CARTA_LENGTH} caracteres.`,
-        },
-        { status: 400 }
-      );
-    }
-
-    const respuesta = generarRespuesta({ nombre, ciudad, carta });
-
-    const nuevoRegistro: CartaRecord = {
-      sello: typeof body.sello === "string" && Object.hasOwn(sellos, body.sello) ? body.sello as Sello : sellosNavidenos[0],
-      id: crypto.randomUUID(),
-      nombre,
-      ciudad,
-      carta,
-      respuesta,
-      fecha: new Date().toISOString(),
-    };
-
-    cartasRecientes.unshift(nuevoRegistro);
-    if (cartasRecientes.length > MAX_CARTAS_EN_MEMORIA) {
-      cartasRecientes.length = MAX_CARTAS_EN_MEMORIA;
-    }
-
-    return NextResponse.json(
-      { carta: nuevoRegistro, respuesta },
-      { status: 201 }
-    );
+    body = JSON.parse(crudo);
   } catch {
-    return NextResponse.json(
-      { error: "No pudimos procesar tu carta. Inténtalo de nuevo." },
-      { status: 400 }
+    return error("No pudimos leer tu carta. Inténtalo de nuevo.", 400);
+  }
+
+  // 2. Validación estricta + sanitización (Zod)
+  const resultado = esquemaCarta.safeParse(body);
+  if (!resultado.success) {
+    const problema = resultado.error.issues[0];
+    const campo = problema?.path[0];
+    return error(problema?.message ?? "Revisa los datos de tu carta.", 400, typeof campo === "string" ? { campo } : {});
+  }
+  const { nombre, ciudad, carta, sello, sitio_web } = resultado.data;
+
+  // 3. Límite por IP: 3 cartas cada 5 minutos. Se informa la espera para que el formulario se bloquee.
+  const limite = limitar(ipCliente(request));
+  if (!limite.permitido) {
+    const minutos = Math.max(1, Math.ceil(limite.espera / 60));
+    return error(
+      `¡Jo, jo, jo! Los renos necesitan descansar. Podrás enviar otra carta en ${minutos} minuto${minutos === 1 ? "" : "s"}.`,
+      429, { espera: limite.espera }, { "Retry-After": String(limite.espera) },
     );
   }
+  const cupo = { restantes: limite.restantes, espera: limite.espera };
+
+  const registro: CartaRecord = {
+    sello,
+    id: crypto.randomUUID(),
+    nombre,
+    ciudad,
+    carta,
+    respuesta: generarRespuesta({ nombre, ciudad, carta }),
+    fecha: new Date().toISOString(),
+  };
+
+  // 4. Honeypot: si un bot rellenó el campo oculto, simulamos éxito sin guardar nada
+  if (sitio_web) return NextResponse.json({ carta: registro, respuesta: registro.respuesta, ...cupo }, { status: 201 });
+
+  // 5. Moderación del muro público
+  const motivo = moderar(nombre, ciudad, carta);
+  if (motivo) return error(motivo, 422, { campo: "carta" });
+
+  cartasRecientes.unshift(registro);
+  if (cartasRecientes.length > MAX_CARTAS_EN_MEMORIA) cartasRecientes.length = MAX_CARTAS_EN_MEMORIA;
+
+  return NextResponse.json({ carta: registro, respuesta: registro.respuesta, ...cupo }, { status: 201 });
 }

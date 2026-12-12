@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SelloPostal } from "@/components/sello-postal";
 import type { CartaRecord } from "@/lib/santa";
+import { cx } from "@/utils/cx";
 
 const MARGEN = 8;
 
@@ -83,7 +84,7 @@ export function FichaCarta({ carta, onVer }: { carta: CartaRecord; onVer: () => 
         onMouseLeave={ocultar}
         onFocus={mostrar}
         onBlur={ocultar}
-        className={`mt-2 line-clamp-3 whitespace-pre-line text-sm leading-normal text-[#2d211c]${truncada ? " cursor-help" : ""}`}
+        className={cx("mt-2 line-clamp-3 whitespace-pre-line text-sm leading-normal text-[#2d211c]", truncada && "cursor-help")}
       >
         “{carta.carta}”
       </p>
@@ -97,10 +98,10 @@ export function FichaCarta({ carta, onVer }: { carta: CartaRecord; onVer: () => 
           style={{ top: 0, left: 0, visibility: "hidden" }}
           className="pointer-events-none fixed z-50 h-auto w-[380px] max-w-[85vw] rounded-sm border-2 border-[#8B6B43] bg-[#2B1D12] p-4 pb-5 font-serif text-[#FAF3E0] shadow-2xl"
         >
-          <strong className="mb-2 block border-b border-[#8B6B43]/60 pb-1.5 text-sm text-[#E5C17B]">
+          <strong className="mb-2 block border-b border-[#8B6B43]/60 pb-1.5 text-sm text-[#E5C17B] [overflow-wrap:anywhere]">
             {carta.nombre} · {carta.ciudad}
           </strong>
-          <p className="whitespace-pre-line break-words text-[15px] leading-relaxed">{carta.carta}</p>
+          <p className="whitespace-pre-line text-[15px] leading-relaxed [overflow-wrap:anywhere]">{carta.carta}</p>
         </div>,
         document.body,
       )}

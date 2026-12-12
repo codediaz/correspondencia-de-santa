@@ -154,6 +154,14 @@ main > section {background-color:#fffbef;}
 .opening .wax i:first-child {transform:translateX(-12px) rotate(-12deg);}
 .opening .flap {animation:lift-flap .5s .12s ease-in-out both;}
 @keyframes lift-flap {to {transform:rotateX(155deg);}}
+/* "Ver postal": el sobre llega volando, se asienta, se rompe el lacre y se levanta la solapa (~1.7 s) */
+.envelope.llega {animation:sobre-llega .75s cubic-bezier(.2,.9,.3,1.15) both}
+.envelope.llega .wax i {transition:none;animation:lacre-rompe .3s .95s ease-in both}
+.envelope.llega .wax i:last-child {animation-name:lacre-rompe-der}
+.envelope.llega .flap {animation:lift-flap .6s 1.15s ease-in-out both}
+@keyframes sobre-llega {from {opacity:0;transform:translate(-40%,-30%) rotate(-14deg) scale(.7)} 70% {opacity:1}}
+@keyframes lacre-rompe {from {opacity:1;transform:none} to {opacity:0;transform:translateX(-12px) rotate(-12deg)}}
+@keyframes lacre-rompe-der {from {opacity:1;transform:none} to {opacity:0;transform:translateX(12px) rotate(12deg)}}
 .print-postal {padding:.65rem;background:#163a28;color:white;}
 @media(prefers-reduced-motion:reduce){.midnight-office *, .midnight-office *::before {animation-duration:.001ms!important;animation-iteration-count:1!important;transition:none!important;} .envelope{transform:none;}}
 
@@ -455,11 +463,6 @@ main > section {background-color:#fffbef;}
 #escribir #titulo-formulario,#buzon #titulo-buzon {display:flex;align-items:center;gap:.65rem;color:#faf3e0;font:700 1.875rem/1.2 Georgia,serif}
 #escribir #titulo-formulario::before,#buzon #titulo-buzon::before {content:"✶";display:grid;place-items:center;flex:none;width:2.1rem;height:2.1rem;border:3px double #c59b27;border-radius:50%;background:radial-gradient(circle at 35% 30%,#5a3d22,#2b1d12);color:#e5c17b;font-size:1rem;box-shadow:0 2px 0 #0008}
 #buzon #titulo-buzon::before {content:"✉"}
-.pestanas-oficina {display:inline-flex;gap:.3rem;padding:.25rem;border:1px solid #c59b2766;border-radius:6px;background:#3e2a1b}
-.pestana-oficina {padding:.45rem .95rem;border:1px solid transparent;border-radius:4px;background:#3e2a1b;color:#e9dcc0bf;font:600 .9rem Georgia,serif;cursor:pointer;transition:background-color .2s,color .2s,border-color .2s}
-.pestana-oficina:hover {color:#faf3e0;background:#4a3322}
-.pestana-oficina[aria-selected=true] {background:#1e3a29;border-color:#c59b27;color:#faf3e0;box-shadow:inset 0 1px 0 #ffffff1a}
-.pestana-oficina:focus-visible {outline:2px solid #e5c17b;outline-offset:2px}
 #buzon .buzon-scroll {scrollbar-color:#c59b27 transparent}
 #buzon .buzon-scroll::-webkit-scrollbar-thumb {background:#c59b27}
 #escribir .hoja-carta [data-invalid] label {color:#8b1e24}
@@ -667,3 +670,28 @@ html {background:#162238}
 .contenido-sellar {display:inline-flex;align-items:center;justify-content:center;gap:.6rem;font:600 1.125rem Georgia,serif;letter-spacing:.05em;color:#faf3e0;text-shadow:0 1px 0 #0006}
 .icono-sellar {width:1.05rem;height:1.05rem;flex:none;fill:#e5c17b;filter:drop-shadow(0 0 4px #e5c17b66)}
 @media (prefers-reduced-motion:reduce) {#escribir button[type=submit]::after {display:none}}
+
+/* Honeypot anti-spam: fuera de la vista sin display:none (algunos bots lo detectan) */
+.campo-trampa {position:absolute!important;left:-10000px!important;width:1px;height:1px;opacity:0;pointer-events:none}
+
+/* Volver de una postal a la lista de Cartas recientes */
+.volver-recientes {display:inline-flex;align-items:center;gap:.45rem;align-self:flex-start;padding:.45rem .9rem;border:1px solid #c59b27;border-radius:999px;background:#2b1d12;color:#f3e3c0;font:600 .9rem Georgia,serif;cursor:pointer;transition:background .2s,color .2s}
+.volver-recientes:hover {background:#3a2718;color:#fff4dc}
+.volver-recientes:focus-visible {outline:2px solid #e5c17b;outline-offset:2px}
+.volver-recientes span {color:#e5c17b;transition:transform .2s}
+.volver-recientes:hover span {transform:translateX(-3px)}
+
+/* "Tu carta original" es un <section> dentro del panel: no debe heredar el scroll ni la animación de los paneles
+   (si no, al guardar como imagen aparecen sus barras de desplazamiento). */
+.game-panels section.carta-original {overflow:visible;max-height:none;animation:none}
+/* Al capturar la postal como imagen nunca se dibujan barras de desplazamiento */
+.capturando, .capturando * {scrollbar-width:none !important}
+.capturando ::-webkit-scrollbar {display:none !important}
+
+/* Formulario en pausa por exceso de envíos */
+.formulario-bloqueado .hoja-carta {filter:saturate(.6);opacity:.6;cursor:not-allowed}
+.formulario-bloqueado .hoja-carta * {cursor:not-allowed}
+.aviso-bloqueo {display:flex;align-items:center;gap:.7rem;padding:.6rem .85rem;border:1px solid #c59b27;border-radius:6px;background:#2b1d12;color:#f3e3c0;font:.9rem/1.4 Georgia,serif}
+.aviso-bloqueo > span {font-size:1.4rem}
+.aviso-bloqueo strong {color:#e5c17b}
+.aviso-bloqueo b {font-variant-numeric:tabular-nums;color:#fff4dc}
