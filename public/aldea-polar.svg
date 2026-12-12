@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 185">
+<defs>
+ <g id="pine"><path fill="#24534c" d="M0 0l-16 36h8l-20 30h12l-23 35h78L16 66h12L8 36h8z"/><path fill="#accbc0" d="m0 0-9 21 8-6 7 6z"/></g>
+ <g id="elf"><path d="m-16 0 16-23L16 0v14h-32" fill="#25664e"/><path d="m-11 14-4 9h11l3-9m6 0 1 9h12l-5-9" fill="#853c36"/><path d="m-15-18-7-9 10 3m24 0 10-3-7 9" fill="#efa782"/><circle cy="-19" r="14" fill="#f6c49c"/><path d="M-16-27q8-29 29-24l-7 9 9 13z" fill="#a73639"/><circle cx="14" cy="-51" r="4" fill="#ffdc80"/><path d="m-15-26 30-3" stroke="#4f9968" stroke-width="5"/><path d="M-6-20h2m8 0h2m-9 6q4 4 8-1" fill="none" stroke="#5f3c32" stroke-width="2"/></g>
+ <radialGradient id="glow"><stop stop-color="#ffc45b" stop-opacity=".8"/><stop offset="1" stop-color="#ffc45b" stop-opacity="0"/></radialGradient>
+ <g id="candle"><circle cy="-28" r="30" fill="url(#glow)"/><rect x="-5" y="-22" width="10" height="27" rx="2" fill="#d45b49"/><path d="M0-23q-8-6 2-16 4 11-2 16" fill="#ffdf93"/></g>
+</defs>
+<path fill="#70988d" d="M0 142Q140 84 320 145T650 138Q820 82 1000 123v62H0Z"/>
+<use href="#pine" transform="translate(45 32)"/><use href="#pine" transform="translate(922 28)"/><use href="#pine" transform="translate(972 65) scale(.8)"/>
+<path fill="#dae7da" d="M0 143q148-28 320 9t342-7q171-32 338-3v43H0Z"/>
+<g transform="translate(173 127)"><ellipse cy="4" rx="29" ry="28" fill="#f5f4e1"/><circle cy="-31" r="19" fill="#fff9e7"/><path d="m-21-44 40-4m-32 0-2-18 24-2 3 17" stroke="#263f3c" stroke-width="5" fill="#263f3c"/><path d="m-14-14 29-3 5 20" stroke="#b64243" stroke-width="7" fill="none"/><path d="m2-32 19 4-19 2" fill="#e68e47"/><circle cx="-6" cy="-34" r="2"/></g>
+<use href="#elf" transform="translate(320 133)"/><use href="#elf" transform="translate(369 139) scale(-.78 .78)"/>
+<g transform="translate(736 133)"><path d="M-28 12q2-45 28-45t28 45" fill="#ac373a"/><circle cy="-38" r="18" fill="#edb28f"/><path d="M-20-40q3 44 25 31 15-9 12-29-19 18-37-2" fill="#fff4dc"/><path d="M-20-49q2-33 23-24l17 15-14-2 9 11Z" fill="#ba4141"/><path d="M-19-48h35" stroke="#fff4dc" stroke-width="6"/><circle cx="21" cy="-57" r="4" fill="#fff4dc"/><path d="M-23 4h47" stroke="#463e36" stroke-width="6"/><rect x="-4" y="0" width="10" height="8" fill="#dec283"/></g>
+<use href="#candle" transform="translate(538 144)"/><use href="#candle" transform="translate(550 148) scale(.75)"/>
+</svg>

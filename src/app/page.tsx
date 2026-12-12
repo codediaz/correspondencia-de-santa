@@ -1,7 +1,13 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import type { CartaRecord } from "@/lib/santa";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { TallerPolar, type TallerPolarHandle } from "@/components/taller-polar";
+import { Button } from "@/components/base/buttons/button";
+import { Input } from "@/components/base/input/input";
+import { SelloPostal } from "@/components/sello-postal";
+import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
+
+import { tocarVillancico, risaSanta } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
 
@@ -26,32 +32,94 @@ const SUGERENCIAS_RAPIDAS = [
   },
 ];
 
-type TabActiva = "postal" | "recientes";
-
-const COPOS_NIEVE = [
-  { left: "6%", size: 5, duration: "14s", delay: "0s", opacity: 0.5 },
-  { left: "15%", size: 4, duration: "17s", delay: "-4s", opacity: 0.4 },
-  { left: "24%", size: 6, duration: "15s", delay: "-8s", opacity: 0.45 },
-  { left: "34%", size: 4, duration: "19s", delay: "-2s", opacity: 0.35 },
-  { left: "44%", size: 5, duration: "16s", delay: "-10s", opacity: 0.5 },
-  { left: "54%", size: 4, duration: "18s", delay: "-5s", opacity: 0.4 },
-  { left: "63%", size: 6, duration: "14.5s", delay: "-1s", opacity: 0.45 },
-  { left: "72%", size: 4, duration: "17.5s", delay: "-7s", opacity: 0.4 },
-  { left: "81%", size: 5, duration: "15.5s", delay: "-3s", opacity: 0.5 },
-  { left: "90%", size: 4, duration: "19.5s", delay: "-9s", opacity: 0.35 },
+const pasos = [
+  "Acércate al escritorio para escribir tu carta.",
+  "Elige a tu mensajero mágico: Muñeco de nieve, Duende o Rodolfo.",
+  "Envía la carta y sigue su viaje hasta las manos de Santa.",
+];
+const rincones = [
+  ["Escritorio", "Aquí empieza tu carta."], ["Mensajero", "¡Listo para salir!"],
+  ["Árbol", "Una luz por cada deseo."], ["Santa", "¡Jo, jo, jo! Te escucho."],
+  ["Chimenea", "El fuego sigue encendido."], ["Regalos", "¿Qué habrá dentro?"],
 ];
 
+type TabActiva = "postal" | "recientes";
+
 export default function Home() {
+  const [vista,setVista] = useState("inicio");
+  const [paso, setPaso] = useState(-1);
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem("guia-polar-v1")) {
+        const frame = requestAnimationFrame(() => {
+          setPaso(0);
+          try { localStorage.setItem("guia-polar-v1","1"); } catch {}
+        });
+        return () => cancelAnimationFrame(frame);
+      }
+    } catch {}
+  }, []);
+  const [sonido,setSonido] = useState(false);
+  const audio = useRef<AudioContext | null>(null);
+  function activar(on:boolean) {
+    if(on){ audio.current ??= new AudioContext(); void audio.current.resume(); }
+    else {window.speechSynthesis?.cancel(); void audio.current?.suspend();}
+    setSonido(on);
+  }
+  function tono(hz:number,delay=0,volume=.025){
+    const ctx=audio.current;
+    if(!ctx || ctx.state!=="running") return;
+    const osc=ctx.createOscillator(), gain=ctx.createGain(), t=ctx.currentTime+delay;
+    osc.frequency.value=hz; gain.gain.setValueAtTime(volume,t);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+.7);
+    osc.connect(gain).connect(ctx.destination); osc.start(t); osc.stop(t+.7);
+  }
+  useEffect(()=>{
+    if(sonido && audio.current) return tocarVillancico(audio.current);
+  },[sonido]);
+  const [lectura,setLectura] = useState(0);
+  function reir() {
+    if(audio.current?.state==="running") risaSanta(audio.current);
+  }
+  useEffect(()=>{
+    function mostrarLista() {
+      setVista(actual => actual === "sentando" ? "buzon" : actual);
+    }
+    window.addEventListener("santa-en-sillon",mostrarLista);
+    window.addEventListener("postal-polar-abierta",reir);
+    return ()=>{window.removeEventListener("santa-en-sillon",mostrarLista);window.removeEventListener("postal-polar-abierta",reir);};
+  },[]);
+  function leer() {
+    setLectura(n=>n+1);
+    if(!audio.current) activar(true);
+    if (!document.querySelector(".taller-viewport canvas")) reir();
+  }
+  useEffect(()=>{window.speechSynthesis?.getVoices(); return ()=>{window.speechSynthesis?.cancel();void audio.current?.close();};},[]);
+  const [sello, setSello] = useState<Sello>(sellosNavidenos[0]);
+  const [abierta, setAbierta] = useState(false);
+  const [abriendo, setAbriendo] = useState(false);
   const [nombre, setNombre] = useState("");
   const [ciudad, setCiudad] = useState("");
   const [carta, setCarta] = useState("");
 
+  const taller = useRef<TallerPolarHandle>(null);
+  const [entregando, setEntregando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [postalActual, setPostalActual] = useState<CartaRecord | null>(null);
   const [cartasRecientes, setCartasRecientes] = useState<CartaRecord[]>([]);
   const [cargandoRecientes, setCargandoRecientes] = useState(false);
   const [tabActiva, setTabActiva] = useState<TabActiva>("postal");
+
+  function abrirRecientes() {
+    setPaso(-1);
+    leer();
+    setTabActiva("recientes");
+    const sentado = vista === "buzon" && lectura > 0;
+    const animar = !sentado && document.querySelector(".taller-viewport canvas");
+    setVista(animar ? "sentando" : "buzon");
+    void cargarCartasRecientes();
+  }
 
   async function cargarCartasRecientes() {
     setCargandoRecientes(true);
@@ -96,6 +164,7 @@ export default function Home() {
 
   async function manejarEnvio(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (enviando) return;
     setError(null);
 
     if (!nombre.trim() || !ciudad.trim() || !carta.trim()) {
@@ -109,6 +178,7 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          sello,
           nombre: nombre.trim(),
           ciudad: ciudad.trim(),
           carta: carta.trim(),
@@ -123,123 +193,70 @@ export default function Home() {
       }
 
       const nuevaCarta = data.carta as CartaRecord;
+      setEntregando(true); setVista("viaje"); tono(880,.75);
+      await taller.current?.entregar(() => {
+        reir();
+        [523,659,784,1047].forEach((hz,i)=>tono(hz,.12+i*.15,.018));
+      });
+      setLectura(0);
+      setVista("buzon"); setAbierta(true);
+      setAbriendo(false);
       setPostalActual(nuevaCarta);
       setCartasRecientes((prev) => [nuevaCarta, ...prev]);
       setTabActiva("postal");
       setCarta("");
+      requestAnimationFrame(() => {
+        const buzon = document.getElementById("buzon");
+        buzon?.focus({ preventScroll: true });
+        buzon?.scrollIntoView();
+      });
     } catch {
       setError("No pudimos conectar con el Polo Norte. Inténtalo de nuevo.");
     } finally {
+      setEntregando(false);
       setEnviando(false);
     }
   }
 
   return (
-    <div className="editorial-holiday-bg relative min-h-screen overflow-x-hidden text-[#1f1612]">
-      {/* Nieve ambiental sutil */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-      >
-        {COPOS_NIEVE.map((copo, idx) => (
-          <span
-            key={idx}
-            className="snowflake"
-            style={{
-              left: copo.left,
-              width: `${copo.size}px`,
-              height: `${copo.size}px`,
-              opacity: copo.opacity,
-              animationDuration: copo.duration,
-              animationDelay: copo.delay,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Header editorial con glassmorphism */}
-      <header className="animate-fade-slide-up sticky top-0 z-20 border-b border-[#C59B27]/25 bg-white/75 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-5 text-center sm:flex-row sm:px-6 sm:text-left">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#C59B27]">
-              Oficina Postal del Polo Norte
-            </p>
-            <h1 className="mt-0.5 font-serif text-3xl font-bold tracking-tight text-[#8B1E24] sm:text-4xl">
-              La Correspondencia de Santa
-            </h1>
-          </div>
-
-          <span className="inline-flex items-center gap-2.5 rounded-full border border-[#C59B27]/35 bg-[#163A28]/5 px-4 py-1.5 text-sm font-medium text-[#163A28] shadow-sm">
-            <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-600" />
-            </span>
-            Buzón mágico abierto
-          </span>
-        </div>
-      </header>
-
-      {/* Grid Principal */}
-      <main className="relative z-10 mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:py-12">
-        {/* Panel Izquierdo: Formulario */}
+    <div className="polar-game" data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-sello={sello}>
+      <main>
+        <TallerPolar ref={taller} />
+        <div className="scene-points">{rincones.map(([name,line],i)=><button type="button" hidden key={name} data-point={i} aria-label={name}
+          onPointerEnter={()=>tono(784,0,.012)} onClick={e=>{
+            tono(988); tono(1319,.08,.015); e.currentTarget.focus();
+            if(i===0){if(!audio.current) activar(true); setVista("mesa");}
+          }}><i aria-hidden="true">◆</i><span>{line}</span></button>)}</div>
+        <header className="game-hud"><strong>✦　Polo Norte</strong><div>
+          <button disabled={enviando} onClick={()=>{setVista("inicio");setPaso(0);tono(784);}}>？ Guía</button>
+          <button onClick={() => activar(!sonido)} aria-pressed={sonido}>{sonido ? "♪ Sonido" : "♪ Silencio"}</button>
+          <button disabled={enviando || vista==="sentando"} onClick={abrirRecientes}>📬 Cartas recientes ({cartasRecientes.length})</button>
+        </div></header>
+        {paso >= 0 && <aside className="polar-guide" aria-label="Guía del taller"><small>GUÍA DEL TALLER · {paso+1}/3</small><p aria-live="polite">{pasos[paso]}</p><div><button onClick={()=>setPaso(-1)}>Saltar</button><button onClick={()=>{tono(988);setPaso(paso===2?-1:paso+1);}}>{paso===2?"Terminar":"Siguiente →"}</button></div></aside>}
+        {vista === "inicio" && paso < 0 && <div className="game-title"><small>Oficina de Papá Noel</small><h1>Correo de <em>Medianoche</em></h1><button onClick={() => {if (!audio.current) activar(true); setVista("mesa");}}>Escribir carta a Santa　→</button></div>}
+        <div className="game-panels">
+        {["mesa","buzon"].includes(vista) && <button className="close-panel" disabled={enviando} onClick={() => setVista("inicio")} aria-label="Cerrar panel">×</button>}
         <section
-          aria-labelledby="titulo-formulario"
-          className="animate-fade-slide-up-1 rounded-2xl border border-[#C59B27]/25 bg-white p-6 shadow-xl shadow-amber-950/5 sm:p-8 lg:col-span-6"
+          id="escribir" tabIndex={-1} aria-labelledby="titulo-formulario"
+          className="flex flex-col rounded-3xl border border-border-button-default bg-background-primary-default p-6 sm:p-8 lg:col-span-6"
         >
           <div className="mb-6">
             <h2
               id="titulo-formulario"
               className="font-serif text-2xl font-bold text-[#8B1E24] sm:text-[26px]"
             >
-              Escribe tu carta
+              Mesa de correspondencia
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-[#5c4b43]">
-              Cuéntale a Santa tus deseos navideños y recibe una postal
-              personalizada directa desde el Polo Norte.
+              ¿Qué te gustaría contarle este año?
             </p>
           </div>
 
           <form onSubmit={manejarEnvio} className="space-y-5">
+            <fieldset disabled={enviando} className="min-w-0 space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="nombre"
-                  className="block text-sm font-semibold text-[#2d211c]"
-                >
-                  Tu nombre
-                </label>
-                <input
-                  id="nombre"
-                  name="nombre"
-                  type="text"
-                  value={nombre}
-                  onChange={(e) => setNombre(e.target.value)}
-                  placeholder="Ej. Sofía"
-                  maxLength={80}
-                  required
-                  className="mt-1.5 w-full rounded-xl border border-stone-200 bg-[#FDFBF7] px-3.5 py-2.5 text-base text-[#1f1612] placeholder:text-stone-400 transition-all duration-200 ease-out focus:border-[#8B1E24] focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="ciudad"
-                  className="block text-sm font-semibold text-[#2d211c]"
-                >
-                  Tu ciudad
-                </label>
-                <input
-                  id="ciudad"
-                  name="ciudad"
-                  type="text"
-                  value={ciudad}
-                  onChange={(e) => setCiudad(e.target.value)}
-                  placeholder="Ej. Madrid"
-                  maxLength={80}
-                  required
-                  className="mt-1.5 w-full rounded-xl border border-stone-200 bg-[#FDFBF7] px-3.5 py-2.5 text-base text-[#1f1612] placeholder:text-stone-400 transition-all duration-200 ease-out focus:border-[#8B1E24] focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
-                />
-              </div>
+              <Input label="Tu nombre" name="nombre" value={nombre} onChange={setNombre} maxLength={80} isRequired />
+              <Input label="Tu ciudad" name="ciudad" value={ciudad} onChange={setCiudad} maxLength={80} isRequired />
             </div>
 
             <div>
@@ -276,9 +293,9 @@ export default function Home() {
             </div>
 
             <div>
-              <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-stone-500">
-                Sugerencias rápidas
-              </p>
+              <details><summary className="cursor-pointer mb-2.5 text-xs font-semibold uppercase tracking-wider text-stone-500">
+                Ideas para empezar
+              </summary>
               <div className="flex flex-wrap gap-2">
                 {SUGERENCIAS_RAPIDAS.map((sugerencia) => (
                   <button
@@ -291,9 +308,16 @@ export default function Home() {
                     <span>{sugerencia.texto}</span>
                   </button>
                 ))}
-              </div>
+              </div></details>
             </div>
 
+            <fieldset>
+              <legend className="mb-2 font-semibold">Elige tu mensajero</legend>
+              <div className="flex gap-3">
+                {sellosNavidenos.map(opcion => <button type="button" className="seal-choice" key={opcion} aria-pressed={sello === opcion} onClick={() => {setSello(opcion);tono(784);tono(988,.09,.015);}}><span aria-hidden="true"><SelloPostal sello={opcion} /></span>{opcion}</button>)}
+              </div>
+            </fieldset>
+            </fieldset>
             {error && (
               <div
                 role="alert"
@@ -303,47 +327,27 @@ export default function Home() {
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={enviando}
-              className="group relative flex w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl bg-gradient-to-r from-[#991B1B] to-[#7F1D1D] px-5 py-3.5 text-base font-semibold text-white shadow-lg shadow-red-900/25 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:brightness-110 hover:shadow-xl hover:shadow-red-900/30 focus:outline-none focus:ring-2 focus:ring-[#C59B27] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 disabled:hover:translate-y-0"
-            >
-              {enviando ? (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="inline-block animate-bounce text-lg"
-                  >
-                    ✉️
-                  </span>
-                  <span>Enviando al Polo Norte...</span>
-                </>
-              ) : (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="transition-transform duration-200 group-hover:translate-x-0.5"
-                  >
-                    ✉️
-                  </span>
-                  <span>Enviar carta al Polo Norte</span>
-                </>
-              )}
-            </button>
+            <Button type="submit" disabled={enviando} className="w-full">
+              {entregando ? "Entregando tu carta…" : enviando ? "Sellando tu carta…" : "Sellar y enviar carta ✉️"}
+            </Button>
+            <span role="status" className="sr-only">
+              {entregando ? "Tu mensajero lleva tu carta a Santa." : postalActual && !enviando ? "Santa recibió tu carta. Tu postal está en el buzón." : ""}
+            </span>
           </form>
         </section>
 
-        {/* Panel Derecho: Buzón postal navideño */}
+        {/* Panel Derecho: Buzón */}
+
         <section
-          aria-labelledby="titulo-buzon"
-          className="animate-fade-slide-up-2 flex flex-col rounded-2xl border border-[#C59B27]/25 bg-white p-6 shadow-xl shadow-amber-950/5 sm:p-8 lg:col-span-6"
+          id="buzon" tabIndex={-1} aria-labelledby="titulo-buzon"
+          className="flex flex-col rounded-3xl border border-border-button-default bg-background-primary-default p-6 sm:p-8 lg:col-span-6"
         >
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h2
               id="titulo-buzon"
               className="font-serif text-2xl font-bold text-[#163A28] sm:text-[26px]"
             >
-              Buzón postal navideño
+              Oficina de Papá Noel
             </h2>
 
             {/* Segmented control moderno */}
@@ -356,7 +360,7 @@ export default function Home() {
                 type="button"
                 role="tab"
                 aria-selected={tabActiva === "postal"}
-                onClick={() => setTabActiva("postal")}
+                onClick={() => {if(postalActual) leer(); setTabActiva("postal");}}
                 className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-all duration-200 ease-out ${
                   tabActiva === "postal"
                     ? "bg-[#163A28] text-white shadow-sm"
@@ -369,10 +373,7 @@ export default function Home() {
                 type="button"
                 role="tab"
                 aria-selected={tabActiva === "recientes"}
-                onClick={() => {
-                  setTabActiva("recientes");
-                  void cargarCartasRecientes();
-                }}
+                onClick={abrirRecientes}
                 className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-all duration-200 ease-out ${
                   tabActiva === "recientes"
                     ? "bg-[#163A28] text-white shadow-sm"
@@ -397,6 +398,21 @@ export default function Home() {
                   <p className="mt-1 text-sm text-[#5c4b43]">
                     Santa está preparando tu postal desde el taller.
                   </p>
+                </div>
+              ) : postalActual && !abierta ? (
+                <div className="mail-stage">
+                  <button type="button" className={abriendo ? "envelope opening" : "envelope"} onPointerMove={e => {
+                    const box = e.currentTarget.getBoundingClientRect();
+                    e.currentTarget.style.setProperty("--tilt", ((e.clientX - box.left) / box.width * 10 - 5) + "deg");
+                  }} onPointerLeave={e => e.currentTarget.style.removeProperty("--tilt")} onClick={() => {
+                    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setAbierta(true);
+                    else setAbriendo(true);
+                  }} onAnimationEnd={e => { if (e.animationName === "lift-flap") setAbierta(true); }}>
+                    <span className="flap" aria-hidden="true" />
+                    <span className="wax" aria-hidden="true">{[0,1].map(i => <i key={i}><SelloPostal sello={postalActual.sello ?? "Luna"} /></i>)}</span>
+                    <small>Polo Norte → {postalActual.ciudad}</small>
+                    <strong>Abrir mi postal</strong>
+                  </button>
                 </div>
               ) : postalActual ? (
                 <div
@@ -433,7 +449,7 @@ export default function Home() {
                           {/* Estampilla con borde dentado y destello dorado */}
                           <div className="animate-stamp-glow flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-sm border-2 border-dashed border-[#8B1E24]/70 bg-gradient-to-b from-red-50 to-amber-50/70 text-center shadow-sm">
                             <span className="text-xl" aria-hidden="true">
-                              🎅
+                              <SelloPostal sello={postalActual.sello ?? "Luna"} />
                             </span>
                             <span className="text-[8px] font-bold uppercase tracking-wider text-[#8B1E24]">
                               Polo Norte
@@ -443,8 +459,7 @@ export default function Home() {
                       </div>
 
                       <p
-                        style={{ fontFamily: "var(--font-handwriting), cursive" }}
-                        className="mt-5 whitespace-pre-line text-2xl leading-relaxed text-[#1f1612] sm:text-[26px]"
+                        className="respuesta-postal"
                       >
                         {postalActual.respuesta}
                       </p>
@@ -466,24 +481,22 @@ export default function Home() {
                       </span>
                     </div>
                   </article>
+                  <button type="button" className="print-postal" onClick={() => window.print()}>Guardar postal como PDF</button>
                 </div>
               ) : (
                 <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-[#C59B27]/40 bg-[#FDFBF7] p-8 text-center">
-                  <p className="text-4xl" aria-hidden="true">
-                    📮
-                  </p>
+                  <div className="preview-envelope" aria-hidden="true"><span><SelloPostal sello={sello} /></span></div>
                   <h3 className="mt-3 font-serif text-xl font-bold text-[#2d211c]">
-                    Tu postal aparecerá aquí
+                    Destino · Polo Norte
                   </h3>
                   <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-[#5c4b43]">
-                    Completa el formulario de la izquierda y envíale tu carta a
-                    Santa para recibir su respuesta.
+                    {ciudad.trim() ? `Desde ${ciudad.trim()} · ` : ""}Santa responderá con el sello que elijas.
                   </p>
                 </div>
               )}
             </div>
           ) : (
-            <div className="flex-1 space-y-3 overflow-y-auto pr-1">
+            <div className="archivo-cartas">
               {cargandoRecientes && cartasRecientes.length === 0 ? (
                 <p className="py-8 text-center text-sm text-[#5c4b43]">
                   Cargando cartas recientes...
@@ -502,9 +515,10 @@ export default function Home() {
                 cartasRecientes.map((item) => (
                   <article
                     key={item.id}
-                    className="rounded-xl border border-[#C59B27]/20 bg-[#FDFBF7] p-4 shadow-xs transition-all duration-200 ease-out hover:border-[#C59B27]/45 hover:bg-white hover:shadow-md"
+                    className="ficha-postal"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="cabecera-ficha">
+                      <span className="estampilla-ficha" aria-label={item.sello ?? "Luna"}><SelloPostal sello={item.sello ?? "Luna"} /></span>
                       <p className="text-sm font-bold text-[#8B1E24]">
                         {item.nombre}{" "}
                         <span className="font-normal text-[#5c4b43]">
@@ -514,10 +528,12 @@ export default function Home() {
                       <button
                         type="button"
                         onClick={() => {
+                          leer(); setAbierta(true);
+                          setAbriendo(false);
                           setPostalActual(item);
                           setTabActiva("postal");
                         }}
-                        className="rounded-lg px-2.5 py-1 text-xs font-semibold text-[#163A28] transition-all duration-200 ease-out hover:bg-[#163A28]/10"
+                        className="abrir-ficha"
                       >
                         Ver postal →
                       </button>
@@ -531,6 +547,7 @@ export default function Home() {
             </div>
           )}
         </section>
+        </div>
       </main>
     </div>
   );

@@ -1,3 +1,7 @@
+export const sellosNavidenos = ["Muñeco de nieve", "Duende navideño", "Rodolfo"] as const;
+export const sellos = { "Muñeco de nieve": "⛄", "Duende navideño": "🎄", Rodolfo: "🦌", Elfo: "🧝", Reno: "🦌", Luna: "☾", Zorro: "🦊", Casita: "⌂" } as const;
+export type Sello = keyof typeof sellos;
+
 export interface CartaInput {
   nombre: string;
   ciudad: string;
@@ -5,6 +9,7 @@ export interface CartaInput {
 }
 
 export interface CartaRecord extends CartaInput {
+  sello?: Sello;
   id: string;
   respuesta: string;
   fecha: string;

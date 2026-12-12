@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { generarRespuesta, type CartaRecord } from "@/lib/santa";
+import { generarRespuesta, sellos, sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
 const MAX_CARTA_LENGTH = 500;
 const MAX_CARTAS_EN_MEMORIA = 30;
@@ -41,6 +41,7 @@ export async function POST(request: Request) {
     const respuesta = generarRespuesta({ nombre, ciudad, carta });
 
     const nuevoRegistro: CartaRecord = {
+      sello: typeof body.sello === "string" && Object.hasOwn(sellos, body.sello) ? body.sello as Sello : sellosNavidenos[0],
       id: crypto.randomUUID(),
       nombre,
       ciudad,
