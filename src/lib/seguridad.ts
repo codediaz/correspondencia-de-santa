@@ -46,11 +46,15 @@ const OFENSIVAS = [
 const normalizar = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "").replace(/[0@4]/g, (c) => ({ "0": "o", "@": "a", "4": "a" })[c]!);
 const PALABRAS_OFENSIVAS = new RegExp(`\\b(${OFENSIVAS.map(normalizar).join("|")})\\b`, "i");
 
+const PETICIONES_INAPROPIADAS = /\b(robar|robo|asaltar|matar|asesinar|arma|armas|pistola|bomba|droga|drogas|hackear|estafar|secuestrar|violencia|suicidio|steal|rob|kill|murder|weapon|gun|bomb|drugs|hack|scam)\b/i;
+
 /** Devuelve el motivo de rechazo o null si el texto es apto para el muro público. */
 export function moderar(...textos: string[]): string | null {
   const todo = textos.join(" ");
   if (ENLACE.test(todo)) return "Las cartas a Santa no pueden incluir enlaces ni direcciones web.";
-  if (PALABRAS_OFENSIVAS.test(normalizar(todo))) return "Tu carta tiene palabras que no son amables. ¡Santa prefiere los mensajes bonitos!";
+  const normalizado = normalizar(todo);
+  if (PALABRAS_OFENSIVAS.test(normalizado)) return "Tu carta tiene palabras que no son amables. ¡Santa prefiere los mensajes bonitos!";
+  if (PETICIONES_INAPROPIADAS.test(normalizado)) return "Santa solo puede responder deseos amables y positivos.";
   return null;
 }
 

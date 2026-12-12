@@ -1,6 +1,6 @@
 import { preferredLocale, translate } from "@/lib/locale";
 import { NextResponse } from "next/server";
-import { generarRespuesta, type CartaRecord } from "@/lib/santa";
+import { generarRespuesta, generarRespuestaConGemini, type CartaRecord } from "@/lib/santa";
 import { esquemaCarta, ipCliente, limitar, moderar } from "@/lib/seguridad";
 
 const MAX_CARTAS_EN_MEMORIA = 30;
@@ -53,25 +53,40 @@ export async function POST(request: Request) {
   }
   const cupo = { restantes: limite.restantes, espera: limite.espera };
 
+  // 4. Honeypot: si un bot rellenó el campo oculto, simulamos éxito sin llamar a Gemini ni guardar nada
+  if (sitio_web) {
+    const respuestaSimulada = generarRespuesta({ nombre, ciudad, carta }, locale);
+    const registroSimulado: CartaRecord = {
+      sello,
+      id: crypto.randomUUID(),
+      nombre,
+      ciudad,
+      carta,
+      respuesta: respuestaSimulada,
+      fecha: new Date().toISOString(),
+    };
+    return NextResponse.json({ carta: registroSimulado, respuesta: respuestaSimulada, ...cupo }, { status: 201 });
+  }
+
+  // 5. Generar respuesta de Santa con Gemini API (Gemini detecta lenguaje inapropiado y responde de forma amigable)
+  const respuesta = await generarRespuestaConGemini({ nombre, ciudad, carta }, locale);
+
   const registro: CartaRecord = {
     sello,
     id: crypto.randomUUID(),
     nombre,
     ciudad,
     carta,
-    respuesta: generarRespuesta({ nombre, ciudad, carta }, locale),
+    respuesta,
     fecha: new Date().toISOString(),
   };
 
-  // 4. Honeypot: si un bot rellenó el campo oculto, simulamos éxito sin guardar nada
-  if (sitio_web) return NextResponse.json({ carta: registro, respuesta: registro.respuesta, ...cupo }, { status: 201 });
-
-  // 5. Moderación del muro público
+  // 6. Solo guardar en el muro público si pasa la moderación
   const motivo = moderar(nombre, ciudad, carta);
-  if (motivo) return error(motivo, 422, { campo: "carta" });
-
-  cartasRecientes.unshift(registro);
-  if (cartasRecientes.length > MAX_CARTAS_EN_MEMORIA) cartasRecientes.length = MAX_CARTAS_EN_MEMORIA;
+  if (!motivo) {
+    cartasRecientes.unshift(registro);
+    if (cartasRecientes.length > MAX_CARTAS_EN_MEMORIA) cartasRecientes.length = MAX_CARTAS_EN_MEMORIA;
+  }
 
   return NextResponse.json({ carta: registro, respuesta: registro.respuesta, ...cupo }, { status: 201 });
 }
