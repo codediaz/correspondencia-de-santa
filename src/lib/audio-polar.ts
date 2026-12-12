@@ -86,3 +86,101 @@ export function risaSanta(ctx: AudioContext) {
     osc.start(t); osc.stop(t+.6);
   });
 }
+
+// ---- Máquina de escribir ---------------------------------------------------
+const ruidos = new WeakMap<BaseAudioContext, AudioBuffer>();
+function ruido(ctx: BaseAudioContext) {
+  let buffer = ruidos.get(ctx);
+  if (!buffer) {
+    buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * .05), ctx.sampleRate);
+    const datos = buffer.getChannelData(0);
+    for (let i = 0; i < datos.length; i++) datos[i] = Math.random() * 2 - 1;
+    ruidos.set(ctx, buffer);
+  }
+  return buffer;
+}
+const azar = (min: number, max: number) => min + Math.random() * (max - min);
+
+/** Una tecla: golpe mecánico ultracorto y aterciopelado (≈22 ms), con el tono variando ±8% en cada pulsación. */
+export function golpeTecla(ctx: AudioContext, nivel = 1) {
+  const t = ctx.currentTime + .002;
+  const variacion = azar(.92, 1.08);
+  const paso = ctx.createBiquadFilter();
+  paso.type = "lowpass";
+  paso.frequency.value = 2500;
+  const salida = ctx.createGain();
+  salida.gain.value = azar(.03, .06) * nivel;
+  paso.connect(salida).connect(ctx.destination);
+
+  // Micro-pulso de ruido: la tecla tocando el papel.
+  const pulso = ctx.createBufferSource();
+  pulso.buffer = ruido(ctx);
+  const banda = ctx.createBiquadFilter();
+  banda.type = "bandpass";
+  banda.frequency.value = 1850 * variacion;
+  banda.Q.value = 2.5;
+  const envPulso = ctx.createGain();
+  envPulso.gain.setValueAtTime(1, t);
+  envPulso.gain.exponentialRampToValueAtTime(.0001, t + .022);
+  pulso.connect(banda).connect(envPulso).connect(paso);
+  pulso.start(t); pulso.stop(t + .025);
+
+  // Caída grave amortiguada: el impacto sobre el rodillo.
+  const golpe = ctx.createOscillator();
+  golpe.type = "sine";
+  golpe.frequency.setValueAtTime(150 * variacion, t);
+  golpe.frequency.exponentialRampToValueAtTime(55 * variacion, t + .018);
+  const envGolpe = ctx.createGain();
+  envGolpe.gain.setValueAtTime(.0001, t);
+  envGolpe.gain.exponentialRampToValueAtTime(.8, t + .002);
+  envGolpe.gain.exponentialRampToValueAtTime(.0001, t + .022);
+  golpe.connect(envGolpe).connect(paso);
+  golpe.start(t); golpe.stop(t + .025);
+}
+
+/** Campanilla de retorno de carro: muy suave y apagada, nunca estridente. */
+export function campanillaRetorno(ctx: AudioContext) {
+  const t = ctx.currentTime + .01;
+  const apagado = ctx.createBiquadFilter();
+  apagado.type = "lowpass";
+  apagado.frequency.value = 2600;
+  const salida = ctx.createGain();
+  salida.gain.value = .025;
+  apagado.connect(salida).connect(ctx.destination);
+  const fundamental = 1320 * azar(.98, 1.02);
+  [[1, 1, 1.1], [2.76, .25, .45]].forEach(([razon, nivelParcial, caida]) => {
+    const osc = ctx.createOscillator();
+    osc.frequency.value = fundamental * razon;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(.0001, t);
+    env.gain.exponentialRampToValueAtTime(nivelParcial, t + .012);
+    env.gain.exponentialRampToValueAtTime(.0001, t + caida);
+    osc.connect(env).connect(apagado);
+    osc.start(t); osc.stop(t + caida + .05);
+  });
+}
+
+/** Destello mágico cristalino al cambiar de mensajero: arpegio ascendente suave y brillante. */
+export function destelloMagico(ctx: AudioContext) {
+  const t = ctx.currentTime + .01;
+  const suave = ctx.createBiquadFilter();
+  suave.type = "lowpass";
+  suave.frequency.value = 5200;
+  const salida = ctx.createGain();
+  salida.gain.value = .035;
+  suave.connect(salida).connect(ctx.destination);
+  [1568, 1976, 2349, 3136, 3951].forEach((hz, i) => {
+    const inicio = t + i * .055;
+    for (const [razon, nivel] of [[1, .9], [2.01, .2]]) {
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.value = hz * razon * azar(.995, 1.005);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(.0001, inicio);
+      env.gain.exponentialRampToValueAtTime(nivel, inicio + .008);
+      env.gain.exponentialRampToValueAtTime(.0001, inicio + .55 - i * .05);
+      osc.connect(env).connect(suave);
+      osc.start(inicio); osc.stop(inicio + .6);
+    }
+  });
+}

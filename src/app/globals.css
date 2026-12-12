@@ -156,38 +156,7 @@ main > section {background-color:#fffbef;}
 @keyframes lift-flap {to {transform:rotateX(155deg);}}
 .print-postal {padding:.65rem;background:#163a28;color:white;}
 @media(prefers-reduced-motion:reduce){.midnight-office *, .midnight-office *::before {animation-duration:.001ms!important;animation-iteration-count:1!important;transition:none!important;} .envelope{transform:none;}}
-@media print {body * {visibility:hidden;} .postcard-frame article,.postcard-frame article * {visibility:visible;} .postcard-frame article {position:fixed;inset:0;background:white;} .print-postal {display:none;} }
 
-.midnight-office .preview-envelope {
-  position: relative;
-  width: min(75%, 18rem);
-  aspect-ratio: 1.7;
-  margin: 2rem auto;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(32deg, #dec6a3, #fff4d9);
-  border: 1px solid #bc9c71;
-  box-shadow: 0 14px 24px #36251830;
-  transform: perspective(550px) rotateY(-12deg) rotateZ(-7deg);
-}
-.preview-envelope::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(#f8e9c9,#c7ab83);
-  clip-path: polygon(0 0,100% 0,50% 66%);
-}
-.preview-envelope span {
-  position:relative;
-  margin-top:15%;
-  background: #88252c;
-  color: #ffdfaa;
-  border: 4px double #b56d56;
-  border-radius: 48%;
-  width: 3rem;
-  line-height: 2.5rem;
-  font-size: 1.5rem;
-}
 
 /* Portada filatélica */
 .midnight-office {background:#f5f1e7;color:#233e36;}
@@ -222,7 +191,6 @@ main > section {background-color:#fffbef;}
 .postal-mark b {font:1.5rem Georgia;}
 .midnight-office main>section {scroll-margin-top:1rem;background:#fffdf6;border:1px solid #d9d1bc;border-radius:12px;box-shadow:0 6px 18px #3c301108;}
 #titulo-formulario,#titulo-buzon {font:normal 2rem Georgia;color:#274a3c;}
-#escribir textarea {background:repeating-linear-gradient(#fffdf7 0 26px,#e5ddca 27px);line-height:27px;}
 @media(max-width:680px){.polar-cover{grid-template-columns:1fr;padding-block:2rem;gap:1.75rem;}.polar-art{width:min(19rem,84%);justify-self:center;}.polar-stamp{width:75%;}.postal-mark{width:4.5rem;}.cover-copy h1{font-size:clamp(3.4rem,14vw,5rem);}.polar-nav{min-height:3.75rem;}}
 @media print {.polar-hero{display:none;}}
 
@@ -234,7 +202,6 @@ main > section {background-color:#fffbef;}
 .sala-interior section:not([hidden]) {max-width:44rem;margin:auto;transform-origin:center top;animation:entrar-sala .65s cubic-bezier(.18,.72,.2,1) both;}
 @keyframes entrar-sala {from{opacity:.1;transform:perspective(1000px) translateY(2.5rem) translateZ(-140px) rotateX(9deg);}to{opacity:1;transform:none;}}
 .sello-ilustrado {display:inline-block;width:100%;height:100%;max-width:3rem;vertical-align:middle;}
-.preview-envelope .sello-ilustrado {height:2.5rem;}
 @media(prefers-reduced-motion:reduce){.sala-interior section:not([hidden]){animation:none;}}
 @media print {.sala-interior section:not([hidden]){animation:none;transform:none;}}
 
@@ -374,7 +341,10 @@ main > section {background-color:#fffbef;}
 .game-panels {position:absolute;right:clamp(.6rem,2vw,2rem);top:4.8rem;width:min(27rem,calc(100% - 1.2rem))}
 .game-panels section {max-height:calc(100dvh - 6rem);overflow:auto;background:#fff4dfee;border:1px solid #e0bd88;border-radius:1rem;padding:1.4rem;backdrop-filter:blur(14px);animation:polar-panel .35s ease-out}
 .game-panels h2 {padding-right:2rem}
-.close-panel {position:absolute;right:.7rem;top:.7rem;z-index:1;padding:.1rem .65rem;font-size:1.4rem}
+.game-panels .close-panel {position:absolute;right:.7rem;top:.7rem;z-index:6;width:2.4rem;height:2.4rem;padding:0;display:grid;place-items:center;font:700 1.15rem/1 Georgia,serif;color:#fff1d3;background:linear-gradient(145deg,#8f2323,#7f1d1d 60%,#5e1414);border:2px solid #d4af37;border-radius:4px;backdrop-filter:none;box-shadow:0 4px 0 #3b0d0d,inset 0 0 0 1px #d4af3755;transition:transform .08s,box-shadow .08s}
+.game-panels .close-panel:hover {filter:brightness(1.12)}
+.game-panels .close-panel:active {transform:translateY(3px);box-shadow:0 1px 0 #3b0d0d,inset 0 0 0 1px #d4af3755}
+.game-panels .close-panel:focus-visible {outline:2px solid #fff1d3;outline-offset:2px}
 .polar-game:not([data-view="mesa"]) #escribir,.polar-game:not([data-view="buzon"]) #buzon {display:none}
 @keyframes polar-panel {from {opacity:0;transform:translateY(1rem)}}
 @media(max-width:600px){.game-panels{top:auto;bottom:.6rem}.game-panels section{max-height:67dvh}.game-hud button{padding:.5rem;font-size:.75rem}}
@@ -389,47 +359,26 @@ main > section {background-color:#fffbef;}
 .game-title{pointer-events:none}.game-title button{pointer-events:auto}
 .polar-guide{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);width:min(90vw,29rem);padding:1.2rem 1.4rem;background:#282729f2;color:#fff0cc;border:2px double #c29963;border-radius:.8rem;box-shadow:0 .5rem 2rem #19151b66}
 .polar-guide small{font:.73rem monospace;letter-spacing:.14em;color:#e2bd81}.polar-guide p{font:1.25rem Georgia;margin:.6rem 0 1rem}.polar-guide div{display:flex;justify-content:space-between}.polar-guide button{padding:.4rem .7rem;border:1px solid #bc9969;border-radius:.35rem;cursor:pointer}
-.game-panels #escribir{border:5px solid #534238;border-bottom:12px solid #403b38;background:linear-gradient(105deg,#e9dab4,#fff6df 20%,#fff1d2 91%,#e2d1aa);box-shadow:inset 0 0 0 2px #b69a71,0 8px 0 #272829,0 14px 26px #18132166}
-#escribir textarea{font-family:"Courier New",monospace;border-radius:2px;box-shadow:0 5px 0 #72685c,0 10px 0 #322e2d,0 13px 0 #a48d70;margin-bottom:.8rem}
 #escribir button:active{transform:translateY(2px)}
-#escribir button[type=submit]{font-family:monospace;letter-spacing:.08em;box-shadow:0 4px 0 #403833}
 @media(max-width:600px){.game-hud{flex-wrap:wrap}.game-hud strong{font-size:.62rem}.polar-game[data-view=buzon] #buzon{max-height:57dvh}}
 @media(prefers-reduced-motion:reduce){.scene-points i{animation:none}}
 @media print{.polar-guide,.scene-points{display:none}}
 .scene-points button[data-hover] span{display:block}
 
-.game-panels #escribir {
-  border:8px ridge #674334;
-  border-radius:6px;
-  color:#47301f;
-  background:
-    radial-gradient(circle at 9px 9px,#f2cc83 1px,#8c652e 3px,transparent 4px),
-    radial-gradient(circle at calc(100% - 9px) 9px,#f2cc83 1px,#8c652e 3px,transparent 4px),
-    repeating-linear-gradient(8deg,#97663508 0 1px,transparent 1px 5px),
-    linear-gradient(110deg,#dac499,#fff0cf 25%,#f8e6bf 74%,#e0c498);
-  box-shadow:inset 0 0 0 2px #a3844d,inset 0 0 30px #a577382c,0 7px 0 #35271f,0 14px 32px #18132177;
-}
-#titulo-formulario {display:flex;align-items:center;gap:.65rem;font-family:Georgia,serif}
-#titulo-formulario::before {content:"✶";display:grid;place-items:center;flex:none;width:2rem;height:2rem;border:3px double #bf7660;border-radius:47% 50% 43% 49%;background:#922e38;color:#f8c681;font-size:1rem;box-shadow:1px 3px 0 #63282c}
-#escribir [role=group]:has(input) {background:#fff3d677;border:0;border-bottom:2px dotted #94774e;border-radius:0;box-shadow:none}
-#escribir input,#escribir textarea {font-family:"Courier New",monospace;color:#4d3627}
-#escribir textarea {border:1px solid #c2a67a;background:repeating-linear-gradient(#fff0cf 0 26px,#d6bb91 27px)}
-#escribir [role=group]:focus-within,#escribir textarea:focus-visible {outline:2px solid #865f27;outline-offset:2px}
-#escribir button[type=submit] {background:linear-gradient(#99404a,#792430);border:3px double #edbf78;border-radius:6px;color:#fff2cb;box-shadow:0 4px 0 #51342a;font:bold 1rem Georgia,serif;letter-spacing:.035em}
-#escribir button[type=submit]:active {transform:translateY(3px);box-shadow:0 1px 0 #51342a}
+#escribir button[type=submit] {min-height:3.4rem;background:linear-gradient(#b3202f,#8b1424 55%,#6e0f1c);border:3px double #e5c17b;border-radius:6px;color:#fff2cb;box-shadow:inset 0 1px 0 #ffffff33,0 4px 0 #3b0a10,0 6px 12px #0008;font:bold 1.125rem Georgia,serif;letter-spacing:.04em;text-shadow:0 1px 0 #0006}
+#escribir button[type=submit]:hover {filter:brightness(1.08)}
+#escribir button[type=submit]:active {transform:translateY(3px);box-shadow:0 1px 0 #3b0a10}
 
 @media screen and (min-width:821px) {
   .game-panels {width:clamp(480px,36vw,520px)}
+  .polar-game[data-view=mesa] .game-panels {width:55vw;min-width:620px;max-width:780px}
+  #escribir .texto-hoja {min-height:0;height:clamp(6.5rem,calc(100dvh - 40rem),14rem)}
   .game-panels #escribir,.game-panels #buzon {padding:clamp(1.65rem,2.4vw,2.2rem)}
-  #escribir :is(label,legend,summary,.seal-choice) {font-size:1rem}
-  #escribir :is(input,textarea) {font-size:1.09rem}
-  #escribir textarea {min-height:12rem}
-  #escribir form > fieldset > * + * {margin-top:1.3rem}
 }
 @media screen {
-  .game-panels #buzon {max-height:min(82dvh,calc(100dvh - 6rem));overflow-y:auto;overscroll-behavior:contain;padding-bottom:2rem;scroll-behavior:smooth}
-  #buzon > div {flex:none}
-  #buzon .cotton-paper {overflow-wrap:anywhere;padding-bottom:2rem}
+  .game-panels #buzon {max-height:min(82dvh,calc(100dvh - 6rem));overflow:hidden;display:flex;flex-direction:column;padding-bottom:1.2rem}
+  #buzon > div:first-child {flex:none}
+  #buzon .cotton-paper {overflow-wrap:anywhere}
 }
 @media screen and (max-width:820px) {
   .game-panels {top:auto;bottom:.6rem}
@@ -441,32 +390,29 @@ main > section {background-color:#fffbef;}
 }
 
 @media screen and (min-width:821px) {
-  .polar-game[data-view=buzon] .game-panels {width:min(63.5vw,clamp(640px,56vw,820px))}
+  .polar-game[data-view=buzon] .game-panels {width:min(62vw,920px)}
 }
-.game-panels #buzon {
-  container-type:inline-size;
-  border:5px ridge #876245;border-radius:3px;
-  background:repeating-linear-gradient(2deg,transparent 0 5px,#76563008 6px),linear-gradient(108deg,#dfc291,#f7e6bd 48%,#dfc498);
-  box-shadow:inset 0 0 0 2px #bd965b,0 7px 0 #46332c,0 12px 32px #20171766;
-}
+.game-panels #buzon {container-type:inline-size}
 #buzon > div:first-child {flex-direction:column;align-items:flex-start}
-#buzon [role=tablist] {border:1px solid #9d7953;background:#d6be94;border-radius:3px}
-#buzon [role=tab] {border-radius:2px}
-#buzon [role=tab][aria-selected=true] {background:#314e40;color:#fff1ca}
 #buzon .postcard-frame {border-radius:2px;padding:8px;background:repeating-linear-gradient(135deg,#a24645 0 12px,#f1ddb1 12px 20px,#426554 20px 32px,#c39a57 32px 40px)}
-#buzon .cotton-paper,.ficha-postal,#buzon .border-dashed.bg-\[\#FDFBF7\] {
-  border-radius:1px;background-color:#f9e8c1;
+#buzon .cotton-paper,.ficha-postal {
+  border-radius:1px;background-color:#f7f0dc;
   background-image:repeating-linear-gradient(8deg,transparent 0 4px,#855d2907 5px),linear-gradient(115deg,#d8b77b40,#fff5dc88 48%,#dfbd803b);
 }
-.respuesta-postal {margin-top:1.25rem;white-space:pre-line;font:1.28rem/1.65 Georgia,serif;color:#442f24}
-.archivo-cartas {display:grid;gap:1rem}
+.respuesta-postal {margin-top:1rem;white-space:pre-line;font:1.12rem/1.55 Georgia,serif;color:#442f24}
+.archivo-cartas {align-content:start}
 .archivo-cartas > :not(article) {grid-column:1/-1}
-@container (min-width:480px) {.archivo-cartas {grid-template-columns:repeat(2,minmax(0,1fr))}}
-.ficha-postal {position:relative;min-width:0;padding:1rem 1rem 3.3rem;border:1px dashed #96754a;outline:2px solid #c2a478;box-shadow:2px 4px 0 #8c6b4140;overflow-wrap:anywhere}
-.cabecera-ficha {display:flex;align-items:center;gap:.75rem;border-bottom:1px dotted #aa8857;padding-bottom:.6rem}
-.estampilla-ficha {flex:none;display:grid;place-items:center;width:2.4rem;height:2.75rem;border:2px dashed #96734a;background:#ebd4a3;color:#84373b;font-size:1.4rem}
+@media screen and (min-width:821px) {.polar-game[data-view=buzon] .game-panels #buzon {min-height:min(70vh,calc(100dvh - 5.6rem));max-height:min(88vh,calc(100dvh - 5.6rem))}}
+.carta-original {margin-top:.75rem;padding:.55rem .9rem;border:2px solid #c59b27;outline:1px dashed #96754a;outline-offset:-6px;background:#fff3d1b0}
+.carta-original h3,.titulo-respuesta {font:700 .72rem Georgia,serif;letter-spacing:.18em;text-transform:uppercase;color:#8b1e24}
+.carta-original p {margin-top:.25rem;max-height:6.2rem;overflow-y:auto;white-space:pre-line;font:1rem/1.5 Georgia,serif;color:#442f24;overscroll-behavior:contain}
+.titulo-respuesta {margin-top:.9rem}
+.titulo-respuesta + .respuesta-postal {margin-top:.4rem}
+.ficha-postal {position:relative;min-width:0;padding:.75rem 1rem;border:1px dashed #96754a;outline:2px solid #c2a478;box-shadow:2px 4px 0 #8c6b4140;overflow-wrap:anywhere}
+.cabecera-ficha {display:flex;flex:none;align-items:center;gap:.65rem;min-width:0;border-bottom:1px dotted #aa8857;padding-bottom:.5rem}
+.estampilla-ficha {flex:none;display:grid;place-items:center;width:2rem;height:2.25rem;border:2px dashed #96734a;background:#ebd4a3;color:#84373b;font-size:1.4rem}
 .estampilla-ficha svg {width:90%;height:90%}
-.abrir-ficha {position:absolute;bottom:.8rem;right:1rem;background:#873b40;color:#fff1d3;border:3px double #d0aa68;padding:.22rem .65rem;font:600 .85rem Georgia,serif;cursor:pointer}
+.abrir-ficha {flex:none;white-space:nowrap;background:#873b40;color:#fff1d3;border:3px double #d0aa68;padding:.15rem .6rem;font:600 .8rem Georgia,serif;cursor:pointer}
 .abrir-ficha:active {transform:translateY(1px)}
 
 .control-musica {position:relative;display:inline-flex}
@@ -474,3 +420,122 @@ main > section {background-color:#fffbef;}
 .control-musica:hover .volumen-musica,.control-musica:focus-within .volumen-musica {display:flex}
 .volumen-musica input {width:6rem;accent-color:#e6ba73;cursor:pointer}
 .game-hud:focus-within,.game-hud:hover {z-index:3}
+
+#buzon > div:first-child {position:relative;z-index:3;padding-right:3rem}
+.buzon-scroll {flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:.6rem;display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:#8b6b43 transparent}
+.buzon-scroll::-webkit-scrollbar {width:6px}
+.buzon-scroll::-webkit-scrollbar-track {background:transparent}
+.buzon-scroll::-webkit-scrollbar-thumb {background:#8b6b43;border-radius:3px}
+.buzon-scroll::-webkit-scrollbar-thumb:hover {background:#6e5230}
+.buzon-scroll > * {flex:1 0 auto}
+.carta-original {background:#fff0c4;border-color:#b98a2c}
+.carta-original p {scrollbar-width:thin;scrollbar-color:#8b6b43 transparent}
+.carta-original p::-webkit-scrollbar {width:6px}
+.carta-original p::-webkit-scrollbar-thumb {background:#8b6b43;border-radius:3px}
+.carta-original p::-webkit-scrollbar-thumb:hover {background:#6e5230}
+.buzon-vacio {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;min-height:18rem;padding:2rem;text-align:center;border:1px dashed #96754a;outline:2px solid #c2a478;outline-offset:-8px;background:#f7f0dc}
+.buzon-vacio p {max-width:24rem;font:1.15rem/1.6 Georgia,serif;color:#442f24}
+.buzon-vacio-sello {display:grid;place-items:center;width:4.5rem;height:4.5rem;font-size:2.2rem;border:4px double #b56d56;border-radius:50%;background:#e8cf9c}
+.postal-vacia-sello {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;width:5.5rem;height:5.5rem;border:4px double #8b1e24;border-radius:50%;background:#e8cf9c;color:#8b1e24;transform:rotate(-8deg);box-shadow:0 0 0 3px #e8cf9c,0 0 0 4px #8b1e2455}
+.postal-vacia-sello .sello-ilustrado {height:2.6rem}
+.postal-vacia-sello small {font:700 .55rem Georgia,serif;letter-spacing:.14em;text-transform:uppercase}
+.sello-boton {cursor:pointer;padding:.55rem 1.3rem;font:700 1rem Georgia,serif;color:#fff1d3;background:#7f1d1d;border:3px double #d4af37;border-radius:4px;box-shadow:0 4px 0 #3b0d0d;transition:transform .08s,box-shadow .08s}
+.sello-boton:active {transform:translateY(3px);box-shadow:0 1px 0 #3b0d0d}
+
+/* ---- Mesa de correspondencia: máquina de escribir vintage ------------------ */
+/* Marco compartido de madera oscura con doble borde dorado (Mesa y Oficina) */
+.game-panels :is(#escribir,#buzon) {border:4px double #c59b27;border-radius:14px;color:#f3e3c0;backdrop-filter:none;background:radial-gradient(ellipse at 50% 0%,#4a3426,transparent 70%),repeating-linear-gradient(92deg,#ffffff05 0 2px,transparent 2px 9px),linear-gradient(#362315,#2b1d12);box-shadow:inset 0 0 0 1px #0006,0 14px 34px #0f0a0d88}
+#escribir #titulo-formulario,#buzon #titulo-buzon {display:flex;align-items:center;gap:.65rem;color:#faf3e0;font:700 1.875rem/1.2 Georgia,serif}
+#escribir #titulo-formulario::before,#buzon #titulo-buzon::before {content:"✶";display:grid;place-items:center;flex:none;width:2.1rem;height:2.1rem;border:3px double #c59b27;border-radius:50%;background:radial-gradient(circle at 35% 30%,#5a3d22,#2b1d12);color:#e5c17b;font-size:1rem;box-shadow:0 2px 0 #0008}
+#buzon #titulo-buzon::before {content:"✉"}
+.pestanas-oficina {display:inline-flex;gap:.3rem;padding:.25rem;border:1px solid #c59b2766;border-radius:6px;background:#3e2a1b}
+.pestana-oficina {padding:.45rem .95rem;border:1px solid transparent;border-radius:4px;background:#3e2a1b;color:#e9dcc0bf;font:600 .9rem Georgia,serif;cursor:pointer;transition:background-color .2s,color .2s,border-color .2s}
+.pestana-oficina:hover {color:#faf3e0;background:#4a3322}
+.pestana-oficina[aria-selected=true] {background:#1e3a29;border-color:#c59b27;color:#faf3e0;box-shadow:inset 0 1px 0 #ffffff1a}
+.pestana-oficina:focus-visible {outline:2px solid #e5c17b;outline-offset:2px}
+#buzon .buzon-scroll {scrollbar-color:#c59b27 transparent}
+#buzon .buzon-scroll::-webkit-scrollbar-thumb {background:#c59b27}
+.aviso-hoja {margin-top:.35rem;font:600 .875rem/1.4 "Courier New",monospace;color:#8b1e24}
+.aviso-hoja::before,#escribir .hoja-carta [data-invalid] > :last-child:not([role=group]):not(label)::before {content:"✎ "}
+#escribir .hoja-carta [data-invalid] > :last-child:not([role=group]):not(label) {margin-top:.3rem;font:600 .8rem/1.35 "Courier New",monospace;color:#8b1e24}
+#escribir .hoja-carta [data-invalid] label {color:#8b1e24}
+.texto-hoja[aria-invalid=true] {box-shadow:inset 0 -2px 0 #8b1e24}
+#escribir #titulo-formulario + p {color:#d6c19b;font-size:1rem}
+.maquina-escribir {display:flex;flex-direction:column}
+
+/* Hoja de papel */
+.hoja-carta {position:relative;margin-inline:4%;padding:1.3rem 1.75rem 1.8rem;color:#3b2a1d;font-family:"Courier New",Courier,monospace;border-radius:2px 2px 0 0;background:repeating-linear-gradient(0deg,#9a7a4a06 0 1px,transparent 1px 4px),linear-gradient(100deg,#efe2c2,#fdf6e3 18%,#fbf1d9 82%,#eadbb8);box-shadow:inset 0 2px 0 #fffaf0,0 6px 14px #0006}
+.cabecera-hoja {display:flex;align-items:flex-start;gap:1.5rem}
+.matasellos-hoja {flex:none;margin:-.4rem -.3rem 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;width:4.4rem;height:4.4rem;border:2px dashed #8b1e24aa;border-radius:50%;color:#8b1e24;opacity:.8;transform:rotate(12deg);pointer-events:none}
+.matasellos-hoja .sello-ilustrado {height:2.1rem}
+.matasellos-hoja small {font:700 .55rem "Courier New",monospace;letter-spacing:.12em;text-transform:uppercase}
+.renglones-datos {flex:1;min-width:0;display:grid;gap:1.1rem 1.6rem}
+@media (min-width:480px) {.renglones-datos {grid-template-columns:1fr 1fr}}
+#escribir .hoja-carta label,.etiqueta-hoja {font:600 .875rem "Courier New",monospace;letter-spacing:.04em;color:#6b4a2b}
+#escribir .hoja-carta input {font:1.125rem/1.625 "Courier New",monospace;color:#2e2016;caret-color:#8b1e24}
+.texto-hoja {display:block;width:100%;min-height:9rem;margin-top:.3rem;padding:0 .2rem;resize:vertical;border:0;outline:0;border-radius:2px;background:repeating-linear-gradient(transparent 0 29px,#b9a27c66 29px 30px);background-attachment:local;font:1.125rem/30px "Courier New",monospace;color:#2e2016;caret-color:#8b1e24}
+.texto-hoja::placeholder {color:#8f7a5e}
+.texto-hoja:focus-visible {box-shadow:0 0 0 2px #8b1e2433}
+.contador-hoja {font:.85rem "Courier New",monospace;color:#7a6449}
+.contador-hoja.lleno {color:#8b1e24;font-weight:700}
+.sugerencias-hoja {display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.9rem;padding-top:.8rem;border-top:1px dashed #8b6b4366}
+.chip-sugerencia {display:inline-flex;align-items:center;gap:.35rem;padding:.35rem .8rem;border:1px solid #8b6b4366;border-radius:999px;background:#ebe0c7;color:#4a3524;font:600 .875rem Georgia,serif;cursor:pointer;transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .15s ease,box-shadow .2s ease}
+.chip-sugerencia:hover {background:#f3e3bd;border-color:#8b6b43;color:#8b1e24;transform:translateY(-1px);box-shadow:0 3px 8px #8b6b4333}
+.chip-sugerencia:active {transform:translateY(0)}
+.chip-sugerencia:focus-visible {outline:2px solid #8b1e24;outline-offset:2px}
+.chip-sugerencia[aria-pressed=true] {background:#8b1e24;border-color:#c59b27;color:#fff2cb;box-shadow:inset 0 1px 0 #ffffff26,0 2px 6px #8b1e2440}
+@media(prefers-reduced-motion:reduce){.chip-sugerencia{transition:none}.chip-sugerencia:hover{transform:none}}
+/* Autocompletado del navegador: sin fondo azul, mantiene el papel crema */
+#escribir .hoja-carta input:-webkit-autofill,#escribir .hoja-carta input:-webkit-autofill:hover,#escribir .hoja-carta input:-webkit-autofill:focus {-webkit-text-fill-color:#2e2016;caret-color:#8b1e24;-webkit-box-shadow:0 0 0 100px #fbf1d9 inset;box-shadow:0 0 0 100px #fbf1d9 inset;transition:background-color 9999s ease-out 0s}
+#escribir .hoja-carta input:autofill {background-color:transparent}
+
+/* Rodillo y barra sujetapapeles */
+.rodillo {position:relative;z-index:1;display:flex;align-items:center;height:1.9rem}
+.rodillo .cilindro {flex:1;height:100%;border-radius:.5rem;background:linear-gradient(#3a3a3a,#0d0d0d 35%,#1c1c1c 60%,#050505);box-shadow:inset 0 2px 1px #ffffff22,0 3px 6px #000a}
+.rodillo .perilla {flex:none;width:1.4rem;height:2.4rem;border-radius:.35rem;background:linear-gradient(90deg,#7a5c14,#e2bd5a 40%,#c59b27 60%,#6d5212);box-shadow:0 2px 4px #000a}
+.sujetapapeles {position:absolute;left:12%;right:12%;top:-.3rem;display:flex;align-items:center;justify-content:space-around;height:.32rem;border-radius:.2rem;background:linear-gradient(#f2f3f5,#9a9ea5 60%,#62666d);box-shadow:0 1px 2px #0008}
+.sujetapapeles i {width:1.1rem;height:.55rem;border-radius:.3rem;background:#1a1a1a;box-shadow:inset 0 1px 0 #555}
+
+/* Chasis metálico */
+.chasis {position:relative;display:grid;gap:.9rem;margin-top:-.4rem;padding:1.3rem 1.2rem 1.1rem;border-top:2px solid #c59b27;border-radius:.4rem .4rem 1rem 1rem;color:#efe2c4;background:radial-gradient(ellipse at 50% -20%,#3a3433,transparent 60%),linear-gradient(#2c2726,#231f1e 50%,#191615);box-shadow:inset 0 1px 0 #ffffff14,inset 0 -3px 0 #0006,0 10px 20px #0008}
+.chasis::before {content:"";position:absolute;inset:.5rem .8rem auto;height:2px;background:linear-gradient(90deg,transparent,#c59b27aa,transparent)}
+.teclas-vintage {display:flex;flex-wrap:wrap;justify-content:center;gap:.45rem}
+.teclas-vintage span {display:grid;place-items:center;width:1.9rem;height:1.9rem;border-radius:50%;border:2px solid #c9ccd2;background:radial-gradient(circle at 40% 35%,#3b3634,#121010 70%);box-shadow:0 0 0 1px #5d6066,0 3px 0 #0b0909,0 4px 4px #0007;color:#f4ead3;font:700 .72rem "Courier New",monospace}
+.aviso-chasis {padding:.6rem .8rem;border:1px solid #e08a8a;background:#4a1d1f;color:#ffd9d4;font-size:.875rem}
+.game-panels #escribir {overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#8b6b43 transparent}
+.game-panels #escribir::-webkit-scrollbar {width:6px}
+.game-panels #escribir::-webkit-scrollbar-track {background:transparent}
+.game-panels #escribir::-webkit-scrollbar-thumb {background:#8b6b43;border-radius:3px}
+#escribir > div:first-child {margin-bottom:1rem}
+
+/* Selector de mensajero anclado al personaje en la escena 3D */
+.cambiar-mensajero {position:absolute;z-index:4;display:flex;align-items:center;gap:.15rem;padding:.25rem;transform:translate(0,-50%);background:linear-gradient(#3a271b,#241810);border:2px solid #c59b27;border-radius:999px;box-shadow:inset 0 1px 0 #ffffff1f,0 6px 16px #0009;color:#faf3e0;font:600 .95rem Georgia,serif;white-space:nowrap}
+.cambiar-mensajero:not([data-anclado]) {visibility:hidden}
+.cambiar-mensajero span {display:flex;align-items:center;gap:.4rem;padding-inline:.35rem;min-width:10.5rem;justify-content:center}
+.cambiar-mensajero .sello-ilustrado {width:1.5rem;height:1.5rem}
+.cambiar-mensajero button {display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;color:#e5c17b;background:#ffffff0d;border:1px solid #c59b2766;cursor:pointer;font-size:.8rem;transition:background .15s,transform .08s}
+.cambiar-mensajero button:hover {background:#c59b2733;color:#fff2cb}
+.cambiar-mensajero button:active {transform:scale(.92)}
+.cambiar-mensajero button:focus-visible {outline:2px solid #faf3e0;outline-offset:2px}
+@media print {.cambiar-mensajero {display:none}}
+
+/* Pie de la postal: acciones */
+.acciones-postal {display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.6rem}
+.acciones-postal > * {flex:1 1 12rem}
+@media print {.acciones-postal {display:none}}
+
+/* ---- Impresión / Guardar postal como PDF ------------------------------------ */
+@page {size:portrait;margin:14mm}
+@media print {
+  *,*::before,*::after {-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;animation:none !important;transition:none !important}
+  html,body,.polar-game,.polar-game main,.game-panels,.game-panels #buzon,#buzon .buzon-scroll,#buzon .buzon-scroll > * {
+    height:auto !important;min-height:auto !important;max-height:none !important;overflow:visible !important;
+    position:static !important;inset:auto !important;transform:none !important;
+  }
+  html,body,.polar-game {background:#fff !important}
+  .game-panels,.game-panels #buzon,#buzon .buzon-scroll {width:auto !important;margin:0 !important;padding:0 !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;background:none !important;backdrop-filter:none !important;display:block !important}
+  .no-print,.taller-polar,.taller-viewport,canvas,.game-hud,.game-title,.scene-points,.polar-guide,.close-panel,.cambiar-mensajero,#escribir,.print-postal,.acciones-postal {display:none !important}
+  #buzon .postcard-frame {position:static !important;width:100% !important;max-width:720px !important;margin:0 auto !important;max-height:none !important;overflow:visible !important;break-inside:avoid;box-shadow:none !important}
+  #buzon .cotton-paper {overflow:visible !important}
+  .carta-original p {max-height:none !important;overflow:visible !important}
+}
