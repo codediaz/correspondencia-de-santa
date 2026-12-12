@@ -7,7 +7,7 @@ import { Input } from "@/components/base/input/input";
 import { SelloPostal } from "@/components/sello-postal";
 import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { tocarVillancico, risaSanta } from "@/lib/audio-polar";
+import { iniciarTeclado, risaSanta } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
 
@@ -60,6 +60,8 @@ export default function Home() {
     } catch {}
   }, []);
   const [sonido,setSonido] = useState(false);
+  const [volumen,setVolumen] = useState(80);
+  const musica = useRef<ReturnType<typeof iniciarTeclado> | null>(null);
   const audio = useRef<AudioContext | null>(null);
   function activar(on:boolean) {
     if(on){ audio.current ??= new AudioContext(); void audio.current.resume(); }
@@ -75,8 +77,11 @@ export default function Home() {
     osc.connect(gain).connect(ctx.destination); osc.start(t); osc.stop(t+.7);
   }
   useEffect(()=>{
-    if(sonido && audio.current) return tocarVillancico(audio.current);
+    if (!sonido || !audio.current) return;
+    musica.current = iniciarTeclado(audio.current);
+    return () => { musica.current?.detener(); musica.current = null; };
   },[sonido]);
+  useEffect(() => { musica.current?.ajustar(volumen / 100); }, [volumen, sonido]);
   const [lectura,setLectura] = useState(0);
   function reir() {
     if(audio.current?.state==="running") risaSanta(audio.current);
@@ -229,7 +234,10 @@ export default function Home() {
           }}><i aria-hidden="true">◆</i><span>{line}</span></button>)}</div>
         <header className="game-hud"><strong>✦　Polo Norte</strong><div>
           <button disabled={enviando} onClick={()=>{setVista("inicio");setPaso(0);tono(784);}}>？ Guía</button>
-          <button onClick={() => activar(!sonido)} aria-pressed={sonido}>{sonido ? "♪ Sonido" : "♪ Silencio"}</button>
+          <span className="control-musica">
+          <button onClick={e => {activar(!sonido); e.currentTarget.focus();}} aria-pressed={sonido}>{sonido ? "♪ Sonido" : "♪ Silencio"}</button>
+          <label className="volumen-musica">Música <input type="range" min="0" max="100" value={volumen} aria-label="Volumen de la música" aria-valuetext={volumen+" %"} onChange={e=>setVolumen(Number(e.target.value))} /></label>
+          </span>
           <button disabled={enviando || vista==="sentando"} onClick={abrirRecientes}>📬 Cartas recientes ({cartasRecientes.length})</button>
         </div></header>
         {paso >= 0 && <aside className="polar-guide" aria-label="Guía del taller"><small>GUÍA DEL TALLER · {paso+1}/3</small><p aria-live="polite">{pasos[paso]}</p><div><button onClick={()=>setPaso(-1)}>Saltar</button><button onClick={()=>{tono(988);setPaso(paso===2?-1:paso+1);}}>{paso===2?"Terminar":"Siguiente →"}</button></div></aside>}

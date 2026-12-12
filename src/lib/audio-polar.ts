@@ -1,48 +1,65 @@
-// Estribillo de Jingle Bells en do mayor. Cada par indica nota MIDI y pulsos.
-const frases = [
-  [[64,1],[64,1],[64,2]], [[64,1],[64,1],[64,2]],
-  [[64,1],[67,1],[60,1.5],[62,.5]], [[64,4]],
-  [[65,1],[65,1],[65,1.5],[65,.5]], [[65,1],[64,1],[64,1],[64,.5],[64,.5]],
-  [[64,1],[62,1],[62,1],[64,1]], [[62,2],[67,2]],
-  [[64,1],[64,1],[64,2]], [[64,1],[64,1],[64,2]],
-  [[64,1],[67,1],[60,1.5],[62,.5]], [[64,4]],
-  [[65,1],[65,1],[65,1.5],[65,.5]], [[65,1],[64,1],[64,1],[64,1]],
-  [[67,1],[67,1],[65,1],[62,1]], [[60,4]],
+const pulso = 60 / 96;
+const acordes = [[50,57,61,66], [47,54,57,62], [52,55,59,62], [45,52,55,62]];
+// Pares de nota MIDI y duración en pulsos. Cero indica un silencio.
+const melodia = [
+  [[0,.5],[66,1.5],[69,1],[73,1]],
+  [[71,1.5],[69,.5],[66,2]],
+  [[67,1],[71,1.5],[69,.5],[64,1]],
+  [[62,1.5],[64,.5],[67,1],[0,1]],
+  [[69,1.5],[66,.5],[73,2]],
+  [[74,1],[71,1],[66,1.5],[0,.5]],
+  [[64,1],[67,.5],[69,.5],[71,2]],
+  [[69,1.5],[67,.5],[62,2]],
 ];
-const acordes = [[48,55,64],[53,57,60],[43,55,59],[50,57,62]];
-const armonia = [0,0,0,0,1,0,3,2,0,0,0,0,1,0,2,0];
-const frecuencia = (midi: number) => 440 * 2 ** ((midi-69)/12);
 
-export function tocarVillancico(ctx: AudioContext) {
-  const salida = ctx.createGain();
-  salida.gain.value=.64;
-  salida.connect(ctx.destination);
-  function nota(hz:number, t:number, duracion:number, volumen:number) {
-    const voz=ctx.createOscillator(), nivel=ctx.createGain();
-    voz.frequency.value=hz;
-    nivel.gain.setValueAtTime(.00001,t);
-    nivel.gain.linearRampToValueAtTime(volumen,t+.16);
-    nivel.gain.setValueAtTime(volumen*.9,t+duracion*.65);
-    nivel.gain.exponentialRampToValueAtTime(.00001,t+duracion);
-    voz.connect(nivel).connect(salida);
-    voz.start(t); voz.stop(t+duracion);
+export function iniciarTeclado(ctx: AudioContext) {
+  const filtro = ctx.createBiquadFilter();
+  filtro.type = "lowpass";
+  filtro.frequency.value = 950;
+  filtro.Q.value = .7;
+  const maestro = ctx.createGain();
+  maestro.gain.value = .08;
+  const volumen = ctx.createGain();
+  const entrada = ctx.createGain();
+  entrada.gain.setValueAtTime(0, ctx.currentTime);
+  entrada.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.5);
+  filtro.connect(maestro).connect(volumen).connect(entrada).connect(ctx.destination);
+
+  function nota(midi: number, inicio: number, pulsos: number, nivel: number, onda: "sine" | "triangle") {
+    const voz = ctx.createOscillator();
+    const envolvente = ctx.createGain();
+    const soltar = inicio + pulsos * pulso;
+    voz.type = onda;
+    voz.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+    envolvente.gain.setValueAtTime(0, inicio);
+    envolvente.gain.linearRampToValueAtTime(nivel, inicio + .1);
+    envolvente.gain.linearRampToValueAtTime(nivel * .72, soltar);
+    envolvente.gain.linearRampToValueAtTime(0, soltar + .8);
+    voz.connect(envolvente).connect(filtro);
+    voz.start(inicio);
+    voz.stop(soltar + .8);
   }
-  let compas=0, siguiente=ctx.currentTime+.05;
+
+  let compas = 0;
+  let siguiente = ctx.currentTime + .04;
   function programar() {
-    if(siguiente<ctx.currentTime) siguiente=ctx.currentTime+.04;
-    if(siguiente>ctx.currentTime+.25) return;
-    let tiempo=siguiente;
-    for(const [midi,pulsos] of frases[compas]){
-      nota(frecuencia(midi),tiempo,pulsos*.56+.28,.032);
-      tiempo+=pulsos*.56;
+    if (siguiente > ctx.currentTime + .25) return;
+    siguiente = Math.max(siguiente, ctx.currentTime + .02);
+    for (const midi of acordes[compas % 4]) nota(midi, siguiente, 4, .105, "sine");
+    let tiempo = siguiente;
+    for (const [midi, pulsos] of melodia[compas]) {
+      if (midi) nota(midi, tiempo, pulsos, .22, "triangle");
+      tiempo += pulsos * pulso;
     }
-    acordes[armonia[compas]].forEach((midi,i)=>nota(frecuencia(midi),siguiente+i*.045,2.2,.014));
-    siguiente=tiempo;
-    compas=(compas+1)%frases.length;
+    siguiente += 4 * pulso;
+    compas = (compas + 1) % melodia.length;
   }
   programar();
-  const timer=setInterval(programar,100);
-  return ()=>{clearInterval(timer); salida.disconnect();};
+  const timer = setInterval(programar, 100);
+  return {
+    ajustar(nivel: number) { volumen.gain.setTargetAtTime(nivel, ctx.currentTime, .045); },
+    detener() { clearInterval(timer); entrada.disconnect(); },
+  };
 }
 
 export function risaSanta(ctx: AudioContext) {

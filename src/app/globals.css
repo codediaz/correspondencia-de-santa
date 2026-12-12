@@ -468,3 +468,9 @@ main > section {background-color:#fffbef;}
 .estampilla-ficha svg {width:90%;height:90%}
 .abrir-ficha {position:absolute;bottom:.8rem;right:1rem;background:#873b40;color:#fff1d3;border:3px double #d0aa68;padding:.22rem .65rem;font:600 .85rem Georgia,serif;cursor:pointer}
 .abrir-ficha:active {transform:translateY(1px)}
+
+.control-musica {position:relative;display:inline-flex}
+.volumen-musica {position:absolute;z-index:4;top:100%;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:.55rem;padding:.65rem .85rem;color:#ffeac5;background:#302922;border:1px solid #bc9866;border-radius:.6rem;font-size:.8rem}
+.control-musica:hover .volumen-musica,.control-musica:focus-within .volumen-musica {display:flex}
+.volumen-musica input {width:6rem;accent-color:#e6ba73;cursor:pointer}
+.game-hud:focus-within,.game-hud:hover {z-index:3}
