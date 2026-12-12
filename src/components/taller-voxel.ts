@@ -359,8 +359,11 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
   haloEsfera.scale.setScalar(1.7);
   poste.add(haloEsfera);
 
-  // Trineo y renos: agrupados y llevados hacia el fondo, al claro de la derecha
-  const caravana = grupo(fuera, 4, 0, -4.4);
+  // Trineo y renos: en fila hacia el frente, a la derecha del camino y cerca de Santa.
+  // En el claro de la derecha, frente a su establo, en diagonal hacia el frente para que luzcan completos
+  // y dejen despejada la entrada de la casa de Santa.
+  const caravana = grupo(fuera, -9.14, 0, 9.13);
+  caravana.rotation.y = Math.PI / 3;
   caravana.userData.toque = "trineo";
   caravana.userData.ancla = new T.Vector3(8, 0, 21);
 
@@ -436,10 +439,11 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
   cajaRegalo(trineo, -.3, .57, 1.0, .36, verde, oro);
   cajaRegalo(trineo, 0, .57, -.35, .4, "#a74e42", crema);
   cajaRegalo(trineo, .22, 1.5, -.05, .34, rojo, oro);
-  cajaRegalo(caravana, 8.1, 0, 19.3, .5, "#477765", oro);
+  cajaRegalo(caravana, 11.6, 0, 22.2, .5, "#477765", oro);
   cajaRegalo(caravana, 8.7, 0, 22.9, .6, "#345874", crema);
-  for (const [x, z, giro] of [[11.4, 22.9, -.4], [8.4, 23.7, .3]]) {
-    const pila = grupo(caravana, x, 0, z);
+  // Pilas de regalos a la derecha del trineo: allí los dejan los duendes que vienen del establo y de la casita.
+  for (const [x, z, giro] of [[15, 8.4, .3], [15.9, 8.9, -.4]]) {
+    const pila = grupo(fuera, x, 0, z);
     pila.rotation.y = giro;
     cajaRegalo(pila, 0, 0, 0, .62, rojo, oro);
     cajaRegalo(pila, .55, 0, .15, .48, verde, crema);
@@ -630,7 +634,8 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
     const caja = cajaRegalo(d.cuerpo, 0, 1.12, .42, .5, [rojo, "#345874", verde][andantes.length % 3], oro);
     andantes.push({ d, caja, desde, hasta, periodo, fase });
   }
-  duendeAndante(new T.Vector3(15.2, .05, 5), new T.Vector3(11.3, .05, 12.4), "#2f7a5a", 12, 0);
+  // Desde la puerta de la casita hasta las pilas de regalos junto al trineo (sin atravesar nada).
+  duendeAndante(new T.Vector3(15.5, .05, 4.5), new T.Vector3(15.8, .05, 7.6), "#2f7a5a", 10, 0);
 
   // Vaho de los renos
   const matVaho = traslucido("#f2f6ff", .3);
@@ -1133,29 +1138,80 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
   guardias[1].g.scale.setScalar(.85);
   let inicioSaludo = -1;
 
-  // Oso polar descansando en el claro de la derecha, mirando la aldea
-  const oso = grupo(fuera, 16.4, 0, 7.6);
-  oso.rotation.y = Math.atan2(-1, -.3);
+  // Oso polar navideño sentado a la derecha del camino, junto a los faroles de la entrada:
+  // gorro de Santa, bufanda tejida, saluda de vez en cuando y suelta vaho. Al tocarlo da un saltito.
+  const oso = grupo(fuera, 5.6, 0, 16.3);
+  oso.rotation.y = Math.atan2(7 - 5.6, 36 - 16.3) * .6;
+  oso.userData.toque = "oso";
+  oso.scale.setScalar(.78);
   const pelaje = "#f2efe4", sombraPelaje = "#dcd8cc";
-  const lomo = grupo(oso, 0, 0, 0);
-  bloque(lomo, 0, .42, -.15, 1.15, .78, 2, pelaje);
-  bloque(lomo, 0, .62, -.5, 1.05, .45, 1.1, sombraPelaje);
-  bloque(lomo, 0, .3, -1.2, .5, .3, .2, pelaje);
+  bloque(oso, 0, .02, 0, 2.1, .06, 2, "#f4f9ff");
+  const cuerpoOso = grupo(oso, 0, 0, 0);
+  bloque(cuerpoOso, 0, .4, -.1, 1.4, .8, 1.3, pelaje);
+  bloque(cuerpoOso, 0, 1.15, 0, 1.15, .9, 1, pelaje);
+  bloque(cuerpoOso, 0, 1, .49, .72, .7, .04, "#fbf9f2");
+  bloque(cuerpoOso, 0, .35, -.78, .32, .26, .2, sombraPelaje);
   for (const l of [-1, 1]) {
-    bloque(lomo, l * .32, .12, 1.05, .32, .24, .7, pelaje);
-    bloque(lomo, l * .32, .07, 1.42, .3, .14, .14, "#c9c4b6");
-    bloque(lomo, l * .5, .2, -.9, .3, .36, .6, sombraPelaje);
+    bloque(cuerpoOso, l * .42, .16, .66, .38, .32, .55, pelaje);
+    bloque(cuerpoOso, l * .42, .16, .945, .26, .2, .02, "#6b6560");
   }
-  const cabezaOso = grupo(oso, 0, .55, .95);
-  bloque(cabezaOso, 0, .1, .2, .66, .55, .6, pelaje);
-  bloque(cabezaOso, 0, 0, .58, .36, .3, .3, pelaje);
-  bloque(cabezaOso, 0, .08, .74, .14, .1, .04, "#1d1b1f");
+  // Bufanda tejida a rayas rojas y verdes, con dos puntas que ondulan con la brisa
+  bloque(cuerpoOso, 0, 1.64, 0, 1.02, .22, .92, rojo);
+  for (const x of [-.36, 0, .36]) bloque(cuerpoOso, x, 1.64, .465, .12, .23, .02, verde);
+  const puntasBufanda = [[.3, 0], [.5, .4]].map(([x, fase]) => {
+    const g = grupo(cuerpoOso, x, 1.56, .47);
+    const segmentos: T.Object3D[] = [];
+    let padre: T.Object3D = g;
+    for (let k = 0; k < 3; k++) {
+      const seg = grupo(padre, 0, k ? -.24 : 0, 0);
+      bloque(seg, 0, -.12, 0, .22, .24, .07, k % 2 ? verde : rojo);
+      if (k === 2) for (const dx of [-.07, 0, .07]) bloque(seg, dx, -.28, 0, .04, .1, .04, "#f4f9ff");
+      segmentos.push(seg);
+      padre = seg;
+    }
+    return { segmentos, fase };
+  });
+  const cabezaOsoNav = grupo(cuerpoOso, 0, 1.74, .05);
+  bloque(cabezaOsoNav, 0, .3, 0, .82, .66, .72, pelaje);
+  bloque(cabezaOsoNav, 0, .17, .44, .42, .32, .26, pelaje);
+  bloque(cabezaOsoNav, 0, .25, .58, .16, .11, .04, "#1d1b1f");
+  bloque(cabezaOsoNav, 0, .08, .575, .12, .03, .02, "#3a3336");
   for (const l of [-1, 1]) {
-    bloque(cabezaOso, l * .22, .42, .1, .14, .14, .1, sombraPelaje);
-    bloque(cabezaOso, l * .17, .2, .51, .07, .07, .02, "#1d1b1f");
+    bloque(cabezaOsoNav, l * .2, .42, .365, .09, .1, .02, "#1d1b1f");
+    bloque(cabezaOsoNav, l * .3, .2, .37, .1, .06, .02, "#f2b8b0");
+    bloque(cabezaOsoNav, l * .33, .66, -.08, .18, .16, .12, sombraPelaje);
   }
-  bloque(oso, 0, .02, -.1, 2, .06, 2.8, "#f4f9ff");
-  claros.push([16.4, 7.6, 2.8]);
+  // Gorro de Santa con pompón
+  bloque(cabezaOsoNav, 0, .68, 0, .88, .14, .78, "#f8f8f4");
+  bloque(cabezaOsoNav, .02, .87, -.03, .68, .26, .6, rojo);
+  bloque(cabezaOsoNav, .1, 1.06, -.08, .44, .2, .4, rojo);
+  bloque(cabezaOsoNav, .24, 1.19, -.13, .26, .15, .24, rojo);
+  bloque(cabezaOsoNav, .42, 1.17, -.16, .22, .22, .22, "#ffffff");
+  const brazosOso = [-1, 1].map((l) => {
+    const b = grupo(cuerpoOso, l * .66, 1.45, .12);
+    bloque(b, 0, -.3, 0, .3, .66, .36, pelaje);
+    bloque(b, 0, -.66, .02, .29, .12, .33, "#e6e2d6");
+    b.rotation.x = -.35;
+    return b;
+  });
+  const vahoOso = [0, 1, 2].map((k) => {
+    const m = new T.Mesh(cubo, traslucido("#f2f6ff", .35));
+    m.userData.fase = k / 3;
+    cabezaOsoNav.add(m);
+    return m;
+  });
+  const matCopo = traslucido("#ffffff", .9);
+  const coposOso = Array.from({ length: 16 }, (_, i) => {
+    const m = new T.Mesh(cubo, matCopo);
+    m.visible = false;
+    m.userData.ang = i * 2.399;
+    m.userData.vel = 1.2 + (i % 4) * .35;
+    oso.add(m);
+    return m;
+  });
+  extras.push(matCopo, ...vahoOso.map((m) => m.material as T.Material));
+  let inicioSaltoOso = -1;
+  claros.push([5.6, 16.3, 1.6]);
 
   // Iglú de bloques de hielo con luz cálida, detrás del establo
   const iglu = grupo(fuera, 15.6, 0, -9.6);
@@ -1385,7 +1441,8 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
 
 
   // Más duendes yendo y viniendo
-  duendeAndante(new T.Vector3(12, .05, 1.2), new T.Vector3(11.9, .05, 11.2), "#8e5751", 14, 5);
+  // Desde el corral del establo, saliendo por la puerta de la cerca, hasta las pilas de regalos.
+  duendeAndante(new T.Vector3(12, .05, 1.2), new T.Vector3(14.1, .05, 7.6), "#8e5751", 14, 5);
   duendeAndante(new T.Vector3(puertaA.x, .05, puertaA.z), new T.Vector3(puertaB.x, .05, puertaB.z), "#397d76", 13, 2);
 
   // Zorros árticos cerca de los pinos de la izquierda
@@ -1907,10 +1964,42 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
       brazos[1].rotation.z = gesto * 2.55;
       brazos[0].rotation.x = -.15;
     });
-    // Oso polar: respira despacio y gira la cabeza observando la aldea
-    lomo.scale.y = 1 + Math.sin(a * 1.4) * .03;
-    cabezaOso.rotation.y = Math.sin(a * .35) * .45;
-    cabezaOso.rotation.x = Math.sin(a * .5) * .06;
+    // Oso polar navideño: se balancea, mira con curiosidad hacia Santa y la gente, saluda,
+    // la bufanda ondula con la brisa y suelta vaho al respirar. Al tocarlo da un saltito con destello de nieve.
+    {
+      cuerpoOso.rotation.z = Math.sin(a * .9) * .05;
+      cuerpoOso.scale.y = 1 + Math.sin(a * 1.4) * .02;
+      // Alterna entre mirar a Santa (a su izquierda-atrás) y mirar a quien visita la aldea
+      const mirada = Math.sin(a * .3);
+      cabezaOsoNav.rotation.y = mirada > .3 ? -.85 : mirada < -.5 ? .25 : Math.sin(a * .8) * .15;
+      cabezaOsoNav.rotation.z = Math.sin(a * .7) * .08;
+      cabezaOsoNav.rotation.x = Math.sin(a * 1.1) * .05;
+      const ciclo = a % 11, saludoOso = ciclo > 8 ? Math.sin((ciclo - 8) / 3 * Math.PI) : 0;
+      brazosOso[1].rotation.x = -.35 + saludoOso * .25;
+      brazosOso[1].rotation.z = saludoOso * (2.4 + Math.sin(a * 10) * .25);
+      brazosOso[0].rotation.x = -.35 + Math.sin(a * .9) * .05;
+      puntasBufanda.forEach(({ segmentos, fase }) => segmentos.forEach((seg, k) => {
+        seg.rotation.x = .12 + Math.sin(a * 2.2 + fase + k * .7) * (.12 + k * .08);
+        seg.rotation.z = Math.sin(a * 1.7 + fase + k) * (.1 + k * .06);
+      }));
+      vahoOso.forEach((m) => {
+        const q = (a * .45 + (m.userData.fase as number)) % 1;
+        m.visible = a > 0 && q < .55;
+        m.position.set(Math.sin(q * 5) * .05, .2 + q * .25, .7 + q * .7);
+        m.scale.setScalar(Math.max(.001, (.06 + q * .22) * Math.sin(q / .55 * Math.PI)));
+      });
+      const salto = inicioSaltoOso < 0 ? 2 : (performance.now() - inicioSaltoOso) / 1000;
+      cuerpoOso.position.y = salto < .6 ? Math.sin(salto / .6 * Math.PI) * .55 : 0;
+      if (salto < .6) { brazosOso.forEach((b) => { b.rotation.z = (b === brazosOso[1] ? 1 : -1) * Math.sin(salto / .6 * Math.PI) * 1.6; }); }
+      coposOso.forEach((m) => {
+        m.visible = salto < 1.3;
+        if (!m.visible) return;
+        const ang = m.userData.ang as number, v = m.userData.vel as number;
+        m.position.set(Math.cos(ang) * v * salto, 1.6 + v * 1.6 * salto - 2.6 * salto * salto, Math.sin(ang) * v * salto);
+        m.scale.setScalar(Math.max(.001, .14 * (1 - salto / 1.3)));
+        m.rotation.set(salto * 5, salto * 3, 0);
+      });
+    }
     // Bolas de nieve: los dos elfos se las lanzan por turnos
     {
       const ciclo = 2.6, vuelta = Math.floor(a / ciclo), f = (a % ciclo) / ciclo;
@@ -2188,6 +2277,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
       if (event.type === "click") {
         if (tipo === "reloj") inicioCampanada = performance.now();
         if (tipo === "cascanueces") inicioSaludo = performance.now();
+    if (tipo === "oso") inicioSaltoOso = performance.now();
         o.localToWorld(puntoToque.copy((o.userData.ancla as T.Vector3 | undefined) ?? new T.Vector3()));
         puntoToque.y += tipo === "reloj" ? 6.4 : 2.6;
         puntoToque.project(camara);
@@ -2551,7 +2641,8 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
         cameraTarget.set(pos.x,1.48,pos.z);
         cameraPosition.set(pos.x,1.72,pos.z+(ancho>820?6.9:12.5));
       }else if(view==="inicio"){
-        cameraPosition.set(7+Math.sin(ambiente*.13)*1.2,9.6,wide?36:40);
+        // En pantallas verticales la cámara se aleja para que entre la cabaña completa.
+        cameraPosition.set(7+Math.sin(ambiente*.13)*1.2,9.6,wide?36:Math.min(47,36+(1-camara.aspect)*20));
         cameraTarget.set(0,2.2,8);
         // Tras unos segundos sin tocar, la órbita vuelve suavemente al encuadre principal.
         if(!arrastre && ahora-orbita.ultimoToque>6000){
@@ -2581,7 +2672,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
       const sidePanel = ancho > 820;
       const panelWidth = view==="mesa" ? Math.min(780,Math.max(620,ancho*.55)) : Math.min(820,ancho*.635,Math.max(640,ancho*.56));
       const offsetX = Math.max(ancho/6,(panelWidth+ancho*.02)/2);
-      camara.setViewOffset(ancho,alto,sidePanel ? offsetX*move : 0,sidePanel ? 0 : alto*(view==="mesa"?.21:.265)*move,ancho,alto);
+      camara.setViewOffset(ancho,alto,sidePanel ? offsetX*move : 0,sidePanel ? 0 : alto*(view==="mesa"?.3:.32)*move,ancho,alto);
       camara.updateMatrixWorld();
       markers.forEach((marker,i)=>{
         projected.copy(anchors[i]).project(camara);

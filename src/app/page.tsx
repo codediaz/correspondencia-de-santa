@@ -8,7 +8,7 @@ import { SelloPostal } from "@/components/sello-postal";
 import { FichaCarta } from "@/components/ficha-carta";
 import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, risaSanta, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor } from "@/lib/audio-polar";
+import { burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, risaSanta, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
 const MENSAJES_CHOCOLATE = [
@@ -117,6 +117,7 @@ export default function Home() {
       else if (tipo === "trineo") efectoRef.current(ctx => cascabeles(ctx));
       else if (tipo === "tren") efectoRef.current(ctx => silbatoVapor(ctx));
       else if (tipo === "cascanueces") efectoRef.current(ctx => redobleTambor(ctx));
+      else if (tipo === "oso") efectoRef.current(ctx => { destelloMagico(ctx); pasoNieve(ctx); });
       else if (tipo === "chocolate") {
         efectoRef.current(ctx => burbujaChocolate(ctx));
         setBurbuja({ x, y, texto: MENSAJES_CHOCOLATE[siguiente++ % MENSAJES_CHOCOLATE.length], id: Date.now() });
@@ -491,6 +492,12 @@ export default function Home() {
                 <div className="teclas-vintage" aria-hidden="true">
                   {TECLAS_DECORATIVAS.map(t => <span key={t}>{t}</span>)}
                 </div>
+                {Object.values(errores).some(Boolean) && (
+                  <div role="alert" className="aviso-faltan">
+                    <strong>Antes de sellar tu carta, completa:</strong>{" "}
+                    {(["nombre", "ciudad", "carta"] as const).filter(c => errores[c]).map(c => ({ nombre: "tu nombre", ciudad: "tu ciudad", carta: "tu carta" })[c]).join(", ").replace(/, ([^,]*)$/, " y $1")}.
+                  </div>
+                )}
                 {error && (
                   <div role="alert" className="aviso-chasis">
                     {error}
