@@ -1,56 +1,118 @@
+// ---- Música ambiental --------------------------------------------------------
+// Balada synth-pop navideña de los 80 en Re mayor a 96 BPM. Progresión
+// Dmaj9 → Bm7 → Em9 → A7sus4/A7(13); la melodía es original.
 const pulso = 60 / 96;
-const acordes = [[50,57,61,66], [47,54,57,62], [52,55,59,62], [45,52,55,62]];
-// Pares de nota MIDI y duración en pulsos. Cero indica un silencio.
-const melodia = [
-  [[0,.5],[66,1.5],[69,1],[73,1]],
-  [[71,1.5],[69,.5],[66,2]],
-  [[67,1],[71,1.5],[69,.5],[64,1]],
-  [[62,1.5],[64,.5],[67,1],[0,1]],
-  [[69,1.5],[66,.5],[73,2]],
-  [[74,1],[71,1],[66,1.5],[0,.5]],
-  [[64,1],[67,.5],[69,.5],[71,2]],
-  [[69,1.5],[67,.5],[62,2]],
+type Tramo = { notas: number[]; pulsos: number };
+const acordes: Tramo[][] = [
+  [{ notas: [62, 66, 69, 73, 76], pulsos: 4 }],                 // Dmaj9
+  [{ notas: [59, 62, 66, 69, 74], pulsos: 4 }],                 // Bm7
+  [{ notas: [52, 59, 62, 67, 71, 78], pulsos: 4 }],             // Em9
+  [{ notas: [57, 64, 67, 74], pulsos: 2 },                      // A7sus4
+   { notas: [57, 64, 67, 73, 78], pulsos: 2 }],                 // A7(13)
 ];
+// Punteo cristalino: pares de nota MIDI y duración en pulsos. Cero indica un silencio.
+const melodia = [
+  [[0, .5], [78, .5], [81, 1], [76, .5], [74, .5], [76, 1]],
+  [[74, .5], [78, .5], [83, 1.5], [81, .5], [78, 1]],
+  [[0, .5], [79, .5], [78, .5], [76, .5], [71, 1], [74, 1]],
+  [[76, 1], [74, .5], [76, .5], [73, 2]],
+  [[0, .5], [81, .5], [85, 1], [81, .5], [78, .5], [76, 1]],
+  [[78, 1], [74, .5], [71, .5], [74, 2]],
+  [[71, .5], [74, .5], [79, .5], [78, .5], [76, 1], [71, 1]],
+  [[69, 1], [74, 1], [73, 1], [0, 1]],
+];
+const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
 export function iniciarTeclado(ctx: AudioContext) {
+  // Pad y punteo pasan por un lowpass a 1800 Hz para que nunca saturen.
   const filtro = ctx.createBiquadFilter();
   filtro.type = "lowpass";
-  filtro.frequency.value = 950;
-  filtro.Q.value = .7;
+  filtro.frequency.value = 1800;
+  filtro.Q.value = .6;
   const maestro = ctx.createGain();
   maestro.gain.value = .08;
   const volumen = ctx.createGain();
   const entrada = ctx.createGain();
   entrada.gain.setValueAtTime(0, ctx.currentTime);
-  entrada.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.5);
-  filtro.connect(maestro).connect(volumen).connect(entrada).connect(ctx.destination);
+  entrada.gain.linearRampToValueAtTime(1, ctx.currentTime + 2);
+  filtro.connect(maestro);
+  // Los cascabeles del pulso van aparte (muy bajos) para conservar su brillo.
+  const brillo = ctx.createBiquadFilter();
+  brillo.type = "lowpass";
+  brillo.frequency.value = 7000;
+  const nivelCascabel = ctx.createGain();
+  nivelCascabel.gain.value = .012;
+  brillo.connect(nivelCascabel).connect(volumen);
+  maestro.connect(volumen).connect(entrada).connect(ctx.destination);
 
-  function nota(midi: number, inicio: number, pulsos: number, nivel: number, onda: "sine" | "triangle") {
-    const voz = ctx.createOscillator();
-    const envolvente = ctx.createGain();
+  // Pad de piano eléctrico: triángulo + seno levemente desafinados (chorus) y ataque suave.
+  function acorde(notas: number[], inicio: number, pulsos: number) {
     const soltar = inicio + pulsos * pulso;
-    voz.type = onda;
-    voz.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-    envolvente.gain.setValueAtTime(0, inicio);
-    envolvente.gain.linearRampToValueAtTime(nivel, inicio + .1);
-    envolvente.gain.linearRampToValueAtTime(nivel * .72, soltar);
-    envolvente.gain.linearRampToValueAtTime(0, soltar + .8);
-    voz.connect(envolvente).connect(filtro);
-    voz.start(inicio);
-    voz.stop(soltar + .8);
+    for (const midi of notas) {
+      for (const [onda, cents, nivel] of [["triangle", -6, .045], ["sine", 5, .05], ["triangle", 9, .02]] as const) {
+        const voz = ctx.createOscillator();
+        voz.type = onda;
+        voz.frequency.value = hz(midi);
+        voz.detune.value = cents;
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0, inicio);
+        env.gain.linearRampToValueAtTime(nivel, inicio + .22);
+        env.gain.linearRampToValueAtTime(nivel * .6, soltar);
+        env.gain.linearRampToValueAtTime(0, soltar + 1.1);
+        voz.connect(env).connect(filtro);
+        voz.start(inicio);
+        voz.stop(soltar + 1.15);
+      }
+    }
+  }
+  // Punteo cristalino: seno con un armónico de campanita y caída natural.
+  function punteo(midi: number, inicio: number, pulsos: number) {
+    const fin = inicio + Math.max(.5, pulsos * pulso) + .6;
+    for (const [razon, nivel] of [[1, .16], [2, .035], [3.01, .012]]) {
+      const voz = ctx.createOscillator();
+      voz.frequency.value = hz(midi) * razon;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(.0001, inicio);
+      env.gain.exponentialRampToValueAtTime(nivel, inicio + .012);
+      env.gain.exponentialRampToValueAtTime(nivel * .35, inicio + .25);
+      env.gain.exponentialRampToValueAtTime(.0001, fin);
+      voz.connect(env).connect(filtro);
+      voz.start(inicio);
+      voz.stop(fin + .05);
+    }
+  }
+  // Pulso sutil de cascabeles en los tiempos 2 y 4.
+  function pulsoCascabel(inicio: number) {
+    for (const parcial of PARCIALES_CASCABEL) {
+      const voz = ctx.createOscillator();
+      voz.frequency.value = parcial * azar(.985, 1.015);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(.0001, inicio);
+      env.gain.exponentialRampToValueAtTime(azar(.5, 1), inicio + .005);
+      env.gain.exponentialRampToValueAtTime(.0001, inicio + .14);
+      voz.connect(env).connect(brillo);
+      voz.start(inicio);
+      voz.stop(inicio + .16);
+    }
   }
 
   let compas = 0;
-  let siguiente = ctx.currentTime + .04;
+  let siguiente = ctx.currentTime + .05;
   function programar() {
-    if (siguiente > ctx.currentTime + .25) return;
+    if (siguiente > ctx.currentTime + .3) return;
     siguiente = Math.max(siguiente, ctx.currentTime + .02);
-    for (const midi of acordes[compas % 4]) nota(midi, siguiente, 4, .105, "sine");
     let tiempo = siguiente;
-    for (const [midi, pulsos] of melodia[compas]) {
-      if (midi) nota(midi, tiempo, pulsos, .22, "triangle");
+    for (const { notas, pulsos } of acordes[compas % 4]) {
+      acorde(notas, tiempo, pulsos);
       tiempo += pulsos * pulso;
     }
+    tiempo = siguiente;
+    for (const [midi, pulsos] of melodia[compas]) {
+      if (midi) punteo(midi, tiempo, pulsos);
+      tiempo += pulsos * pulso;
+    }
+    pulsoCascabel(siguiente + pulso);
+    pulsoCascabel(siguiente + 3 * pulso);
     siguiente += 4 * pulso;
     compas = (compas + 1) % melodia.length;
   }
@@ -92,7 +154,7 @@ const ruidos = new WeakMap<BaseAudioContext, AudioBuffer>();
 function ruido(ctx: BaseAudioContext) {
   let buffer = ruidos.get(ctx);
   if (!buffer) {
-    buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * .05), ctx.sampleRate);
+    buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * .5), ctx.sampleRate);
     const datos = buffer.getChannelData(0);
     for (let i = 0; i < datos.length; i++) datos[i] = Math.random() * 2 - 1;
     ruidos.set(ctx, buffer);
@@ -185,53 +247,6 @@ export function destelloMagico(ctx: AudioContext) {
   });
 }
 
-/** Campanada suave de la Torre del Reloj: bronce grave con parciales inarmónicos y cola larga. */
-export function campanadaReloj(ctx: AudioContext) {
-  const t = ctx.currentTime + .01;
-  const suave = ctx.createBiquadFilter();
-  suave.type = "lowpass";
-  suave.frequency.value = 2400;
-  const salida = ctx.createGain();
-  salida.gain.value = .05;
-  suave.connect(salida).connect(ctx.destination);
-  const fundamental = 392;
-  [[.5, .5, 3.2], [1, 1, 2.6], [2.01, .35, 1.6], [2.76, .22, 1.1], [5.4, .08, .5]].forEach(([razon, nivel, caida]) => {
-    const osc = ctx.createOscillator();
-    osc.frequency.value = fundamental * razon;
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(.0001, t);
-    env.gain.exponentialRampToValueAtTime(nivel, t + .015);
-    env.gain.exponentialRampToValueAtTime(.0001, t + caida);
-    osc.connect(env).connect(suave);
-    osc.start(t); osc.stop(t + caida + .05);
-  });
-}
-
-/** Cascabeles del trineo: varios golpecitos metálicos suaves y desordenados. */
-export function cascabeles(ctx: AudioContext) {
-  const t0 = ctx.currentTime + .01;
-  const suave = ctx.createBiquadFilter();
-  suave.type = "lowpass";
-  suave.frequency.value = 6000;
-  const salida = ctx.createGain();
-  salida.gain.value = .03;
-  suave.connect(salida).connect(ctx.destination);
-  for (let golpe = 0; golpe < 7; golpe++) {
-    const t = t0 + golpe * .075 + azar(0, .03);
-    const base = azar(2100, 2500);
-    for (const [razon, nivel] of [[1, .8], [1.51, .45], [2.37, .25]]) {
-      const osc = ctx.createOscillator();
-      osc.frequency.value = base * razon;
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(.0001, t);
-      env.gain.exponentialRampToValueAtTime(nivel * azar(.6, 1), t + .004);
-      env.gain.exponentialRampToValueAtTime(.0001, t + .16);
-      osc.connect(env).connect(suave);
-      osc.start(t); osc.stop(t + .2);
-    }
-  }
-}
-
 /** Burbuja breve del chocolate caliente: dos "blups" con el tono subiendo. */
 export function burbujaChocolate(ctx: AudioContext) {
   const t0 = ctx.currentTime + .01;
@@ -251,4 +266,191 @@ export function burbujaChocolate(ctx: AudioContext) {
     osc.connect(env).connect(salida);
     osc.start(t); osc.stop(t + .1);
   });
+}
+
+// ---- Campanas y cascabeles -------------------------------------------------
+const PARCIALES_CASCABEL = [2637, 3520, 4186, 5274];
+
+/** Racimo de cascabeles navideños (sleigh bells): golpes metálicos brillantes repartidos en estéreo. */
+export function cascabeles(ctx: AudioContext, sacudidas = 6) {
+  const t0 = ctx.currentTime + .01;
+  const suave = ctx.createBiquadFilter();
+  suave.type = "lowpass";
+  suave.frequency.value = 8000;
+  const salida = ctx.createGain();
+  salida.gain.value = .028;
+  suave.connect(salida).connect(ctx.destination);
+  for (let golpe = 0; golpe < sacudidas; golpe++) {
+    const t = t0 + golpe * .07 + azar(0, .025);
+    const lado = ctx.createStereoPanner();
+    lado.pan.value = azar(-.6, .6);
+    lado.connect(suave);
+    const fuerza = golpe === 0 ? 1 : azar(.45, .85);
+    for (const parcial of [...PARCIALES_CASCABEL, 6272]) {
+      // Dos voces ligeramente separadas por parcial: el batido crea el shimmer.
+      for (const desvio of [-6, 6]) {
+        const osc = ctx.createOscillator();
+        osc.frequency.value = parcial * azar(.985, 1.015) + desvio;
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(.0001, t);
+        env.gain.exponentialRampToValueAtTime(.32 * fuerza * (parcial > 5000 ? .5 : 1), t + .005);
+        env.gain.exponentialRampToValueAtTime(.0001, t + .32);
+        osc.connect(env).connect(lado);
+        osc.start(t); osc.stop(t + .34);
+      }
+    }
+  }
+}
+
+/** Campana tubular navideña de la Torre del Reloj: acorde de Re mayor (D4 + A4 + F#5) con resonancia larga. */
+export function campanadaReloj(ctx: AudioContext) {
+  const t0 = ctx.currentTime + .01;
+  const suave = ctx.createBiquadFilter();
+  suave.type = "lowpass";
+  suave.frequency.value = 3200;
+  const salida = ctx.createGain();
+  salida.gain.value = .034;
+  suave.connect(salida).connect(ctx.destination);
+  // Parciales típicos de una campana tubular, con su caída propia.
+  const parciales = [[1, 1, 5.5], [2.76, .38, 3.2], [5.4, .16, 1.8], [8.93, .06, .9]];
+  [[62, 0, .9], [69, .045, .7], [78, .09, .45]].forEach(([midi, retraso, nivelNota]) => {
+    const t = t0 + retraso, base = hz(midi);
+    for (const [razon, nivel, caida] of parciales) {
+      for (const cents of [-3, 3]) {
+        const osc = ctx.createOscillator();
+        osc.frequency.value = base * razon;
+        osc.detune.value = cents;
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(.0001, t);
+        env.gain.exponentialRampToValueAtTime(nivel * nivelNota * .5, t + .006);
+        env.gain.exponentialRampToValueAtTime(.0001, t + caida);
+        osc.connect(env).connect(suave);
+        osc.start(t); osc.stop(t + caida + .05);
+      }
+    }
+  });
+}
+
+// ---- Pasos -----------------------------------------------------------------
+/** Pisada en la nieve: crujido grave y apagado (ruido entre 420 y 680 Hz, 90 ms). */
+export function pasoNieve(ctx: AudioContext) {
+  const t = ctx.currentTime + .005;
+  const fuente = ctx.createBufferSource();
+  fuente.buffer = ruido(ctx);
+  fuente.playbackRate.value = azar(.85, 1.1);
+  const graves = ctx.createBiquadFilter();
+  graves.type = "highpass";
+  graves.frequency.value = 420;
+  const agudos = ctx.createBiquadFilter();
+  agudos.type = "lowpass";
+  agudos.frequency.value = 680;
+  // El filtro estrecho se come casi toda la energía del ruido: se compensa antes de la envolvente.
+  const compensa = ctx.createGain();
+  compensa.gain.value = 3.2;
+  const env = ctx.createGain();
+  const nivel = .035 * azar(.75, 1);
+  env.gain.setValueAtTime(.0001, t);
+  env.gain.exponentialRampToValueAtTime(nivel, t + .01);
+  env.gain.exponentialRampToValueAtTime(nivel * .45, t + .04);
+  env.gain.exponentialRampToValueAtTime(.0001, t + .09);
+  fuente.connect(graves).connect(agudos).connect(compensa).connect(env).connect(ctx.destination);
+  fuente.start(t, azar(0, .35)); fuente.stop(t + .1);
+}
+
+/** Pisada sobre madera: golpecito hueco (triángulo 195→95 Hz en 55 ms) con un toque de ruido a 900 Hz. */
+export function pasoMadera(ctx: AudioContext) {
+  const t = ctx.currentTime + .005;
+  const variacion = azar(.94, 1.06);
+  const salida = ctx.createGain();
+  salida.gain.value = .045 * azar(.8, 1);
+  salida.connect(ctx.destination);
+
+  const golpe = ctx.createOscillator();
+  golpe.type = "triangle";
+  golpe.frequency.setValueAtTime(195 * variacion, t);
+  golpe.frequency.exponentialRampToValueAtTime(95 * variacion, t + .055);
+  const envGolpe = ctx.createGain();
+  envGolpe.gain.setValueAtTime(.0001, t);
+  envGolpe.gain.exponentialRampToValueAtTime(1, t + .004);
+  envGolpe.gain.exponentialRampToValueAtTime(.0001, t + .06);
+  golpe.connect(envGolpe).connect(salida);
+  golpe.start(t); golpe.stop(t + .07);
+
+  const roce = ctx.createBufferSource();
+  roce.buffer = ruido(ctx);
+  const banda = ctx.createBiquadFilter();
+  banda.type = "bandpass";
+  banda.frequency.value = 900;
+  banda.Q.value = 1.4;
+  const envRoce = ctx.createGain();
+  envRoce.gain.setValueAtTime(.35, t);
+  envRoce.gain.exponentialRampToValueAtTime(.0001, t + .025);
+  roce.connect(banda).connect(envRoce).connect(salida);
+  roce.start(t, azar(0, .4)); roce.stop(t + .03);
+}
+
+// ---- Fogata ----------------------------------------------------------------
+/** Fogata crepitando: murmullo grave de llamas (ruido marrón, lowpass 170 Hz) y chasquidos de leña. */
+export function iniciarFogata(ctx: AudioContext) {
+  const ahora = ctx.currentTime;
+  const salida = ctx.createGain();
+  salida.gain.setValueAtTime(0, ahora);
+  salida.gain.linearRampToValueAtTime(.022, ahora + 1.2);
+  salida.connect(ctx.destination);
+
+  // Ruido marrón en bucle para el murmullo continuo.
+  const largo = Math.round(ctx.sampleRate * 3);
+  const marron = ctx.createBuffer(1, largo, ctx.sampleRate);
+  const datos = marron.getChannelData(0);
+  let ultimo = 0;
+  for (let i = 0; i < largo; i++) {
+    ultimo = (ultimo + .02 * (Math.random() * 2 - 1)) / 1.02;
+    datos[i] = ultimo * 3.5;
+  }
+  const llamas = ctx.createBufferSource();
+  llamas.buffer = marron;
+  llamas.loop = true;
+  const grave = ctx.createBiquadFilter();
+  grave.type = "lowpass";
+  grave.frequency.value = 170;
+  const nivelLlamas = ctx.createGain();
+  nivelLlamas.gain.value = .55;
+  llamas.connect(grave).connect(nivelLlamas).connect(salida);
+  llamas.start(ahora);
+
+  // Chasquidos aleatorios de 4–8 ms entre 1400 y 2800 Hz, a veces en ráfagas.
+  function chasquido(t: number) {
+    const fuente = ctx.createBufferSource();
+    fuente.buffer = ruido(ctx);
+    const banda = ctx.createBiquadFilter();
+    banda.type = "bandpass";
+    banda.frequency.value = azar(1400, 2800);
+    banda.Q.value = 1.2;
+    const env = ctx.createGain();
+    const dur = azar(.004, .008);
+    env.gain.setValueAtTime(azar(.15, .55), t);
+    env.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    fuente.connect(banda).connect(env).connect(salida);
+    fuente.start(t, azar(0, .4)); fuente.stop(t + dur + .002);
+  }
+  let proximo = ahora + .2;
+  const timer = setInterval(() => {
+    while (proximo < ctx.currentTime + .25) {
+      chasquido(proximo);
+      if (Math.random() < .3) chasquido(proximo + azar(.015, .05));
+      proximo += azar(.06, .45);
+    }
+  }, 100);
+
+  return {
+    detener() {
+      clearInterval(timer);
+      const t = ctx.currentTime;
+      salida.gain.cancelScheduledValues(t);
+      salida.gain.setValueAtTime(salida.gain.value, t);
+      salida.gain.linearRampToValueAtTime(0, t + .8);
+      llamas.stop(t + .85);
+      setTimeout(() => salida.disconnect(), 900);
+    },
+  };
 }

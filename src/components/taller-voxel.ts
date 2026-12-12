@@ -1559,6 +1559,10 @@ export function montarTaller(host: HTMLElement) {
   const posa = { pos: new T.Vector3(), ry: 0, cy: 0, hx: 0, bx: [0, 0], bz: [0, 0], px: [0, 0] };
   let hayPose = false;
   let inicioRetorno = -1;
+  // Sonidos sincronizados con la animación: la página decide si suenan (botón global de Sonido).
+  const sonar = (tipo: "paso-nieve" | "paso-madera" | "fogata-on" | "fogata-off") =>
+    window.dispatchEvent(new CustomEvent("sonido-aldea", { detail: tipo }));
+  let pisadaMensajero = 0, pisadaSanta = -1, pisadaRetorno = -1, fogataEncendida = false;
 
   function dibujar(ahora: number) {
     frame = 0;
@@ -1590,6 +1594,12 @@ export function montarTaller(host: HTMLElement) {
     const reaccion = suavizar(t, 4.18, 4.55);
     const paso = (avance+regreso) * Math.PI * 12;
     const andando = Math.sin(regreso*Math.PI) + suavizar(t, .83, 1.22) * (1 - suavizar(t, 3.46, 3.8));
+    // Una pisada cada vez que la zancada del mensajero cruza el centro: nieve fuera, madera en el porche.
+    const pisada = Math.floor(paso / Math.PI);
+    if (pisada !== pisadaMensajero) {
+      if (andando > .35 && !alternar && terminar) sonar(duende.raiz.position.z > 10.6 ? "paso-nieve" : "paso-madera");
+      pisadaMensajero = pisada;
+    }
 
     for (const { pieza, x, y } of nieve) {
       pieza.position.x = x + Math.sin(ambiente * .85 + y) * .19;
@@ -1629,11 +1639,20 @@ export function montarTaller(host: HTMLElement) {
     const asientoFinal=lectura?suavizar(reloj,3.8,4.5):0;
     const ajustarGafas=lectura?suavizar(reloj,4.45,5.15):0;
     const abrir=lectura?suavizar(reloj,5.05,5.55):0;
-    const pisada=Math.sin(camino*16*Math.PI)*Math.sin(camino*Math.PI);
-    santa.raiz.position.set(2.55-5*camino,.05+.09*Math.abs(pisada)-.09*asientoFinal,10.2-11.66*camino);
+    const pisadaSillon=Math.sin(camino*16*Math.PI)*Math.sin(camino*Math.PI);
+    // Pasos de Santa sobre la madera, al ritmo de sus piernas, camino del sillón.
+    const pasoSanta=lectura?Math.floor(camino*16):-1;
+    if(pasoSanta!==pisadaSanta){
+      if(pasoSanta>0 && camino<.98 && !alternar) sonar("paso-madera");
+      pisadaSanta=pasoSanta;
+    }
+    // Fogata: suena mientras Santa está sentado en el sillón frente a la chimenea.
+    const sentado=lectura>0 && asientoFinal>.9;
+    if(sentado!==fogataEncendida){fogataEncendida=sentado;sonar(sentado?"fogata-on":"fogata-off");}
+    santa.raiz.position.set(2.55-5*camino,.05+.09*Math.abs(pisadaSillon)-.09*asientoFinal,10.2-11.66*camino);
     if(lectura){
       santa.raiz.rotation.y=-2.73*suavizar(reloj,0,.4)*(1-suavizar(reloj,3.05,3.85));
-      santa.brazos.forEach((brazo,i)=>{brazo.rotation.x=pisada*(i?-.5:.5)
+      santa.brazos.forEach((brazo,i)=>{brazo.rotation.x=pisadaSillon*(i?-.5:.5)
         -(i?2.3:0)*Math.sin(ajustarGafas*Math.PI);});
     }
     if(!lectura) lecturaSaludada=0;
@@ -1648,7 +1667,7 @@ export function montarTaller(host: HTMLElement) {
     cartaAbierta.scale.x=lectura?.15+.85*abrir:1;
     brillo.visible=cartaAbierta.visible;
     brillo.scale.setScalar(lectura && gesto<2 ? .8+Math.sin(gesto*9)*.65 : .45);
-    santa.piernas.forEach((pierna,i)=>{pierna.rotation.x=-1.2*asientoFinal+pisada*(i?.65:-.65);});
+    santa.piernas.forEach((pierna,i)=>{pierna.rotation.x=-1.2*asientoFinal+pisadaSillon*(i?.65:-.65);});
     if(cartaAbierta.visible){
       santa.raiz.rotation.y=0;
       santa.brazos.forEach((brazo,i)=>{
@@ -1685,7 +1704,10 @@ export function montarTaller(host: HTMLElement) {
         santa.cabeza.rotation.x=L(posa.hx,santa.cabeza.rotation.x,r);
         santa.brazos.forEach((b,i)=>{b.rotation.x=L(posa.bx[i],b.rotation.x,r);b.rotation.z=L(posa.bz[i],b.rotation.z,r);});
         santa.piernas.forEach((p,i)=>{p.rotation.x=L(posa.px[i],p.rotation.x,r)+Math.sin(r*Math.PI*6)*(i?.4:-.4)*Math.sin(r*Math.PI);});
-        if(r>=1) inicioRetorno=-1;
+        // Pasos de vuelta al frente del taller.
+        const pasoVuelta=Math.floor(r*6);
+        if(pasoVuelta!==pisadaRetorno){if(pasoVuelta>0 && r<1 && !alternar) sonar("paso-madera");pisadaRetorno=pasoVuelta;}
+        if(r>=1){inicioRetorno=-1;pisadaRetorno=-1;}
       }
     }
     sobre.visible=!cartaAbierta.visible;

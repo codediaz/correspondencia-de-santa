@@ -8,7 +8,7 @@ import { SelloPostal } from "@/components/sello-postal";
 import { FichaCarta } from "@/components/ficha-carta";
 import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, destelloMagico, golpeTecla, iniciarTeclado, risaSanta } from "@/lib/audio-polar";
+import { burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, risaSanta } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
 const MENSAJES_CHOCOLATE = [
@@ -103,7 +103,7 @@ export default function Home() {
     const opciones: readonly Sello[] = sellosNavidenos;
     const actual = Math.max(0, opciones.indexOf(sello));
     setSello(opciones[(actual + direccion + opciones.length) % opciones.length]);
-    efecto(ctx => destelloMagico(ctx));
+    efecto(ctx => cascabeles(ctx, 4));
   }
   // La Torre del Reloj de la escena 3D avisa con un evento al tocarla.
   const efectoRef = useRef(efecto);
@@ -123,6 +123,24 @@ export default function Home() {
     window.addEventListener("toque-aldea", alTocar);
     return () => window.removeEventListener("toque-aldea", alTocar);
   }, []);
+  // Sonidos que dispara la escena 3D: pasos (nieve o madera) y la fogata mientras Santa está sentado.
+  const [fogata, setFogata] = useState(false);
+  useEffect(() => {
+    const alSonar = (e: Event) => {
+      const tipo = (e as CustomEvent<string>).detail;
+      if (tipo === "paso-nieve") efectoRef.current(ctx => pasoNieve(ctx));
+      else if (tipo === "paso-madera") efectoRef.current(ctx => pasoMadera(ctx));
+      else setFogata(tipo === "fogata-on");
+    };
+    window.addEventListener("sonido-aldea", alSonar);
+    return () => window.removeEventListener("sonido-aldea", alSonar);
+  }, []);
+  useEffect(() => {
+    const ctx = audio.current;
+    if (!fogata || !sonido || !ctx) return;
+    const fuego = iniciarFogata(ctx);
+    return () => fuego.detener();
+  }, [fogata, sonido]);
   useEffect(() => {
     if (!burbuja) return;
     const t = setTimeout(() => setBurbuja(null), 3400);
@@ -320,6 +338,7 @@ export default function Home() {
 
       const nuevaCarta = data.carta as CartaRecord;
       setEntregando(true); setVista("viaje"); tono(880,.75);
+      efecto(ctx => cascabeles(ctx, 8));
       await taller.current?.entregar(() => {
         reir();
         [523,659,784,1047].forEach((hz,i)=>tono(hz,.12+i*.15,.018));
