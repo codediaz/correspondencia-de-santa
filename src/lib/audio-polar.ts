@@ -206,3 +206,49 @@ export function campanadaReloj(ctx: AudioContext) {
     osc.start(t); osc.stop(t + caida + .05);
   });
 }
+
+/** Cascabeles del trineo: varios golpecitos metálicos suaves y desordenados. */
+export function cascabeles(ctx: AudioContext) {
+  const t0 = ctx.currentTime + .01;
+  const suave = ctx.createBiquadFilter();
+  suave.type = "lowpass";
+  suave.frequency.value = 6000;
+  const salida = ctx.createGain();
+  salida.gain.value = .03;
+  suave.connect(salida).connect(ctx.destination);
+  for (let golpe = 0; golpe < 7; golpe++) {
+    const t = t0 + golpe * .075 + azar(0, .03);
+    const base = azar(2100, 2500);
+    for (const [razon, nivel] of [[1, .8], [1.51, .45], [2.37, .25]]) {
+      const osc = ctx.createOscillator();
+      osc.frequency.value = base * razon;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(.0001, t);
+      env.gain.exponentialRampToValueAtTime(nivel * azar(.6, 1), t + .004);
+      env.gain.exponentialRampToValueAtTime(.0001, t + .16);
+      osc.connect(env).connect(suave);
+      osc.start(t); osc.stop(t + .2);
+    }
+  }
+}
+
+/** Burbuja breve del chocolate caliente: dos "blups" con el tono subiendo. */
+export function burbujaChocolate(ctx: AudioContext) {
+  const t0 = ctx.currentTime + .01;
+  const salida = ctx.createGain();
+  salida.gain.value = .045;
+  salida.connect(ctx.destination);
+  [0, .11].forEach((retraso, i) => {
+    const t = t0 + retraso;
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(260 + i * 60, t);
+    osc.frequency.exponentialRampToValueAtTime(780 + i * 120, t + .07);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(.0001, t);
+    env.gain.exponentialRampToValueAtTime(1, t + .008);
+    env.gain.exponentialRampToValueAtTime(.0001, t + .09);
+    osc.connect(env).connect(salida);
+    osc.start(t); osc.stop(t + .1);
+  });
+}

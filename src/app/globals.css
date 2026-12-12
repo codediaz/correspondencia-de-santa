@@ -539,3 +539,17 @@ main > section {background-color:#fffbef;}
   #buzon .cotton-paper {overflow:visible !important}
   .carta-original p {max-height:none !important;overflow:visible !important}
 }
+
+/* Botón secundario estilo sello y captura PNG */
+.sello-boton-secundario {background:#f7f0dc;color:#8b1e24;border-color:#c59b27;box-shadow:0 4px 0 #8b6b43}
+.sello-boton-secundario:active {box-shadow:0 1px 0 #8b6b43}
+.sello-boton:disabled {opacity:.7;cursor:progress}
+.aviso-imagen {flex-basis:100%;font:600 .85rem Georgia,serif;color:#ffd9d4}
+.capturando .carta-original p {max-height:none !important;overflow:visible !important}
+
+/* Burbuja de mensaje sobre la aldea (caseta de chocolate) */
+.burbuja-aldea {position:absolute;z-index:5;max-width:17rem;padding:.6rem .9rem;transform:translate(-50%,-100%);background:#2b1d12;color:#faf3e0;border:2px solid #c59b27;border-radius:.7rem;box-shadow:0 8px 20px #0009;font:600 .9rem/1.4 Georgia,serif;text-align:center;pointer-events:none;animation:burbuja-aparece .35s cubic-bezier(.2,1.4,.4,1) both}
+.burbuja-aldea::after {content:"";position:absolute;left:50%;top:100%;width:.8rem;height:.8rem;background:#2b1d12;border-right:2px solid #c59b27;border-bottom:2px solid #c59b27;transform:translate(-50%,-55%) rotate(45deg)}
+@keyframes burbuja-aparece {from {opacity:0;transform:translate(-50%,-85%) scale(.8)}}
+@media(prefers-reduced-motion:reduce){.burbuja-aldea{animation:none}}
+@media print {.burbuja-aldea {display:none}}

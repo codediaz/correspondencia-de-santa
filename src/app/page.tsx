@@ -8,9 +8,15 @@ import { SelloPostal } from "@/components/sello-postal";
 import { FichaCarta } from "@/components/ficha-carta";
 import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { campanadaReloj, campanillaRetorno, destelloMagico, golpeTecla, iniciarTeclado, risaSanta } from "@/lib/audio-polar";
+import { burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, destelloMagico, golpeTecla, iniciarTeclado, risaSanta } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
+const MENSAJES_CHOCOLATE = [
+  "¡Chocolate calentito con malvaviscos! ☕",
+  "Los elfos dicen: una taza más y a envolver regalos 🎁",
+  "Receta secreta de Mamá Noel: canela y una pizca de magia ✨",
+  "¡Cuidado, quema! Sopla despacito como el viento del norte ❄️",
+];
 const TECLAS_DECORATIVAS = ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"];
 const TECLAS_MUDAS = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock", "Tab", "Escape", "Dead", "Unidentified"]);
 
@@ -100,11 +106,56 @@ export default function Home() {
   // La Torre del Reloj de la escena 3D avisa con un evento al tocarla.
   const efectoRef = useRef(efecto);
   useEffect(() => { efectoRef.current = efecto; });
+  const [burbuja, setBurbuja] = useState<{ x: number; y: number; texto: string; id: number } | null>(null);
   useEffect(() => {
-    const sonar = () => efectoRef.current(ctx => campanadaReloj(ctx));
-    window.addEventListener("campanada-reloj", sonar);
-    return () => window.removeEventListener("campanada-reloj", sonar);
+    let siguiente = 0;
+    const alTocar = (e: Event) => {
+      const { tipo, x, y } = (e as CustomEvent<{ tipo: string; x: number; y: number }>).detail;
+      if (tipo === "reloj") efectoRef.current(ctx => campanadaReloj(ctx));
+      else if (tipo === "trineo") efectoRef.current(ctx => cascabeles(ctx));
+      else if (tipo === "chocolate") {
+        efectoRef.current(ctx => burbujaChocolate(ctx));
+        setBurbuja({ x, y, texto: MENSAJES_CHOCOLATE[siguiente++ % MENSAJES_CHOCOLATE.length], id: Date.now() });
+      }
+    };
+    window.addEventListener("toque-aldea", alTocar);
+    return () => window.removeEventListener("toque-aldea", alTocar);
   }, []);
+  useEffect(() => {
+    if (!burbuja) return;
+    const t = setTimeout(() => setBurbuja(null), 3400);
+    return () => clearTimeout(t);
+  }, [burbuja]);
+
+  // Exporta el pergamino de la postal como PNG (sin los botones de acción).
+  const postalRef = useRef<HTMLDivElement>(null);
+  const [guardandoImagen, setGuardandoImagen] = useState(false);
+  const [errorImagen, setErrorImagen] = useState(false);
+  async function guardarImagen() {
+    const nodo = postalRef.current;
+    if (!nodo || !postalActual || guardandoImagen) return;
+    setGuardandoImagen(true);
+    setErrorImagen(false);
+    nodo.classList.add("capturando");
+    try {
+      const { toPng } = await import("html-to-image");
+      const url = await toPng(nodo, {
+        pixelRatio: 2,
+        cacheBust: true,
+        filter: (n) => !(n instanceof HTMLElement && n.classList.contains("acciones-postal")),
+      });
+      const enlace = document.createElement("a");
+      const nombreArchivo = postalActual.nombre.normalize("NFD").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "postal";
+      enlace.href = url;
+      enlace.download = `postal-de-santa-${nombreArchivo}.png`;
+      enlace.click();
+    } catch {
+      setErrorImagen(true);
+    } finally {
+      nodo.classList.remove("capturando");
+      setGuardandoImagen(false);
+    }
+  }
   function pulsarTeclaDecorativa(tecla: string) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const teclas = document.querySelectorAll<HTMLElement>(".teclas-vintage span");
@@ -302,6 +353,11 @@ export default function Home() {
             tono(988); tono(1319,.08,.015); e.currentTarget.focus();
             if(i===0){if(!audio.current) activar(true); setVista("mesa");}
           }}><i aria-hidden="true">◆</i><span>{line}</span></button>)}</div>
+        {burbuja && vista === "inicio" && (
+          <div key={burbuja.id} className="burbuja-aldea" role="status" style={{ left: `${burbuja.x}%`, top: `${burbuja.y}%` }}>
+            {burbuja.texto}
+          </div>
+        )}
         {vista === "mesa" && !enviando && (
           <div className="cambiar-mensajero" role="group" aria-label="Mensajero">
             <button type="button" onClick={() => cambiarMensajero(-1)} aria-label="Mensajero anterior">◀</button>
@@ -501,6 +557,7 @@ export default function Home() {
               ) : postalActual ? (
                 <div
                   key={postalActual.id}
+                  ref={postalRef}
                   className="animate-postcard-arrive postcard-frame flex flex-1 flex-col rounded-xl shadow-lg"
                 >
                   <article className="cotton-paper flex flex-1 flex-col justify-between rounded-lg px-6 py-4 shadow-inner sm:px-7 sm:py-5">
@@ -577,6 +634,10 @@ export default function Home() {
                       </button>
                     )}
                     <button type="button" className="print-postal" onClick={() => window.print()}>Guardar postal como PDF</button>
+                    <button type="button" className="sello-boton sello-boton-secundario" onClick={guardarImagen} disabled={guardandoImagen}>
+                      {guardandoImagen ? "Preparando imagen…" : "🖼 Guardar como imagen"}
+                    </button>
+                    {errorImagen && <p role="alert" className="aviso-imagen">No pudimos crear la imagen. Prueba con “Guardar postal como PDF”.</p>}
                   </div>
                 </div>
               ) : (

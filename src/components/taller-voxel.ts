@@ -368,6 +368,8 @@ export function montarTaller(host: HTMLElement) {
 
   // Trineo y renos: agrupados y llevados hacia el fondo, al claro de la derecha
   const caravana = grupo(fuera, 1.2, 0, -7);
+  caravana.userData.toque = "trineo";
+  caravana.userData.ancla = new T.Vector3(8, 0, 21);
 
   // Renos de Santa
   const haloNariz = traslucido("#ff4a3a", .35);
@@ -601,6 +603,7 @@ export function montarTaller(host: HTMLElement) {
 
   // ---- Caseta de chocolate caliente con vapor ----
   const caseta = grupo(fuera, 10.6, 0, 9.2);
+  caseta.userData.toque = "chocolate";
   caseta.rotation.y = -.25;
   bloque(caseta, 0, .55, 0, 1.9, 1.1, .9, "#8a5638");
   bloque(caseta, 0, 1.13, .05, 2.05, .1, 1.05, "#c98b57");
@@ -744,7 +747,7 @@ export function montarTaller(host: HTMLElement) {
 
   // Torre del Reloj del Polo Norte (izquierda, detrás del cartel) marcando las 11:55
   const torre = grupo(fuera, -13.5, 0, 12.5);
-  torre.userData.torre = true;
+  torre.userData.toque = "reloj";
   torre.rotation.y = Math.atan2(7 + 13.5, 36 - 12.5);
   for (let f = 0; f < 10; f++) {
     const extra = f === 0 ? .3 : 0;
@@ -1449,19 +1452,72 @@ export function montarTaller(host: HTMLElement) {
     hovered = undefined;
     host.style.cursor = "";
   }
+  // Órbita limitada de la cámara en la vista inicial (arrastrar y rueda), con límites de ángulo y zoom.
+  const orbita = { yaw: 0, pitch: 0, zoom: 1, yawObj: 0, pitchObj: 0, zoomObj: 1, ultimoToque: 0 };
+  let arrastre: { x: number; y: number; yaw: number; pitch: number; movido: boolean } | null = null;
+  let ignorarClic = false;
+  const enInicio = () => game?.dataset.view === "inicio" && game.dataset.guide === "-1";
+  function alPresionar(e: PointerEvent) {
+    if (!enInicio() || e.button !== 0) return;
+    arrastre = { x: e.clientX, y: e.clientY, yaw: orbita.yawObj, pitch: orbita.pitchObj, movido: false };
+  }
+  function alArrastrar(e: PointerEvent) {
+    if (!arrastre) return;
+    const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y;
+    if (!arrastre.movido && Math.hypot(dx, dy) > 6) {
+      arrastre.movido = true;
+      host.setPointerCapture?.(e.pointerId);
+      clearHover();
+    }
+    if (!arrastre.movido) return;
+    orbita.yawObj = T.MathUtils.clamp(arrastre.yaw - dx * .0035, -.42, .42);
+    orbita.pitchObj = T.MathUtils.clamp(arrastre.pitch + dy * .0025, -.1, .16);
+    orbita.ultimoToque = performance.now();
+    host.style.cursor = "grabbing";
+    programar();
+  }
+  function alSoltar(e: PointerEvent) {
+    if (!arrastre) return;
+    ignorarClic = arrastre.movido;
+    if (host.hasPointerCapture?.(e.pointerId)) host.releasePointerCapture(e.pointerId);
+    arrastre = null;
+    host.style.cursor = "";
+  }
+  function alRueda(e: WheelEvent) {
+    if (!enInicio()) return;
+    e.preventDefault();
+    orbita.zoomObj = T.MathUtils.clamp(orbita.zoomObj * (1 + Math.sign(e.deltaY) * .06), .82, 1.12);
+    orbita.ultimoToque = performance.now();
+    programar();
+  }
+  host.style.touchAction = "none";
+  host.addEventListener("pointerdown", alPresionar);
+  host.addEventListener("pointermove", alArrastrar);
+  host.addEventListener("pointerup", alSoltar);
+  host.addEventListener("pointercancel", alSoltar);
+  host.addEventListener("wheel", alRueda, { passive: false });
+  const desfaseOrbita = new T.Vector3(), esferaOrbita = new T.Spherical(), puntoToque = new T.Vector3();
+
   function interact(event: PointerEvent | MouseEvent) {
+    if (event.type === "click" && ignorarClic) { ignorarClic = false; return; }
+    if (arrastre?.movido) return;
     if(game?.dataset.view !== "inicio" || game.dataset.guide !== "-1") return clearHover();
     const rect = host.getBoundingClientRect();
     pointer.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
     ray.setFromCamera(pointer,camara);
     let object: T.Object3D | null = ray.intersectObjects(escena.children,true)[0]?.object ?? null;
+    // Elementos de la aldea que responden al clic: torre del reloj, trineo con renos y caseta de chocolate.
     for (let o: T.Object3D | null = object; o; o = o.parent) {
-      if (!o.userData.torre) continue;
+      const tipo = o.userData.toque as string | undefined;
+      if (!tipo) continue;
       clearHover();
       host.style.cursor = "pointer";
       if (event.type === "click") {
-        inicioCampanada = performance.now();
-        window.dispatchEvent(new Event("campanada-reloj"));
+        if (tipo === "reloj") inicioCampanada = performance.now();
+        o.localToWorld(puntoToque.copy((o.userData.ancla as T.Vector3 | undefined) ?? new T.Vector3()));
+        puntoToque.y += tipo === "reloj" ? 6.4 : 2.6;
+        puntoToque.project(camara);
+        window.dispatchEvent(new CustomEvent("toque-aldea", { detail: { tipo, x: 50 + puntoToque.x * 50, y: 50 - puntoToque.y * 50 } }));
         programar();
       }
       return;
@@ -1706,6 +1762,18 @@ export function montarTaller(host: HTMLElement) {
       }else if(view==="inicio"){
         cameraPosition.set(7+Math.sin(ambiente*.13)*1.2,9.6,wide?36:40);
         cameraTarget.set(0,2.2,8);
+        // Tras unos segundos sin tocar, la órbita vuelve suavemente al encuadre principal.
+        if(!arrastre && ahora-orbita.ultimoToque>6000){
+          orbita.yawObj*=.985; orbita.pitchObj*=.985; orbita.zoomObj=1+(orbita.zoomObj-1)*.985;
+        }
+        orbita.yaw+=(orbita.yawObj-orbita.yaw)*.15;
+        orbita.pitch+=(orbita.pitchObj-orbita.pitch)*.15;
+        orbita.zoom+=(orbita.zoomObj-orbita.zoom)*.15;
+        esferaOrbita.setFromVector3(desfaseOrbita.copy(cameraPosition).sub(cameraTarget));
+        esferaOrbita.theta+=orbita.yaw;
+        esferaOrbita.phi=T.MathUtils.clamp(esferaOrbita.phi-orbita.pitch,.55,1.45);
+        esferaOrbita.radius*=orbita.zoom;
+        cameraPosition.copy(cameraTarget).add(desfaseOrbita.setFromSpherical(esferaOrbita));
       }else{
         const pos=duende.raiz.position;
         cameraPosition.set(pos.x+2.5,3.2,pos.z+(wide?5.8:7));
@@ -1813,6 +1881,11 @@ export function montarTaller(host: HTMLElement) {
       host.removeEventListener("pointermove",interact);
       host.removeEventListener("pointerleave",clearHover);
       host.removeEventListener("click",interact);
+      host.removeEventListener("pointerdown", alPresionar);
+      host.removeEventListener("pointermove", alArrastrar);
+      host.removeEventListener("pointerup", alSoltar);
+      host.removeEventListener("pointercancel", alSoltar);
+      host.removeEventListener("wheel", alRueda);
       cambios.disconnect();
       medidas.disconnect();
       vista.disconnect();
