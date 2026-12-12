@@ -10,7 +10,7 @@ import { cx } from "@/utils/cx";
 import { FichaCarta } from "@/components/ficha-carta";
 import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, risaSanta, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
+import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, risaSanta, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
 /** Máximo de caracteres por campo (el servidor aplica los mismos límites). */
@@ -44,12 +44,16 @@ const SUGERENCIAS_RAPIDAS = [
   },
 ];
 
-const pasos = [
-  "Acércate al escritorio para escribir tu carta a Santa.",
-  "Este es tu mensajero mágico. En la mesa de escribir, usa las flechas ◀ ▶ junto a él para cambiarlo: Muñeco de nieve, Duende o Rodolfo.",
-  "Sella y envía tu carta: tu mensajero la llevará hasta Santa y recibirás su postal, que puedes guardar como PDF o como imagen.",
-  "Explora la aldea: toca la Torre del Reloj para oír su campanada, el trineo para escuchar los cascabeles, el Expreso Polar para su silbato o el puesto de chocolate caliente.",
-  "Arrastra con el ratón o el dedo para girar la cámara y usa la rueda para acercarte. Al soltarla, vuelve sola al encuadre.",
+// Pasos de la guía. `resalta` ilumina un botón del HUD; el paso "mensajero" incluye su selector interactivo.
+// El índice también mueve la cámara 3D (0 escritorio, 1 mensajero, 2 Santa, 3 Torre del Reloj, 4 giro de cámara).
+const pasos: { titulo: string; texto: string; resalta?: "recientes" | "sonido" | "guia"; mensajero?: boolean }[] = [
+  { titulo: "Tu escritorio", texto: "Aquí escribes tu carta a Santa: tu nombre, tu ciudad y tu deseo. ¿Sin ideas? Pulsa una de las sugerencias ✨." },
+  { titulo: "Elige tu mensajero", texto: "¡Pruébalo! Usa las flechas para cambiar de mensajero. Él llevará tu carta a Santa y su dibujo aparecerá en la estampilla.", mensajero: true },
+  { titulo: "Sella y envía", texto: "Pulsa «Sellar y enviar carta»: tu mensajero viajará hasta Santa y recibirás su postal, que puedes guardar como PDF o imagen. Puedes enviar hasta 3 cartas cada 5 minutos." },
+  { titulo: "Explora la aldea", texto: "La aldea está llena de sorpresas: la torre, el tren, los vecinos… Cuando termines la guía, toca lo que te llame la atención y descubre cómo reacciona cada uno. ¿Las encontrarás todas?" },
+  { titulo: "Mueve la cámara", texto: "Arrastra con el ratón o el dedo para girar la vista y usa la rueda (o pellizca) para acercarte. Al soltar, vuelve sola al encuadre." },
+  { titulo: "Cartas recientes", texto: "Aquí arriba verás las cartas que otras personas enviaron esta noche. Pulsa «Ver postal» en cualquiera para abrir la respuesta de Santa.", resalta: "recientes" },
+  { titulo: "Música y guía", texto: "Activa o silencia la música navideña y ajusta su volumen. Puedes volver a abrir esta guía cuando quieras con «？ Guía».", resalta: "sonido" },
 ];
 const rincones = [
   ["Escritorio", "Aquí empieza tu carta."], ["Mensajero", "¡Listo para salir!"],
@@ -68,19 +72,8 @@ const unicas = (cartas: CartaRecord[]) => cartas.filter((c, i, todas) => todas.f
 export default function Home() {
   const [vista,setVista] = useState("inicio");
   const [paso, setPaso] = useState(-1);
-  useEffect(() => {
-    try {
-      if (!localStorage.getItem("guia-polar-v2")) {
-        const frame = requestAnimationFrame(() => {
-          setPaso(0);
-          try { localStorage.setItem("guia-polar-v2","1"); } catch {}
-        });
-        return () => cancelAnimationFrame(frame);
-      }
-    } catch {}
-  }, []);
   const [sonido,setSonido] = useState(false);
-  const [volumen,setVolumen] = useState(80);
+  const [volumen,setVolumen] = useState(5);
   const musica = useRef<ReturnType<typeof iniciarTeclado> | null>(null);
   const audio = useRef<AudioContext | null>(null);
   function activar(on:boolean) {
@@ -88,13 +81,39 @@ export default function Home() {
     else {window.speechSynthesis?.cancel(); void audio.current?.suspend();}
     setSonido(on);
   }
+  // Primera visita: se abre la guía sola, con la música encendida.
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem("guia-polar-v2")) {
+        const frame = requestAnimationFrame(() => {
+          setPaso(0);
+          // La guía arranca con la música encendida (el navegador la deja sonar desde el primer toque).
+          activar(true);
+          try { localStorage.setItem("guia-polar-v2","1"); } catch {}
+        });
+        return () => cancelAnimationFrame(frame);
+      }
+    } catch {}
+  }, []);
+  // Los navegadores no dejan sonar audio sin un gesto: si el sonido está activado pero el contexto sigue
+  // suspendido (guía abierta al cargar), se reanuda con el primer toque, clic o tecla.
+  useEffect(() => {
+    if (!sonido) return;
+    const reanudar = () => { if (audio.current?.state === "suspended") void audio.current.resume(); };
+    window.addEventListener("pointerdown", reanudar, { capture: true });
+    window.addEventListener("keydown", reanudar, { capture: true });
+    return () => {
+      window.removeEventListener("pointerdown", reanudar, { capture: true });
+      window.removeEventListener("keydown", reanudar, { capture: true });
+    };
+  }, [sonido]);
   function tono(hz:number,delay=0,volume=.025){
     const ctx=audio.current;
     if(!ctx || ctx.state!=="running") return;
     const osc=ctx.createOscillator(), gain=ctx.createGain(), t=ctx.currentTime+delay;
     osc.frequency.value=hz; gain.gain.setValueAtTime(volume,t);
     gain.gain.exponentialRampToValueAtTime(.0001,t+.7);
-    osc.connect(gain).connect(ctx.destination); osc.start(t); osc.stop(t+.7);
+    osc.connect(gain).connect(salidaEfectos(ctx)); osc.start(t); osc.stop(t+.7);
   }
   // Efectos de máquina de escribir: solo suenan si el sonido global está encendido.
   function efecto(sonar: (ctx: AudioContext) => void) {
@@ -116,6 +135,13 @@ export default function Home() {
     setSello(opciones[(actual + direccion + opciones.length) % opciones.length]);
     efecto(ctx => cascabeles(ctx, 4));
   }
+  const selectorMensajero = (clase: string) => (
+    <div className={clase} role="group" aria-label="Mensajero">
+      <button type="button" onClick={() => cambiarMensajero(-1)} aria-label="Mensajero anterior">◀</button>
+      <span aria-live="polite"><SelloPostal sello={sello} />{sello}</span>
+      <button type="button" onClick={() => cambiarMensajero(1)} aria-label="Siguiente mensajero">▶</button>
+    </div>
+  );
   // La Torre del Reloj de la escena 3D avisa con un evento al tocarla.
   const efectoRef = useRef(efecto);
   useEffect(() => { efectoRef.current = efecto; });
@@ -205,7 +231,13 @@ export default function Home() {
     musica.current = iniciarTeclado(audio.current);
     return () => { musica.current?.detener(); musica.current = null; };
   },[sonido]);
-  useEffect(() => { musica.current?.ajustar(volumen / 100); }, [volumen, sonido]);
+  // Un solo control para todo: la música sigue el porcentaje y los efectos se escalan en la misma proporción
+  // (con el 80 % original, efectos y música quedaban equilibrados; se conserva esa relación).
+  const nivelEfectos = Math.min(1.25, volumen / 80);
+  useEffect(() => {
+    musica.current?.ajustar(volumen / 100);
+    if (audio.current) ajustarEfectos(audio.current, nivelEfectos);
+  }, [volumen, sonido, nivelEfectos]);
   const [lectura,setLectura] = useState(0);
   function reir() {
     if(audio.current?.state==="running") risaSanta(audio.current);
@@ -476,21 +508,46 @@ export default function Home() {
           </div>
         )}
         {vista === "mesa" && !enviando && (
-          <div className="cambiar-mensajero" role="group" aria-label="Mensajero">
-            <button type="button" onClick={() => cambiarMensajero(-1)} aria-label="Mensajero anterior">◀</button>
-            <span aria-live="polite"><SelloPostal sello={sello} />{sello}</span>
-            <button type="button" onClick={() => cambiarMensajero(1)} aria-label="Siguiente mensajero">▶</button>
-          </div>
+          selectorMensajero("cambiar-mensajero")
         )}
         <header className="game-hud"><strong>✦　Polo Norte</strong><div>
-          {!enEntrega && <button disabled={enviando} onClick={()=>{setVista("inicio");setPaso(0);tono(784);}}>？ Guía</button>}
-          <span className="control-musica">
+          {!enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setPaso(0);tono(784);}}>？ Guía</button>}
+          <span className={cx("control-musica", pasos[paso]?.resalta === "sonido" && "resaltado-guia")}>
           <button onClick={e => {activar(!sonido); e.currentTarget.focus();}} aria-pressed={sonido}>{sonido ? "♪ Sonido" : "♪ Silencio"}</button>
           <label className="volumen-musica">Música <input type="range" min="0" max="100" value={volumen} aria-label="Volumen de la música" aria-valuetext={volumen+" %"} onChange={e=>setVolumen(Number(e.target.value))} /></label>
           </span>
-          {!enEntrega && <button disabled={enviando || vista==="sentando"} onClick={abrirRecientes}>📬 Cartas recientes ({cartasRecientes.length})</button>}
+          {!enEntrega && <button className={cx(pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || vista==="sentando"} onClick={abrirRecientes}>📬 Cartas recientes ({cartasRecientes.length})</button>}
         </div></header>
-        {paso >= 0 && <aside className="polar-guide" aria-label="Guía del taller"><small>GUÍA DEL TALLER · {paso+1}/{pasos.length}</small><p aria-live="polite">{pasos[paso]}</p><div><button onClick={()=>setPaso(-1)}>Saltar</button><button onClick={()=>{tono(988);setPaso(paso===pasos.length-1?-1:paso+1);}}>{paso===pasos.length-1?"Terminar":"Siguiente →"}</button></div></aside>}
+        {paso >= 0 && (
+          <aside className="polar-guide" aria-label="Guía del taller" onKeyDown={e => { if (e.key === "Escape") setPaso(-1); }}>
+            <small>GUÍA DEL TALLER · {paso + 1}/{pasos.length}</small>
+            <h2 aria-live="polite">{pasos[paso].titulo}</h2>
+            <p>{pasos[paso].texto}</p>
+            {pasos[paso].mensajero && selectorMensajero("selector-guia")}
+            <ol className="puntos-guia" aria-label="Pasos de la guía">
+              {pasos.map((p, i) => (
+                <li key={p.titulo}>
+                  <button type="button" aria-label={`Paso ${i + 1}: ${p.titulo}`} aria-current={i === paso ? "step" : undefined} onClick={() => { tono(988); setPaso(i); }} />
+                </li>
+              ))}
+            </ol>
+            <div className="acciones-guia">
+              <button type="button" onClick={() => setPaso(-1)}>Saltar</button>
+              <span>
+                {paso > 0 && <button type="button" onClick={() => { tono(784); setPaso(paso - 1); }}>← Atrás</button>}
+                <button type="button" className="guia-siguiente" onClick={() => {
+                  tono(988);
+                  if (paso < pasos.length - 1) { setPaso(paso + 1); return; }
+                  setPaso(-1);
+                  if (!audio.current) activar(true);
+                  setVista("mesa");
+                }}>
+                  {paso === pasos.length - 1 ? "¡A escribir!" : "Siguiente →"}
+                </button>
+              </span>
+            </div>
+          </aside>
+        )}
         {vista === "inicio" && paso < 0 && <div className="game-title"><small>Oficina de Papá Noel</small><h1>Correo de <em>Medianoche</em></h1><button onClick={() => {if (!audio.current) activar(true); setVista("mesa");}}>Escribir carta a Santa　→</button></div>}
         <div className="game-panels">
         {["mesa","buzon"].includes(vista) && <button className="close-panel" disabled={enviando} onClick={() => setVista("inicio")} aria-label="Cerrar panel">✕</button>}

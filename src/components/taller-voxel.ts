@@ -2260,6 +2260,16 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
   host.addEventListener("wheel", alRueda, { passive: false });
   const desfaseOrbita = new T.Vector3(), esferaOrbita = new T.Spherical(), puntoToque = new T.Vector3();
 
+  // Reacción de un elemento de la aldea al tocarlo (animación + evento para el sonido y la burbuja de la página).
+  function reaccionar(tipo: string, o: T.Object3D) {
+    if (tipo === "reloj") inicioCampanada = performance.now();
+    if (tipo === "cascanueces") inicioSaludo = performance.now();
+    if (tipo === "oso") inicioSaltoOso = performance.now();
+    o.localToWorld(puntoToque.copy((o.userData.ancla as T.Vector3 | undefined) ?? new T.Vector3()));
+    puntoToque.y += tipo === "reloj" ? 6.4 : 2.6;
+    puntoToque.project(camara);
+    window.dispatchEvent(new CustomEvent("toque-aldea", { detail: { tipo, x: 50 + puntoToque.x * 50, y: 50 - puntoToque.y * 50 } }));
+  }
   function interact(event: PointerEvent | MouseEvent) {
     if (event.type === "click" && ignorarClic) { ignorarClic = false; return; }
     if (arrastre?.movido) return;
@@ -2275,13 +2285,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
       clearHover();
       host.style.cursor = "pointer";
       if (event.type === "click") {
-        if (tipo === "reloj") inicioCampanada = performance.now();
-        if (tipo === "cascanueces") inicioSaludo = performance.now();
-    if (tipo === "oso") inicioSaltoOso = performance.now();
-        o.localToWorld(puntoToque.copy((o.userData.ancla as T.Vector3 | undefined) ?? new T.Vector3()));
-        puntoToque.y += tipo === "reloj" ? 6.4 : 2.6;
-        puntoToque.project(camara);
-        window.dispatchEvent(new CustomEvent("toque-aldea", { detail: { tipo, x: 50 + puntoToque.x * 50, y: 50 - puntoToque.y * 50 } }));
+        reaccionar(tipo, o);
         programar();
       }
       return;
@@ -2323,7 +2327,7 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
   // Sonidos sincronizados con la animación: la página decide si suenan (botón global de Sonido).
   const sonar = (tipo: "paso-nieve" | "paso-madera" | "fogata-on" | "fogata-off") =>
     window.dispatchEvent(new CustomEvent("sonido-aldea", { detail: tipo }));
-  let pisadaMensajero = 0, pisadaSanta = -1, pisadaRetorno = -1, fogataEncendida = false;
+  let pisadaMensajero = 0, pisadaSanta = -1, fogataEncendida = false;
 
   function dibujar(ahora: number) {
     frame = 0;
@@ -2465,10 +2469,9 @@ export function montarTaller(host: HTMLElement, alListo?: () => void) {
         santa.cabeza.rotation.x=L(posa.hx,santa.cabeza.rotation.x,r);
         santa.brazos.forEach((b,i)=>{b.rotation.x=L(posa.bx[i],b.rotation.x,r);b.rotation.z=L(posa.bz[i],b.rotation.z,r);});
         santa.piernas.forEach((p,i)=>{p.rotation.x=L(posa.px[i],p.rotation.x,r)+Math.sin(r*Math.PI*6)*(i?.4:-.4)*Math.sin(r*Math.PI);});
-        // Pasos de vuelta al frente del taller.
-        const pasoVuelta=Math.floor(r*6);
-        if(pasoVuelta!==pisadaRetorno){if(pasoVuelta>0 && r<1 && !alternar) sonar("paso-madera");pisadaRetorno=pasoVuelta;}
-        if(r>=1){inicioRetorno=-1;pisadaRetorno=-1;}
+        // El regreso al frente es silencioso: ocurre al cerrar la postal, con la cámara ya alejada,
+        // y unas pisadas sin nadie caminando a la vista sonaban como un fallo.
+        if(r>=1) inicioRetorno=-1;
       }
     }
     // ---- Sra. Claus ----

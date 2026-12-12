@@ -124,6 +124,26 @@ export function iniciarTeclado(ctx: AudioContext) {
   };
 }
 
+// ---- Volumen de los efectos ---------------------------------------------------
+// Todos los efectos (pasos, cascabeles, campanadas…) pasan por un bus con su propio volumen, que la página
+// sincroniza con el control de música: así un solo deslizador sube o baja todo el sonido.
+const buses = new WeakMap<BaseAudioContext, GainNode>();
+let nivelEfectos = 1;
+export function salidaEfectos(ctx: BaseAudioContext): GainNode {
+  let bus = buses.get(ctx);
+  if (!bus) {
+    bus = ctx.createGain();
+    bus.gain.value = nivelEfectos;
+    bus.connect(ctx.destination);
+    buses.set(ctx, bus);
+  }
+  return bus;
+}
+export function ajustarEfectos(ctx: BaseAudioContext, nivel: number) {
+  nivelEfectos = nivel;
+  salidaEfectos(ctx).gain.setTargetAtTime(nivel, ctx.currentTime, .045);
+}
+
 export function risaSanta(ctx: AudioContext) {
   const synth=window.speechSynthesis;
   const voz=synth?.getVoices().find(v=>/^es(?:[-_]|$)/i.test(v.lang));
@@ -133,7 +153,7 @@ export function risaSanta(ctx: AudioContext) {
     saludo.lang=voz.lang;
     saludo.pitch=.65;
     saludo.rate=.85;
-    saludo.volume=.72;
+    saludo.volume=Math.min(1,.72*nivelEfectos);
     synth.cancel();
     synth.speak(saludo);
     return;
@@ -144,7 +164,7 @@ export function risaSanta(ctx: AudioContext) {
     nivel.gain.setValueAtTime(.0001,t);
     nivel.gain.exponentialRampToValueAtTime(.028,t+.035);
     nivel.gain.exponentialRampToValueAtTime(.0001,t+.6);
-    osc.connect(nivel).connect(ctx.destination);
+    osc.connect(nivel).connect(salidaEfectos(ctx));
     osc.start(t); osc.stop(t+.6);
   });
 }
@@ -172,7 +192,7 @@ export function golpeTecla(ctx: AudioContext, nivel = 1) {
   paso.frequency.value = 2500;
   const salida = ctx.createGain();
   salida.gain.value = azar(.03, .06) * nivel;
-  paso.connect(salida).connect(ctx.destination);
+  paso.connect(salida).connect(salidaEfectos(ctx));
 
   // Micro-pulso de ruido: la tecla tocando el papel.
   const pulso = ctx.createBufferSource();
@@ -208,7 +228,7 @@ export function campanillaRetorno(ctx: AudioContext) {
   apagado.frequency.value = 2600;
   const salida = ctx.createGain();
   salida.gain.value = .025;
-  apagado.connect(salida).connect(ctx.destination);
+  apagado.connect(salida).connect(salidaEfectos(ctx));
   const fundamental = 1320 * azar(.98, 1.02);
   [[1, 1, 1.1], [2.76, .25, .45]].forEach(([razon, nivelParcial, caida]) => {
     const osc = ctx.createOscillator();
@@ -230,7 +250,7 @@ export function destelloMagico(ctx: AudioContext) {
   suave.frequency.value = 5200;
   const salida = ctx.createGain();
   salida.gain.value = .035;
-  suave.connect(salida).connect(ctx.destination);
+  suave.connect(salida).connect(salidaEfectos(ctx));
   [1568, 1976, 2349, 3136, 3951].forEach((hz, i) => {
     const inicio = t + i * .055;
     for (const [razon, nivel] of [[1, .9], [2.01, .2]]) {
@@ -252,7 +272,7 @@ export function burbujaChocolate(ctx: AudioContext) {
   const t0 = ctx.currentTime + .01;
   const salida = ctx.createGain();
   salida.gain.value = .045;
-  salida.connect(ctx.destination);
+  salida.connect(salidaEfectos(ctx));
   [0, .11].forEach((retraso, i) => {
     const t = t0 + retraso;
     const osc = ctx.createOscillator();
@@ -279,7 +299,7 @@ export function cascabeles(ctx: AudioContext, sacudidas = 6) {
   suave.frequency.value = 8000;
   const salida = ctx.createGain();
   salida.gain.value = .028;
-  suave.connect(salida).connect(ctx.destination);
+  suave.connect(salida).connect(salidaEfectos(ctx));
   for (let golpe = 0; golpe < sacudidas; golpe++) {
     const t = t0 + golpe * .07 + azar(0, .025);
     const lado = ctx.createStereoPanner();
@@ -310,7 +330,7 @@ export function campanadaReloj(ctx: AudioContext) {
   suave.frequency.value = 3200;
   const salida = ctx.createGain();
   salida.gain.value = .034;
-  suave.connect(salida).connect(ctx.destination);
+  suave.connect(salida).connect(salidaEfectos(ctx));
   // Parciales típicos de una campana tubular, con su caída propia.
   const parciales = [[1, 1, 5.5], [2.76, .38, 3.2], [5.4, .16, 1.8], [8.93, .06, .9]];
   [[62, 0, .9], [69, .045, .7], [78, .09, .45]].forEach(([midi, retraso, nivelNota]) => {
@@ -353,7 +373,7 @@ export function pasoNieve(ctx: AudioContext) {
   env.gain.exponentialRampToValueAtTime(nivel, t + .01);
   env.gain.exponentialRampToValueAtTime(nivel * .45, t + .04);
   env.gain.exponentialRampToValueAtTime(.0001, t + .09);
-  fuente.connect(graves).connect(agudos).connect(compensa).connect(env).connect(ctx.destination);
+  fuente.connect(graves).connect(agudos).connect(compensa).connect(env).connect(salidaEfectos(ctx));
   fuente.start(t, azar(0, .35)); fuente.stop(t + .1);
 }
 
@@ -363,7 +383,7 @@ export function pasoMadera(ctx: AudioContext) {
   const variacion = azar(.94, 1.06);
   const salida = ctx.createGain();
   salida.gain.value = .045 * azar(.8, 1);
-  salida.connect(ctx.destination);
+  salida.connect(salidaEfectos(ctx));
 
   const golpe = ctx.createOscillator();
   golpe.type = "triangle";
@@ -396,7 +416,7 @@ export function iniciarFogata(ctx: AudioContext) {
   const salida = ctx.createGain();
   salida.gain.setValueAtTime(0, ahora);
   salida.gain.linearRampToValueAtTime(.022, ahora + 1.2);
-  salida.connect(ctx.destination);
+  salida.connect(salidaEfectos(ctx));
 
   // Ruido marrón en bucle para el murmullo continuo.
   const largo = Math.round(ctx.sampleRate * 3);
@@ -467,7 +487,7 @@ export function silbatoVapor(ctx: AudioContext, toques: [number, number][] = [[0
   suave.frequency.value = 4800;
   const salida = ctx.createGain();
   salida.gain.value = .04;
-  suave.connect(salida).connect(ctx.destination);
+  suave.connect(salida).connect(salidaEfectos(ctx));
   const fin = Math.max(...toques.map(([i, d]) => i + d)) + .6;
   const vibrato = ctx.createOscillator();
   vibrato.frequency.value = 6;
@@ -518,7 +538,7 @@ export function chuchuVapor(ctx: AudioContext, soplidos = 9) {
   let t = ctx.currentTime + .02, hueco = .48;
   const salida = ctx.createGain();
   salida.gain.value = .16;
-  salida.connect(ctx.destination);
+  salida.connect(salidaEfectos(ctx));
   for (let k = 0; k < soplidos; k++) {
     const fuente = ctx.createBufferSource();
     fuente.buffer = ruido(ctx);
@@ -551,7 +571,7 @@ export function siseoVapor(ctx: AudioContext) {
   env.gain.setValueAtTime(.0001, t);
   env.gain.exponentialRampToValueAtTime(.025, t + .15);
   env.gain.exponentialRampToValueAtTime(.0001, t + 1.6);
-  fuente.connect(agudos).connect(env).connect(ctx.destination);
+  fuente.connect(agudos).connect(env).connect(salidaEfectos(ctx));
   fuente.start(t); fuente.stop(t + 1.7);
 }
 
@@ -561,7 +581,7 @@ export function redobleTambor(ctx: AudioContext) {
   const t0 = ctx.currentTime + .02;
   const salida = ctx.createGain();
   salida.gain.value = .07;
-  salida.connect(ctx.destination);
+  salida.connect(salidaEfectos(ctx));
   function golpe(t: number, fuerza: number, cuerpo: boolean) {
     const fuente = ctx.createBufferSource();
     fuente.buffer = ruido(ctx);
