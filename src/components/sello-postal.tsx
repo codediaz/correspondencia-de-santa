@@ -3,6 +3,18 @@ import { sellos, type Sello } from "@/lib/santa";
 export function SelloPostal({ sello }: { sello: Sello }) {
   const duende = sello === "Duende navideño" || sello === "Elfo";
   const rodolfo = sello === "Rodolfo" || sello === "Reno";
+  const muneco = sello === "Muñeco de nieve";
+  if (muneco) return (
+    <svg viewBox="0 0 80 80" className="sello-ilustrado" aria-hidden="true">
+      <circle cx="40" cy="58" r="19" fill="#f4f8ff" stroke="#c9d6e6" strokeWidth="2"/>
+      <circle cx="40" cy="30" r="14" fill="#f4f8ff" stroke="#c9d6e6" strokeWidth="2"/>
+      <path fill="#2b2a2e" d="M27 18h26v4H27z"/><path fill="#2b2a2e" d="M31 3h18v16H31z"/>
+      <path fill="#bd3437" d="M31 14h18v4H31z"/>
+      <g fill="#2b2a2e"><circle cx="35" cy="28" r="2"/><circle cx="45" cy="28" r="2"/><circle cx="40" cy="52" r="2"/><circle cx="40" cy="61" r="2"/></g>
+      <path fill="#f08a2c" d="m40 31 11 3-11 2z"/>
+      <path fill="#bd3437" d="M25 41q15 6 30 0v5q-15 5-30 0z"/><path fill="#bd3437" d="M47 44h6l-1 12h-6z"/>
+    </svg>
+  );
   if (!duende && !rodolfo) return <>{sellos[sello]}</>;
 
   return (

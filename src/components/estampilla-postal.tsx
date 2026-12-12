@@ -1,0 +1,43 @@
+import { useId } from "react";
+import type { Sello } from "@/lib/santa";
+import { cx } from "@/utils/cx";
+import { SelloPostal } from "./sello-postal";
+
+/**
+ * Estampilla postal con borde perforado carmesí y filete dorado, cuya ilustración sigue al mensajero,
+ * y un matasellos circular de tinta sepia (doble aro, texto curvo arriba y abajo y fecha) sobre su esquina.
+ * El tamaño se controla con la variable CSS --ancho del contenedor.
+ */
+export function EstampillaPostal({ sello, className }: { sello: Sello; className?: string }) {
+  const id = useId().replace(/:/g, "");
+  return (
+    <span className={cx("estampilla", className)} aria-hidden="true">
+      <span className="estampilla-marco">
+        <span key={sello} className="estampilla-ilustracion"><SelloPostal sello={sello} /></span>
+        <small>Correo</small>
+      </span>
+      <svg className="matasellos-tinta" viewBox="0 0 120 120">
+        <defs>
+          <path id={`${id}-arriba`} d="M22 60a38 38 0 0 1 76 0" />
+          <path id={`${id}-abajo`} d="M17 60a43 43 0 0 0 86 0" />
+          <filter id={`${id}-tinta`} x="-10%" y="-10%" width="120%" height="120%">
+            <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="4" />
+            <feDisplacementMap in="SourceGraphic" scale="2.2" />
+          </filter>
+        </defs>
+        <g filter={`url(#${id}-tinta)`} fill="currentColor" stroke="currentColor">
+          <circle cx="60" cy="60" r="55" fill="none" strokeWidth="4" />
+          <circle cx="60" cy="60" r="27" fill="none" strokeWidth="2.5" />
+          <text fontSize="15" fontWeight="700" letterSpacing="1.5" stroke="none" textAnchor="middle">
+            <textPath href={`#${id}-arriba`} startOffset="50%">POLO NORTE</textPath>
+          </text>
+          <text fontSize="13.5" fontWeight="700" letterSpacing="1.5" stroke="none" textAnchor="middle">
+            <textPath href={`#${id}-abajo`} startOffset="50%">VÍA AÉREA</textPath>
+          </text>
+          <text x="60" y="58" fontSize="17" fontWeight="700" stroke="none" textAnchor="middle">24</text>
+          <text x="60" y="74" fontSize="12" fontWeight="700" letterSpacing="1" stroke="none" textAnchor="middle">DIC</text>
+        </g>
+      </svg>
+    </span>
+  );
+}

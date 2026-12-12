@@ -5,6 +5,7 @@ import { TallerPolar, type TallerPolarHandle } from "@/components/taller-polar";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { SelloPostal } from "@/components/sello-postal";
+import { EstampillaPostal } from "@/components/estampilla-postal";
 import { FichaCarta } from "@/components/ficha-carta";
 import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
@@ -428,10 +429,8 @@ export default function Home() {
                     <Input label="Tu nombre" name="nombre" value={nombre} onChange={v => { setNombre(v); limpiarError("nombre"); }} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre} maxLength={80} isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#8B1E24] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
                     <Input label="Tu ciudad" name="ciudad" value={ciudad} onChange={v => { setCiudad(v); limpiarError("ciudad"); }} onKeyDown={teclear} isInvalid={!!errores.ciudad} errorMessage={errores.ciudad} maxLength={80} isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#8B1E24] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
                   </div>
-                  <span className="matasellos-hoja" aria-hidden="true">
-                    <SelloPostal sello={sello} />
-                    <small>Polo Norte</small>
-                  </span>
+                  {/* Estampilla postal: la ilustración sigue al mensajero elegido en la escena 3D */}
+                  <EstampillaPostal sello={sello} className="estampilla-hoja" />
                 </div>
 
                 <div className="mt-6">
@@ -504,7 +503,10 @@ export default function Home() {
                   </div>
                 )}
                 <Button type="submit" disabled={enviando} className="boton-sellar w-full">
-                  {entregando ? "Entregando tu carta…" : enviando ? "Sellando tu carta…" : "Sellar y enviar carta ✉️"}
+                  <span className="contenido-sellar">
+                    <svg className="icono-sellar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 14.3 9.7 22.5 12l-8.2 2.3L12 22.5l-2.3-8.2L1.5 12l8.2-2.3Z"/></svg>
+                    {entregando ? "Entregando tu carta…" : enviando ? "Sellando tu carta…" : "Sellar y enviar carta"}
+                  </span>
                 </Button>
               </div>
             </fieldset>
@@ -608,27 +610,7 @@ export default function Home() {
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-3">
-                          {/* Matasellos circular vintage */}
-                          <div
-                            aria-hidden="true"
-                            className="hidden h-14 w-14 shrink-0 flex-col items-center justify-center rounded-full border border-[#8B1E24]/35 text-center text-[8px] font-bold uppercase leading-tight tracking-wider text-[#8B1E24]/70 sm:flex"
-                          >
-                            <span>Polo Norte</span>
-                            <span className="my-0.5 h-px w-8 bg-[#8B1E24]/30" />
-                            <span>Oficial</span>
-                          </div>
-
-                          {/* Estampilla con borde dentado y destello dorado */}
-                          <div className="animate-stamp-glow flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-sm border-2 border-dashed border-[#8B1E24]/70 bg-gradient-to-b from-red-50 to-amber-50/70 text-center shadow-sm">
-                            <span className="text-xl" aria-hidden="true">
-                              <SelloPostal sello={postalActual.sello ?? "Luna"} />
-                            </span>
-                            <span className="text-[8px] font-bold uppercase tracking-wider text-[#8B1E24]">
-                              Polo Norte
-                            </span>
-                          </div>
-                        </div>
+                        <EstampillaPostal sello={postalActual.sello ?? "Luna"} className="estampilla-postal" />
                       </div>
 
                       <section className="carta-original" aria-label="Carta original">

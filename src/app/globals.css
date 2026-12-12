@@ -375,9 +375,13 @@ main > section {background-color:#fffbef;}
 @media screen and (min-width:821px) {
   .game-panels {width:clamp(480px,36vw,520px)}
   .polar-game[data-view=mesa] .game-panels {width:55vw;min-width:620px;max-width:780px}
-  #escribir .texto-hoja {min-height:0;height:clamp(6.5rem,calc(100dvh - 40rem),14rem)}
+  #escribir .texto-hoja {min-height:0;height:clamp(5.5rem,calc(100dvh - 43rem),14rem)}
   .game-panels #escribir,.game-panels #buzon {padding:clamp(1.65rem,2.4vw,2.2rem)}
+  /* El chasis con el botón queda fijo al pie del panel: aunque la pantalla sea baja, "Sellar y enviar carta" siempre se ve */
+  .game-panels #escribir .chasis {position:sticky;z-index:3;bottom:calc(-1 * clamp(1.65rem,2.4vw,2.2rem));margin-bottom:calc(-1 * clamp(1.65rem,2.4vw,2.2rem));
+    padding-bottom:clamp(1.65rem,2.4vw,2.2rem);box-shadow:inset 0 1px 0 #ffffff14,0 -10px 18px #0009}
 }
+@media screen and (min-width:821px) and (max-height:760px) {.game-panels #escribir .teclas-vintage {display:none}}
 @media screen {
   .game-panels #buzon {max-height:min(82dvh,calc(100dvh - 6rem));overflow:hidden;display:flex;flex-direction:column;padding-bottom:1.2rem}
   #buzon > div:first-child {flex:none}
@@ -466,11 +470,10 @@ main > section {background-color:#fffbef;}
 /* Hoja de papel */
 .hoja-carta {position:relative;margin-inline:4%;padding:1.3rem 1.75rem 1.8rem;color:#3b2a1d;font-family:"Courier New",Courier,monospace;border-radius:2px 2px 0 0;background:repeating-linear-gradient(0deg,#9a7a4a06 0 1px,transparent 1px 4px),linear-gradient(100deg,#efe2c2,#fdf6e3 18%,#fbf1d9 82%,#eadbb8);box-shadow:inset 0 2px 0 #fffaf0,0 6px 14px #0006}
 .cabecera-hoja {display:flex;align-items:flex-start;gap:1.5rem}
-.matasellos-hoja {flex:none;margin:-.4rem -.3rem 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;width:4.4rem;height:4.4rem;border:2px dashed #8b1e24aa;border-radius:50%;color:#8b1e24;opacity:.8;transform:rotate(12deg);pointer-events:none}
-.matasellos-hoja .sello-ilustrado {height:2.1rem}
-.matasellos-hoja small {font:700 .55rem "Courier New",monospace;letter-spacing:.12em;text-transform:uppercase}
 .renglones-datos {flex:1;min-width:0;display:grid;gap:1.1rem 1.6rem}
-@media (min-width:480px) {.renglones-datos {grid-template-columns:1fr 1fr}}
+.renglones-datos {grid-template-columns:minmax(0,1fr)}
+.renglones-datos input {min-width:0;width:100%}
+@media (min-width:480px) {.renglones-datos {grid-template-columns:repeat(2,minmax(0,1fr))}}
 #escribir .hoja-carta label,.etiqueta-hoja {font:600 .875rem "Courier New",monospace;letter-spacing:.04em;color:#6b4a2b}
 #escribir .hoja-carta input {font:1.125rem/1.625 "Courier New",monospace;color:#2e2016;caret-color:#8b1e24}
 .texto-hoja {display:block;width:100%;min-height:9rem;margin-top:.3rem;padding:0 .2rem;resize:vertical;border:0;outline:0;border-radius:2px;background:repeating-linear-gradient(transparent 0 29px,#b9a27c66 29px 30px);background-attachment:local;font:1.125rem/30px "Courier New",monospace;color:#2e2016;caret-color:#8b1e24}
@@ -581,6 +584,7 @@ html {background:#162238}
   .game-panels {left:.5rem;right:.5rem;bottom:.5rem;top:auto;width:auto}
   .game-panels :is(#escribir,#buzon) {padding:1rem 1rem 1.1rem;border-radius:12px}
   .polar-game[data-view=mesa] .game-panels #escribir {max-height:60dvh}
+  .game-panels #escribir .chasis {position:sticky;z-index:3;bottom:-1.1rem;margin-bottom:-1.1rem;padding-bottom:1.1rem;box-shadow:0 -10px 18px #0009}
   .polar-game[data-view=buzon] .game-panels #buzon {max-height:64dvh}
   .game-panels h2 {padding-right:2.9rem}
   .game-panels .close-panel {top:.55rem;right:.55rem;width:2.2rem;height:2.2rem}
@@ -591,10 +595,9 @@ html {background:#162238}
   #buzon > div:first-child {margin-bottom:.75rem;padding-right:2.9rem}
   .hoja-carta {margin-inline:0;padding:1rem 1rem 1.2rem}
   .cabecera-hoja {position:relative}
-  .renglones-datos {gap:.75rem 1rem;padding-right:3rem}
-  .matasellos-hoja {position:absolute;top:-.45rem;right:-.45rem;margin:0;width:3.2rem;height:3.2rem}
-  .matasellos-hoja .sello-ilustrado {height:1.45rem}
-  .matasellos-hoja small {font-size:.42rem}
+  .renglones-datos {gap:.75rem 1rem;padding-right:calc(3.6rem * 1.85)}
+  .hoja-carta .estampilla-hoja {--ancho:3.6rem;position:absolute;top:-.3rem;right:-.3rem;margin:0}
+  #buzon .estampilla-postal {--ancho:3.2rem}
   #escribir .hoja-carta input {font-size:1rem}
   .texto-hoja {min-height:0;height:7.5rem;font-size:1rem}
   #escribir .mt-6 {margin-top:1rem}
@@ -602,6 +605,7 @@ html {background:#162238}
   .teclas-vintage {display:none}
   .chasis {padding:.9rem .8rem .8rem}
   #escribir button[type=submit] {min-height:3rem;font-size:1rem}
+  .contenido-sellar {font-size:1rem}
   /* El selector de mensajero queda centrado justo encima de la hoja, sin chocar con ella */
   .cambiar-mensajero {left:50%!important;top:auto!important;bottom:calc(60dvh + 1.2rem);transform:translateX(-50%);visibility:visible!important}
   .cambiar-mensajero span {min-width:8.5rem;font-size:.88rem}
@@ -638,3 +642,31 @@ html {background:#162238}
   100% {background-position:-30% 0,0 0}
 }
 @media (prefers-reduced-motion:reduce) {.game-title small,.game-title h1 {animation:none}}
+
+/* ---- Estampilla postal (hoja y postal): perforada, carmesí y dorada, con matasellos sepia ---- */
+/* --ancho fija el tamaño; el matasellos sobresale a la izquierda y abajo, así que se reserva ese espacio con margen */
+.estampilla {--ancho:4.6rem;position:relative;flex:none;display:block;width:var(--ancho);height:calc(var(--ancho)*1.2);padding:calc(var(--ancho)*.075);
+  margin:0 0 calc(var(--ancho)*.36) calc(var(--ancho)*.8);pointer-events:none;transform:rotate(3deg);
+  background:radial-gradient(circle 3.2px at 4px 4px,#fbf1d9 96%,#0000) -4px -4px/8px 8px round,#a3202b;filter:drop-shadow(0 2px 2px #5b3a1f55)}
+.estampilla-marco {display:flex;flex-direction:column;align-items:center;justify-content:space-between;height:100%;padding:8% 6% 6%;
+  background:linear-gradient(#fff7e3,#f3e2bb);border:1.5px solid #d4af37;box-shadow:inset 0 0 0 1.5px #fff7e3,inset 0 0 0 2.5px #a3202b}
+.estampilla-ilustracion {flex:1;min-height:0;display:grid;place-items:center;width:100%;font-size:calc(var(--ancho)*.42);line-height:1;animation:estampilla-cambia .45s cubic-bezier(.3,1.6,.5,1)}
+.estampilla-ilustracion .sello-ilustrado {max-width:none;width:100%;height:100%}
+.estampilla-marco small {font:700 calc(var(--ancho)*.1)/1 Georgia,serif;letter-spacing:.1em;text-transform:uppercase;color:#a3202b;white-space:nowrap}
+.matasellos-tinta {position:absolute;z-index:1;left:calc(var(--ancho)*-.72);bottom:calc(var(--ancho)*-.34);width:calc(var(--ancho)*.82);height:calc(var(--ancho)*.82);
+  color:#5e3d22;opacity:.85;transform:rotate(-12deg);mix-blend-mode:multiply;font-family:Georgia,serif;overflow:visible}
+@keyframes estampilla-cambia {from {transform:scale(.6) rotate(-8deg);opacity:0}}
+@media (prefers-reduced-motion:reduce) {.estampilla-ilustracion {animation:none}}
+.estampilla-hoja {margin-top:-.35rem;margin-right:-.25rem}
+.estampilla-postal {--ancho:3.7rem;margin-top:.1rem}
+
+/* ---- Botón principal: placa carmesí con doble filete dorado ---- */
+#escribir button[type=submit] {position:relative;overflow:hidden;color:#faf3e0;background:linear-gradient(#a3202b,#83151f 55%,#650e18);border:3px double #e5c17b;border-radius:6px;
+  box-shadow:inset 0 0 0 1px #3b0a1066,inset 0 1px 0 #ffffff2e,0 4px 0 #3b0a10,0 6px 14px #0008;transition:transform .12s ease,box-shadow .12s ease,filter .2s ease}
+#escribir button[type=submit]::after {content:"";position:absolute;inset:-20% auto -20% -40%;width:35%;transform:skewX(-20deg);pointer-events:none;
+  background:linear-gradient(90deg,transparent,#fff6d955,transparent);opacity:0;transition:none}
+#escribir button[type=submit]:hover:not(:disabled)::after {opacity:1;left:110%;transition:left .75s ease,opacity .2s}
+#escribir button[type=submit]:active:not(:disabled) {transform:translateY(2px) scale(.99);box-shadow:inset 0 0 0 1px #3b0a1066,0 1px 0 #3b0a10,0 2px 6px #0008}
+.contenido-sellar {display:inline-flex;align-items:center;justify-content:center;gap:.6rem;font:600 1.125rem Georgia,serif;letter-spacing:.05em;color:#faf3e0;text-shadow:0 1px 0 #0006}
+.icono-sellar {width:1.05rem;height:1.05rem;flex:none;fill:#e5c17b;filter:drop-shadow(0 0 4px #e5c17b66)}
+@media (prefers-reduced-motion:reduce) {#escribir button[type=submit]::after {display:none}}
