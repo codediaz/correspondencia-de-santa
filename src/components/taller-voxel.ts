@@ -1439,7 +1439,10 @@ export function montarTaller(host: HTMLElement) {
   let frame = 0;
   const markers = Array.from(game?.querySelectorAll<HTMLButtonElement>("[data-point]") ?? []);
   const anchors = [new T.Vector3(-3.65,1.8,23.8),new T.Vector3(),new T.Vector3(5.35,4.6,-2.43),
-    new T.Vector3(2.55,3.1,10.2),new T.Vector3(-4.85,2.6,-3.49),new T.Vector3(5.35,1.3,.9)];
+    new T.Vector3(2.55,3.1,10.2),new T.Vector3(-4.85,2.6,-3.49),new T.Vector3(5.35,1.3,.9),
+    new T.Vector3(-13.5,4.4,12.5)];
+  // Dirección hacia la que mira la esfera del reloj (la torre gira hacia la cámara inicial).
+  const frenteTorre = new T.Vector3(Math.sin(Math.atan2(20.5,23.5)),0,Math.cos(Math.atan2(20.5,23.5)));
   duende.raiz.userData.point = 1;
   arbol.userData.point = 2;
   santa.raiz.userData.point = 3;
@@ -1748,7 +1751,12 @@ export function montarTaller(host: HTMLElement) {
       const wide=camara.aspect>1;
       anchors[1].copy(duende.raiz.position).y += 2.7;
       const guide = Number(game?.dataset.guide ?? -1);
-      if(guide >= 0){
+      if(guide === 3){
+        // Paso de la aldea: encuadra la Torre del Reloj de frente.
+        cameraTarget.copy(anchors[6]);
+        cameraPosition.copy(cameraTarget).addScaledVector(frenteTorre,9.5);
+        cameraPosition.y += 1.4;
+      }else if(guide >= 0 && guide < 3){
         cameraTarget.copy(anchors[[0,1,3][guide]]);
         cameraTarget.y = 1.3;
         cameraPosition.copy(cameraTarget);
@@ -1766,6 +1774,8 @@ export function montarTaller(host: HTMLElement) {
         if(!arrastre && ahora-orbita.ultimoToque>6000){
           orbita.yawObj*=.985; orbita.pitchObj*=.985; orbita.zoomObj=1+(orbita.zoomObj-1)*.985;
         }
+        // Último paso de la guía: demostración suave del giro de cámara.
+        if(guide === 4) orbita.yawObj = Math.sin(ahora*.0008)*.3;
         orbita.yaw+=(orbita.yawObj-orbita.yaw)*.15;
         orbita.pitch+=(orbita.pitchObj-orbita.pitch)*.15;
         orbita.zoom+=(orbita.zoomObj-orbita.zoom)*.15;

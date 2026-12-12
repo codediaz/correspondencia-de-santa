@@ -40,9 +40,11 @@ const SUGERENCIAS_RAPIDAS = [
 ];
 
 const pasos = [
-  "Acércate al escritorio para escribir tu carta.",
-  "Elige a tu mensajero mágico: Muñeco de nieve, Duende o Rodolfo.",
-  "Envía la carta y sigue su viaje hasta las manos de Santa.",
+  "Acércate al escritorio para escribir tu carta a Santa.",
+  "Este es tu mensajero mágico. En la mesa de escribir, usa las flechas ◀ ▶ junto a él para cambiarlo: Muñeco de nieve, Duende o Rodolfo.",
+  "Sella y envía tu carta: tu mensajero la llevará hasta Santa y recibirás su postal, que puedes guardar como PDF o como imagen.",
+  "Explora la aldea: toca la Torre del Reloj para oír su campanada, el trineo para escuchar los cascabeles o el puesto de chocolate caliente.",
+  "Arrastra con el ratón o el dedo para girar la cámara y usa la rueda para acercarte. Al soltarla, vuelve sola al encuadre.",
 ];
 const rincones = [
   ["Escritorio", "Aquí empieza tu carta."], ["Mensajero", "¡Listo para salir!"],
@@ -57,10 +59,10 @@ export default function Home() {
   const [paso, setPaso] = useState(-1);
   useEffect(() => {
     try {
-      if (!localStorage.getItem("guia-polar-v1")) {
+      if (!localStorage.getItem("guia-polar-v2")) {
         const frame = requestAnimationFrame(() => {
           setPaso(0);
-          try { localStorage.setItem("guia-polar-v1","1"); } catch {}
+          try { localStorage.setItem("guia-polar-v2","1"); } catch {}
         });
         return () => cancelAnimationFrame(frame);
       }
@@ -373,7 +375,7 @@ export default function Home() {
           </span>
           {!enEntrega && <button disabled={enviando || vista==="sentando"} onClick={abrirRecientes}>📬 Cartas recientes ({cartasRecientes.length})</button>}
         </div></header>
-        {paso >= 0 && <aside className="polar-guide" aria-label="Guía del taller"><small>GUÍA DEL TALLER · {paso+1}/3</small><p aria-live="polite">{pasos[paso]}</p><div><button onClick={()=>setPaso(-1)}>Saltar</button><button onClick={()=>{tono(988);setPaso(paso===2?-1:paso+1);}}>{paso===2?"Terminar":"Siguiente →"}</button></div></aside>}
+        {paso >= 0 && <aside className="polar-guide" aria-label="Guía del taller"><small>GUÍA DEL TALLER · {paso+1}/{pasos.length}</small><p aria-live="polite">{pasos[paso]}</p><div><button onClick={()=>setPaso(-1)}>Saltar</button><button onClick={()=>{tono(988);setPaso(paso===pasos.length-1?-1:paso+1);}}>{paso===pasos.length-1?"Terminar":"Siguiente →"}</button></div></aside>}
         {vista === "inicio" && paso < 0 && <div className="game-title"><small>Oficina de Papá Noel</small><h1>Correo de <em>Medianoche</em></h1><button onClick={() => {if (!audio.current) activar(true); setVista("mesa");}}>Escribir carta a Santa　→</button></div>}
         <div className="game-panels">
         {["mesa","buzon"].includes(vista) && <button className="close-panel" disabled={enviando} onClick={() => setVista("inicio")} aria-label="Cerrar panel">✕</button>}
