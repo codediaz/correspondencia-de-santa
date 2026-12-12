@@ -252,50 +252,75 @@ export default function Home() {
     };
   }, [locale, sonido]);
 
-  const vozActual = useRef<HTMLAudioElement | null>(null);
+  const vozCtx = useRef<AudioContext | null>(null);
+  const vozAbort = useRef<AbortController | null>(null);
   const textoPostalRef = useRef<string>("");
-  const vozCache = useRef<Map<string, Promise<string | null>>>(new Map());
 
   function detenerVoz() {
-    if (vozActual.current) {
-      vozActual.current.pause();
-      vozActual.current.src = "";
-      vozActual.current = null;
+    vozAbort.current?.abort();
+    vozAbort.current = null;
+    if (vozCtx.current) {
+      void vozCtx.current.close();
+      vozCtx.current = null;
     }
-  }
-
-  function precargarVozSanta(texto: string): Promise<string | null> {
-    const clave = `${locale}:${texto}`;
-    const existente = vozCache.current.get(clave);
-    if (existente) return existente;
-
-    const promesa = fetch("/api/carta/voz", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ texto, locale }),
-    })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        const blob = await res.blob();
-        return URL.createObjectURL(blob);
-      })
-      .catch(() => null);
-
-    vozCache.current.set(clave, promesa);
-    return promesa;
   }
 
   async function reproducirVozSanta(texto: string) {
     if (!texto.trim()) return;
     detenerVoz();
+    const ctrl = new AbortController();
+    vozAbort.current = ctrl;
+
     try {
-      const url = await precargarVozSanta(texto);
-      if (!url) return;
-      const audioEl = new Audio(url);
-      vozActual.current = audioEl;
-      await audioEl.play().catch(() => {});
+      const res = await fetch("/api/carta/voz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ texto, locale }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok || !res.body) return;
+
+      const ctx = new AudioContext({ sampleRate: 24000 });
+      vozCtx.current = ctx;
+      if (ctx.state === "suspended") await ctx.resume();
+
+      const reader = res.body.getReader();
+      let nextTime = ctx.currentTime;
+      let sobrante = new Uint8Array(0);
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done || ctrl.signal.aborted) break;
+        if (!value || value.length === 0) continue;
+
+        // Combinar con byte sobrante si el chunk anterior tenía longitud impar
+        const combinado = new Uint8Array(sobrante.length + value.length);
+        combinado.set(sobrante, 0);
+        combinado.set(value, sobrante.length);
+
+        const usableBytes = combinado.length - (combinado.length % 2);
+        sobrante = combinado.slice(usableBytes);
+        if (usableBytes === 0) continue;
+
+        const samples = usableBytes / 2;
+        const float32 = new Float32Array(samples);
+        const view = new DataView(combinado.buffer, combinado.byteOffset, usableBytes);
+        for (let i = 0; i < samples; i++) {
+          float32[i] = view.getInt16(i * 2, true) / 32768;
+        }
+
+        const buffer = ctx.createBuffer(1, samples, 24000);
+        buffer.getChannelData(0).set(float32);
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(ctx.destination);
+
+        const startAt = Math.max(nextTime, ctx.currentTime);
+        source.start(startAt);
+        nextTime = startAt + buffer.duration;
+      }
     } catch {
-      // Si falla la síntesis de voz, la postal sigue siendo legible sin audio.
+      // Si se aborta o falla la síntesis de voz, la postal sigue siendo legible sin audio.
     }
   }
 
@@ -540,7 +565,6 @@ export default function Home() {
       setVista("buzon"); setAbierta(true);
       setAbriendo(false);
       textoPostalRef.current = nuevaCarta.respuesta;
-      void precargarVozSanta(nuevaCarta.respuesta);
       setPostalActual(nuevaCarta);
       // Se muestra al instante y luego se sincroniza con el servidor (cartas de otras personas, sin duplicados).
       setCartasRecientes((prev) => unicas([nuevaCarta, ...prev]));

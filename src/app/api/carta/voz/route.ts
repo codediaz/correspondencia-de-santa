@@ -40,10 +40,12 @@ export async function POST(request: Request) {
   const model = process.env.GEMINI_TTS_MODEL?.trim() || DEFAULT_TTS_MODEL;
   const voiceName = process.env.GEMINI_VOICE?.trim() || DEFAULT_VOICE;
 
+  const textoLimpio = parsed.data.texto.replace(/\bjo,?\s*jo,?\s*jo\b/gi, "Ho, ho, ho");
+
   const prompt =
     locale === "en-US"
-      ? `Read the following postcard aloud in a natural, native General American English accent (with zero foreign accent), using the warm, deep, slightly raspy, and cheerful voice of a kind 70-year-old Santa Claus:\n\n${parsed.data.texto}`
-      : `Lee en voz alta la siguiente postal en español con la voz grave, cálida, un poco ronca y muy alegre de un Papá Noel amable de unos 70 años:\n\n${parsed.data.texto}`;
+      ? `Read the following postcard aloud in a natural, native General American English accent (with zero foreign accent), using the warm, deep, slightly raspy, and cheerful voice of a kind 70-year-old Santa Claus:\n\n${textoLimpio}`
+      : `Lee en voz alta la siguiente postal en español con la voz grave, cálida, un poco ronca y muy alegre de un Papá Noel amable de unos 70 años:\n\n${textoLimpio}`;
 
   try {
     const ai = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta" } });
