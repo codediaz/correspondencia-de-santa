@@ -11,7 +11,7 @@ import { cx } from "@/utils/cx";
 import { FichaCarta } from "@/components/ficha-carta";
 import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, risaSanta, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
+import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, prepararSaludo, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
 /** Máximo de caracteres por campo (el servidor aplica los mismos límites). */
@@ -241,8 +241,19 @@ export default function Home() {
     if (audio.current) ajustarEfectos(audio.current, nivelEfectos);
   }, [volumen, sonido, nivelEfectos]);
   const [lectura,setLectura] = useState(0);
+  const saludo = useRef<ReturnType<typeof prepararSaludo> | null>(null);
+  useEffect(() => {
+    if (!sonido || !audio.current) return;
+    const voz = prepararSaludo(audio.current, locale);
+    saludo.current = voz;
+    return () => {
+      voz.detener();
+      saludo.current = null;
+    };
+  }, [locale, sonido]);
+
   function reir() {
-    if(audio.current?.state==="running") risaSanta(audio.current);
+    void saludo.current?.reproducir();
   }
   useEffect(()=>{
     function mostrarLista() {
@@ -257,7 +268,7 @@ export default function Home() {
     if(!audio.current) activar(true);
     if (!document.querySelector(".taller-viewport canvas")) reir();
   }
-  useEffect(()=>{window.speechSynthesis?.getVoices(); return ()=>{window.speechSynthesis?.cancel();void audio.current?.close();};},[]);
+  useEffect(() => () => { void audio.current?.close(); }, []);
   const [sello, setSello] = useState<Sello>(sellosNavidenos[0]);
   const [abierta, setAbierta] = useState(false);
   const [abriendo, setAbriendo] = useState(false);

@@ -1,3 +1,5 @@
+import type { Locale } from "./locale";
+
 // ---- Música ambiental --------------------------------------------------------
 // Balada synth-pop navideña de los 80 en Re mayor a 96 BPM. Progresión
 // Dmaj9 → Bm7 → Em9 → A7sus4/A7(13); la melodía es original.
@@ -43,7 +45,9 @@ export function iniciarTeclado(ctx: AudioContext) {
   const nivelCascabel = ctx.createGain();
   nivelCascabel.gain.value = .012;
   brillo.connect(nivelCascabel).connect(volumen);
-  maestro.connect(volumen).connect(entrada).connect(ctx.destination);
+  const fondo = ctx.createGain();
+  maestro.connect(volumen).connect(entrada).connect(fondo).connect(ctx.destination);
+  fondos.set(ctx, fondo);
 
   // Pad de piano eléctrico: triángulo + seno levemente desafinados (chorus) y ataque suave.
   function acorde(notas: number[], inicio: number, pulsos: number) {
@@ -120,13 +124,19 @@ export function iniciarTeclado(ctx: AudioContext) {
   const timer = setInterval(programar, 100);
   return {
     ajustar(nivel: number) { volumen.gain.setTargetAtTime(nivel, ctx.currentTime, .045); },
-    detener() { clearInterval(timer); entrada.disconnect(); },
+    detener() {
+      clearInterval(timer);
+      entrada.disconnect();
+      fondo.disconnect();
+      fondos.delete(ctx);
+    },
   };
 }
 
 // ---- Volumen de los efectos ---------------------------------------------------
 // Todos los efectos (pasos, cascabeles, campanadas…) pasan por un bus con su propio volumen, que la página
 // sincroniza con el control de música: así un solo deslizador sube o baja todo el sonido.
+const fondos = new WeakMap<AudioContext, GainNode>();
 const buses = new WeakMap<BaseAudioContext, GainNode>();
 let nivelEfectos = 1;
 export function salidaEfectos(ctx: BaseAudioContext): GainNode {
@@ -144,16 +154,61 @@ export function ajustarEfectos(ctx: BaseAudioContext, nivel: number) {
   salidaEfectos(ctx).gain.setTargetAtTime(nivel, ctx.currentTime, .045);
 }
 
-export function risaSanta(ctx: AudioContext) {
-  const synth=window.speechSynthesis;
-  const voz=synth?.getVoices().find(v=>/^es(?:[-_]|$)/i.test(v.lang));
-  if(voz){
-    const saludo=new SpeechSynthesisUtterance("¡Jo, jo, jo! ¡Feliz Navidad!");
-    saludo.voice=voz;
-    saludo.lang=voz.lang;
-    saludo.pitch=.65;
-    saludo.rate=.85;
-    saludo.volume=Math.min(1,.72*nivelEfectos);
+export function prepararSaludo(ctx: AudioContext, locale: Locale) {
+  const archivo = locale === "en-US" ? "/santa-en.mp3" : "/santa-es.mp3";
+  const carga = new AbortController();
+  const audio = fetch(archivo, { signal: carga.signal })
+    .then(res => {
+      if (!res.ok) throw new Error(archivo);
+      return res.arrayBuffer();
+    })
+    .then(datos => ctx.decodeAudioData(datos))
+    .catch(() => null);
+  let fuente: AudioBufferSourceNode | undefined;
+  let turno = 0;
+
+  return {
+    async reproducir() {
+      const actual = ++turno;
+      const buffer = await audio;
+      if (carga.signal.aborted || actual !== turno || ctx.state !== "running") return;
+      fuente?.stop();
+      if (!buffer) {
+        saludoDeRespaldo(ctx, locale);
+        return;
+      }
+      fuente = ctx.createBufferSource();
+      fuente.buffer = buffer;
+      fuente.connect(salidaEfectos(ctx));
+      const fondo = fondos.get(ctx)?.gain;
+      if (fondo) {
+        const ahora = ctx.currentTime;
+        fondo.cancelScheduledValues(ahora);
+        fondo.setTargetAtTime(.35, ahora, .055);
+        fondo.setTargetAtTime(1, ahora + buffer.duration - .15, .16);
+      }
+      fuente.start();
+    },
+    detener() {
+      carga.abort();
+      const fondo = fondos.get(ctx)?.gain;
+      fondo?.cancelScheduledValues(ctx.currentTime);
+      fondo?.setTargetAtTime(1, ctx.currentTime, .1);
+      fuente?.stop();
+      window.speechSynthesis?.cancel();
+    },
+  };
+}
+
+function saludoDeRespaldo(ctx: AudioContext, locale: Locale) {
+  const synth = window.speechSynthesis;
+  if (synth) {
+    const ingles = locale === "en-US";
+    const saludo = new SpeechSynthesisUtterance(ingles ? "Ho, ho, ho! Merry Christmas!" : "¡Jo, jo, jo! ¡Feliz Navidad!");
+    saludo.lang = ingles ? "en-US" : "es-MX";
+    saludo.pitch = .7;
+    saludo.rate = .85;
+    saludo.volume = Math.min(1, .72 * nivelEfectos);
     synth.cancel();
     synth.speak(saludo);
     return;
