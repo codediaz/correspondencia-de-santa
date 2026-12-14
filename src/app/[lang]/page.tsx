@@ -3,7 +3,6 @@
 import { useLanguage } from "@/components/language";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TallerPolar, type TallerPolarHandle } from "@/components/taller-polar";
-import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { SelloPostal } from "@/components/sello-postal";
 import { EstampillaPostal } from "@/components/estampilla-postal";
@@ -739,12 +738,12 @@ export default function Home() {
                     {t(error)}
                   </div>
                 )}
-                <Button type="submit" disabled={enviando} className="boton-sellar w-full">
+                <button type="submit" disabled={enviando} className="boton-sellar flex w-full cursor-pointer items-center justify-center">
                   <span className="contenido-sellar">
                     <svg className="icono-sellar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 14.3 9.7 22.5 12l-8.2 2.3L12 22.5l-2.3-8.2L1.5 12l8.2-2.3Z"/></svg>
                     {entregando ? t("Entregando tu carta…") : enviando ? t("Sellando tu carta…") : bloqueado ? (locale === "en-US" ? `Ready in ${cuentaBloqueo}` : `Disponible en ${cuentaBloqueo}`) : t("Sellar y enviar carta")}
                   </span>
-                </Button>
+                </button>
               </div>
             </fieldset>
             <span role="status" className="sr-only">

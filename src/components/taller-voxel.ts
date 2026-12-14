@@ -34,7 +34,7 @@ export function crearRecursosTaller() {
 
 /** `alListo` se llama una sola vez, tras dibujar el primer fotograma (equivalente al onCreated de un Canvas 3D). */
 export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crearRecursosTaller>, alListo?: () => void, locale: Locale = "es") {
-  const renderer = crearRenderVoxel();
+  const renderer = crearRenderVoxel(false, false);
   const escena = new T.Scene();
   escena.background = new T.Color("#253751");
   escena.fog = new T.Fog("#253751", 38, 115);
@@ -59,6 +59,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     lote.setMatrixAt(indice, matrizParticula);
   }
 
+  // Solo se agrupan piezas rígidas dentro de su propio padre. Así las ruedas,
+  // brazos y demás articulaciones conservan sus transformaciones y zonas de clic.
+  const fijas = new Set<T.Mesh<T.BoxGeometry, T.MeshLambertMaterial | T.MeshBasicMaterial>>();
   function bloque(
     padre: T.Object3D, x: number, y: number, z: number,
     ancho: number, alto: number, fondo: number, color: string, brillante = false, superficie?: keyof ReturnType<typeof superficiesVoxel>,
@@ -67,8 +70,57 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const pieza = new T.Mesh(cubo, material);
     pieza.position.set(x, y, z);
     pieza.scale.set(ancho, alto, fondo);
+    fijas.add(pieza);
     padre.add(pieza);
     return pieza;
+  }
+
+  function bloqueMovil(...args: Parameters<typeof bloque>) {
+    const pieza = bloque(...args);
+    fijas.delete(pieza);
+    return pieza;
+  }
+
+  function agruparBloques() {
+    type Pieza = ReturnType<typeof bloque>;
+    const grupos = new Map<T.Object3D, Map<string, Pieza[]>>();
+    for (const pieza of fijas) {
+      const padre = pieza.parent;
+      if (!padre || pieza.children.length) continue;
+      const material = pieza.material;
+      const clave = [material.type, material.map?.id, pieza.castShadow].join("/");
+      let lotes = grupos.get(padre);
+      if (!lotes) grupos.set(padre, lotes = new Map());
+      const piezas = lotes.get(clave);
+      if (piezas) piezas.push(pieza);
+      else lotes.set(clave, [pieza]);
+    }
+    fijas.clear();
+    const materialesLote = new Map<string, Pieza["material"]>();
+    for (const [padre, lotes] of grupos) {
+      for (const [clave, piezas] of lotes) {
+        if (piezas.length < 3) continue;
+        const modelo = piezas[0];
+        let material = materialesLote.get(clave);
+        if (!material) {
+          material = modelo.material.clone();
+          material.color.set(0xffffff);
+          extras.push(material);
+          materialesLote.set(clave, material);
+        }
+        const lote = new T.InstancedMesh(cubo, material, piezas.length);
+        lote.castShadow = modelo.castShadow;
+        piezas.forEach((pieza, i) => {
+          pieza.updateMatrix();
+          lote.setMatrixAt(i, pieza.matrix);
+          lote.setColorAt(i, pieza.material.color);
+          padre.remove(pieza);
+        });
+        lote.computeBoundingSphere();
+        padre.add(lote);
+        mallasInstanciadas.push(lote);
+      }
+    }
   }
 
   function grupo(padre: T.Object3D, x: number, y: number, z: number) {
@@ -306,7 +358,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     for(const z of [-.4,.4]) bloque(reno,lado*.27,.36,z,.21,.72,.22,madera);
   }
   // Suelo de nieve blanco-azulada luminosa; se extiende hasta perderse en la niebla.
-  const suelo = bloque(escena,0,-.48,-5,180,.6,130,"#eef6ff");
+  const suelo = bloqueMovil(escena,0,-.48,-5,180,.6,130,"#eef6ff");
   const matSuelo = new T.MeshLambertMaterial({ color: "#eef6ff", emissive: "#2b3a52" });
   suelo.material = matSuelo;
   const matMonticulo = new T.MeshLambertMaterial({ color: "#f4f9ff", emissive: "#2b3a52" });
@@ -427,7 +479,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const cabeza = grupo(cuello, 0, .5, .25);
     bloque(cabeza, 0, 0, .12, .5, .44, .56, claro);
     bloque(cabeza, 0, -.1, .46, .32, .26, .22, "#e8cfae");
-    const nariz = bloque(cabeza, 0, -.04, .6, .17, .17, .12, rodolfo ? "#ff2a2a" : "#2b2128", rodolfo);
+    const nariz = bloqueMovil(cabeza, 0, -.04, .6, .17, .17, .12, rodolfo ? "#ff2a2a" : "#2b2128", rodolfo);
     let halo: T.Mesh | undefined;
     if (rodolfo) {
       halo = new T.Mesh(cubo, haloNariz);
@@ -853,13 +905,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   for (const x of [-1.9, 1.9]) {
     for (let z = -3.1; z <= 7.1; z += .42) {
       const tramo = ((z + 2.6) / 4.6 % 1 + 1) % 1;
-      lucesEstacion.push(bloque(estacion, x, 3.48 - Math.sin(tramo * Math.PI) * .32, z, .09, .09, .09, tonosLuz[lucesEstacion.length % 4], true));
+      lucesEstacion.push(bloqueMovil(estacion, x, 3.48 - Math.sin(tramo * Math.PI) * .32, z, .09, .09, .09, tonosLuz[lucesEstacion.length % 4], true));
     }
   }
   for (const x of [-1.2, 1.2]) for (const z of [6.6, 2, -2.6]) {
     for (let k = 0; k < 6; k++) {
       const ang = k * 1.6;
-      lucesEstacion.push(bloque(estacion, x + Math.cos(ang) * .15, .9 + k * .42, z + Math.sin(ang) * .15, .08, .08, .08, tonosLuz[(k + lucesEstacion.length) % 4], true));
+      lucesEstacion.push(bloqueMovil(estacion, x + Math.cos(ang) * .15, .9 + k * .42, z + Math.sin(ang) * .15, .08, .08, .08, tonosLuz[(k + lucesEstacion.length) % 4], true));
     }
   }
   const luzEstacion = new T.PointLight("#ffc979", 7, 10, 2);
@@ -896,7 +948,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const farolJefe = grupo(jefeEstacion.mano, 0, -.22, .12);
   bloque(farolJefe, 0, .2, 0, .04, .16, .04, "#2b2a2e");
   bloque(farolJefe, 0, 0, 0, .26, .3, .26, "#2b2a2e");
-  const llamaJefe = bloque(farolJefe, 0, 0, 0, .2, .24, .2, "#ffd36b", true);
+  const llamaJefe = bloqueMovil(farolJefe, 0, 0, 0, .2, .24, .2, "#ffd36b", true);
   const luzJefe = new T.PointLight("#ffb347", 3, 5, 2);
   farolJefe.add(luzJefe);
 
@@ -1036,7 +1088,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       (g) => cabus(g, "#d42f3b", "#e8eef7"),
     ]),
   ];
-  const vaporExpreso = Array.from({ length: 12 }, () => bloque(escena, 0, -50, 0, .4, .4, .4, "#f4f6fb"));
+  const vaporExpreso = Array.from({ length: 12 }, () => bloqueMovil(escena, 0, -50, 0, .4, .4, .4, "#f4f6fb"));
   const chimeneaTren = new T.Vector3();
   // Ciclo de cada pasada: entra (14 s), espera en el andén (30 s), sale (16 s) y tarda un minuto en volver.
   const U_PARADA = 7.6, T_ENTRA = 14, T_ESPERA = 30, T_SALE = 16, T_AUSENTE = 60;
@@ -1304,7 +1356,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(m, 0, 2.18, 0, .3, .3, .3, "#2b2a2e");
   }
   for (const [x, z] of [[-13.6, 14.6], [-7, 13.3], [-12.4, 15.6]]) bloque(fuera, x, .12, z, .5, .24, .5, "#f4f9ff");
-  const bolaNieve = bloque(escena, 0, -10, 0, .2, .2, .2, "#ffffff");
+  const bolaNieve = bloqueMovil(escena, 0, -10, 0, .2, .2, .2, "#ffffff");
   const desdeBola = new T.Vector3(), hastaBola = new T.Vector3();
   claros.push([-12.4, 15, 2.6]);
 
@@ -1314,7 +1366,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   for (const x of [-1.4, 0, 1.4]) for (const z of [-.3, .3]) bloque(cinta, x, .35, z, .12, .7, .12, "#4a4f57");
   bloque(cinta, 0, .76, 0, LARGO_CINTA + .2, .14, .72, "#2b2e33");
   for (const z of [-.39, .39]) bloque(cinta, 0, .86, z, LARGO_CINTA + .3, .14, .06, "#c9a24a");
-  const tablillas = Array.from({ length: 12 }, () => bloque(cinta, 0, .845, 0, .14, .03, .62, "#5a5f68"));
+  const tablillas = Array.from({ length: 12 }, () => bloqueMovil(cinta, 0, .845, 0, .14, .03, .62, "#5a5f68"));
   const engranajes = [-1.35, -.45, .45, 1.35].map((x, i) => {
     const e = grupo(cinta, x, .5, .42);
     const radio = i % 2 ? .22 : .28;
@@ -1536,11 +1588,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     [16.2, 3.2, 3], [10.6, 9.2, 2.2], [11.2, 24.6, 1.6]);
   // Pinos con silueta natural: tronco visible, copa cónica dentada con ramas irregulares
   // y nieve en las puntas. Dos plantillas instanciadas para que cientos de bloques cuesten pocas llamadas.
-  type PiezaPino = { matriz: T.Matrix4; material: T.Material };
+  type PiezaPino = { matriz: T.Matrix4; material: T.MeshLambertMaterial | T.MeshBasicMaterial };
   const ejeY = new T.Vector3(0, 1, 0);
   function plantillaPino(semilla: number, niveles: number): PiezaPino[] {
     const piezas: PiezaPino[] = [];
-    const pieza = (x: number, y: number, z: number, w: number, h: number, d: number, material: T.Material, ry = 0) =>
+    const pieza = (x: number, y: number, z: number, w: number, h: number, d: number, material: PiezaPino["material"], ry = 0) =>
       piezas.push({ matriz: new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(ejeY, ry), new T.Vector3(w, h, d)), material });
     pieza(0, .06, 0, 3.2, .3, 3, matMonticulo);
     pieza(0, .55, 0, .42, 1.1, .42, materialDe("#6b4630"));
@@ -1563,52 +1615,54 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return piezas;
   }
   const plantillasPino = [plantillaPino(0, 6), plantillaPino(2.3, 7)];
-  const pinos: T.Matrix4[][] = [[], []];
-  function abeto(x: number, z: number, e: number) {
-    const semilla = Math.abs(Math.sin(x * 12.9898 + z * 78.233));
-    const escala = e * (.92 + semilla * .16);
-    pinos[semilla > .5 ? 1 : 0].push(new T.Matrix4().compose(
-      new T.Vector3(x, -.18, z), new T.Quaternion().setFromAxisAngle(ejeY, semilla * Math.PI * 2),
-      new T.Vector3(escala * (.95 + semilla * .1), escala, escala * (1.05 - semilla * .1))));
-  }
-  function plantarPinos() {
+  // Un lote por zona permite descartar bosques enteros fuera de cámara.
+  // Los montículos conservan su material emisivo y el follaje su color por cubo.
+  const corteza = materialDe("#ffffff");
+  function plantarBosque(arboles: { matriz: T.Matrix4; piezas: PiezaPino[] }[]) {
+    if (!arboles.length) return;
+    const cantidad = arboles.reduce((n, arbol) => n + arbol.piezas.length - 1, 0);
+    const ramas = new T.InstancedMesh(cubo, corteza, cantidad);
+    const nieve = new T.InstancedMesh(cubo, matMonticulo, arboles.length);
     const total = new T.Matrix4();
-    plantillasPino.forEach((piezas, v) => {
-      if (!pinos[v].length) return;
-      const porMaterial = new Map<T.Material, T.Matrix4[]>();
-      for (const { matriz, material } of piezas) {
-        const lote = porMaterial.get(material);
-        if (lote) lote.push(matriz);
-        else porMaterial.set(material, [matriz]);
-      }
-      for (const [material, matrices] of porMaterial) {
-        const malla = new T.InstancedMesh(cubo, material, pinos[v].length * matrices.length);
-        let indice = 0;
-        for (const arbol of pinos[v]) for (const local of matrices)
-          malla.setMatrixAt(indice++, total.multiplyMatrices(arbol, local));
-        malla.instanceMatrix.needsUpdate = true;
-        malla.castShadow = true;
-        malla.computeBoundingSphere();
-        escena.add(malla);
-        mallasInstanciadas.push(malla);
+    let indice = 0;
+    arboles.forEach(({ matriz, piezas }, i) => {
+      for (const pieza of piezas) {
+        total.multiplyMatrices(matriz, pieza.matriz);
+        if (pieza.material === matMonticulo) nieve.setMatrixAt(i, total);
+        else {
+          ramas.setColorAt(indice, pieza.material.color);
+          ramas.setMatrixAt(indice++, total);
+        }
       }
     });
+    for (const lote of [ramas, nieve]) {
+      lote.castShadow = true;
+      lote.computeBoundingSphere();
+      escena.add(lote);
+      mallasInstanciadas.push(lote);
+    }
   }
   const bosques: [number, number, number][] = [
     [-17, 23, 7], [-24, 15, 6], [-28, 2, 6], [-27, -10, 5], [-14, -17, 6], [-4, -17, 5], [6, -17, 5], [16, -15, 6],
     [24, -1, 5], [26, 10, 5], [20, 20, 6], [17, 31, 4], [-19, 32, 4], [30, 24, 4], [-34, 22, 5], [-33, -4, 4],
   ];
   bosques.forEach(([cx, cz, n], ci) => {
+    const arboles: { matriz: T.Matrix4; piezas: PiezaPino[] }[] = [];
     for (let j = 0; j < n; j++) {
       const ang = j * 2.4 + ci, rad = (.8 + (j * 1.7 % 3.2)) * 1.4;
       const x = cx + Math.cos(ang) * rad, z = cz + Math.sin(ang) * rad;
       if (x > -10.5 && x < 11 && z > -7) continue;            // centro de la aldea, camino y trineo
       if (z > 27 && Math.abs(x) < 15) continue;               // no tapar el primer plano de la cámara
       if (claros.some(([qx, qz, qr]) => Math.hypot(x - qx, z - qz) < qr + 1.2)) continue;
-      abeto(x, z, .65 + ((j * 7 + ci * 3) % 6) * .13);
+      const semilla = Math.abs(Math.sin(x * 12.9898 + z * 78.233));
+      const escala = (.65 + ((j * 7 + ci * 3) % 6) * .13) * (.92 + semilla * .16);
+      const matriz = new T.Matrix4().compose(
+        new T.Vector3(x, -.18, z), new T.Quaternion().setFromAxisAngle(ejeY, semilla * Math.PI * 2),
+        new T.Vector3(escala * (.95 + semilla * .1), escala, escala * (1.05 - semilla * .1)));
+      arboles.push({ matriz, piezas: plantillasPino[semilla > .5 ? 1 : 0] });
     }
+    plantarBosque(arboles);
   });
-  plantarPinos();
 
   // Bastones de caramelo, letrero y muñecos de nieve
   function baston(x: number, z: number, alto: number) {
@@ -1736,7 +1790,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       const x = lado * ALERO * (1 - t);
       const y = BASE_TECHO + t * CUMBRE - .18 - Math.abs(Math.sin(t * Math.PI * 5)) * .1;
       bloque(sala, x, y, frenteTecho + .26, .2, .14, .14, i % 3 ? "#1d4632" : "#26583f").rotation.z = -lado * anguloTecho;
-      if (i % 3 === 1) bombillas.push(bloque(sala, x, y - .11, frenteTecho + .3, .11, .13, .11, ["#ffcf6a", "#fff1c8", "#ff7a4a"][(i + (lado > 0 ? 1 : 0)) % 3], true));
+      if (i % 3 === 1) bombillas.push(bloqueMovil(sala, x, y - .11, frenteTecho + .3, .11, .13, .11, ["#ffcf6a", "#fff1c8", "#ff7a4a"][(i + (lado > 0 ? 1 : 0)) % 3], true));
     }
   }
 
@@ -1828,7 +1882,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return v;
   }
   const tren = [vagon(rojo, true), vagon(verde, false), vagon("#345874", false), vagon(oro, false)];
-  const vaporTren = Array.from({ length: 4 }, () => bloque(sala, 0, -5, 0, .12, .12, .12, "#f4f4f4"));
+  const vaporTren = Array.from({ length: 4 }, () => bloqueMovil(sala, 0, -5, 0, .12, .12, .12, "#f4f4f4"));
   const puntoTren = new T.Vector3();
 
   // Estanterías de madera con juguetes voxel en las paredes laterales
@@ -1882,11 +1936,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
 
   // Chispas de la chimenea y luces del árbol
-  const chispas = Array.from({ length: 5 }, (_, i) => bloque(chimenea, 0, 0, .5, .07, .07, .07, i % 2 ? oro : "#ff7a3a", true));
+  const chispas = Array.from({ length: 5 }, (_, i) => bloqueMovil(chimenea, 0, 0, .5, .07, .07, .07, i % 2 ? oro : "#ff7a3a", true));
   const lucesArbol = Array.from({ length: 15 }, (_, i) => {
     const lado = 2.78 - Math.floor(i / 5) * .72 - i % 5 * .14;
     const a = i * 2.4;
-    return bloque(arbol, Math.cos(a) * lado * .52, .8 + i * .22, Math.sin(a) * lado * .52, .13, .13, .13,
+    return bloqueMovil(arbol, Math.cos(a) * lado * .52, .8 + i * .22, Math.sin(a) * lado * .52, .13, .13, .13,
       [oro, "#ff5a6a", "#7dd9ff", "#9dffb8"][i % 4], true);
   });
 
@@ -2193,7 +2247,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const martillo = grupo(carpintero.mano,0,-.08,.03);
   bloque(martillo,0,0,.14,.07,.07,.38,madera);
   bloque(martillo,0,0,.34,.24,.17,.15,"#687472");
-  const virutas = Array.from({length:4},(_,i)=>bloque(banco,.16,1.12,0,.045,.035,.07,i%2?oro:crema));
+  const virutas = Array.from({length:4},(_,i)=>bloqueMovil(banco,.16,1.12,0,.045,.035,.07,i%2?oro:crema));
   const envolvedor = personaje(4.25,-.35,false,"#aa4650");
   const paquete = bloque(sala,4.25,1.02,.06,.68,.51,.58,"#477765");
   bloque(paquete,0,0,.51,.16,1.01,.06,oro);
@@ -2258,7 +2312,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   renderer.shadowMap.type = T.PCFShadowMap;
   luz.castShadow = true;
   luz.position.multiplyScalar(7);
-  luz.shadow.mapSize.set(2048, 2048);
+  luz.shadow.mapSize.set(1024, 1024);
   Object.assign(luz.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 130 });
   luz.shadow.camera.updateProjectionMatrix();
   luz.shadow.bias = -.00015;
@@ -2268,6 +2322,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   for (const edificio of [...edificiosFijos, torre, establo, estacion]) edificio.traverse(obj => {
     if (obj instanceof T.Mesh && obj.material instanceof T.MeshLambertMaterial) obj.castShadow = true;
   });
+  // Dibujar la nieve al final de los opacos evita calcular luces y sombras
+  // en los píxeles que ya cubren los edificios.
+  suelo.renderOrder = 1;
   suelo.receiveShadow = true;
   escena.add(luz);
   const luzVentana = new T.DirectionalLight("#a0c8ff", .62);
@@ -2301,6 +2358,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   arbol.userData.point = 2;
   santa.raiz.userData.point = 3;
   chimenea.userData.point = 4;
+  const objetivos: T.Object3D[] = [];
+  escena.traverse(obj => {
+    if (obj.userData.toque || obj.userData.point !== undefined) objetivos.push(obj);
+  });
   const ray = new T.Raycaster();
   const pointer = new T.Vector2();
   let hovered: HTMLButtonElement | undefined;
@@ -2372,7 +2433,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const rect = host.getBoundingClientRect();
     pointer.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
     ray.setFromCamera(pointer,camara);
-    let object: T.Object3D | null = ray.intersectObjects(escena.children,true)[0]?.object ?? null;
+    // La nieve, el humo y el bosque de fondo no son zonas interactivas.
+    let object: T.Object3D | null = ray.intersectObjects(objetivos, true)[0]?.object ?? null;
     // Elementos de la aldea que responden al clic: torre del reloj, trineo con renos y caseta de chocolate.
     for (let o: T.Object3D | null = object; o; o = o.parent) {
       const tipo = o.userData.toque as string | undefined;
@@ -2397,16 +2459,28 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       host.style.cursor="pointer";
     }
   }
-  host.addEventListener("pointermove",interact);
-  host.addEventListener("pointerleave",clearHover);
+  // Muchos ratones emiten varios movimientos entre dos fotogramas.
+  let pendiente: PointerEvent | undefined;
+  function alMover(e: PointerEvent) {
+    if (!enInicio() || arrastre || e.pointerType === "touch") return;
+    pendiente = e;
+    programar();
+  }
+  function alSalir() {
+    pendiente = undefined;
+    clearHover();
+  }
+  host.addEventListener("pointermove", alMover);
+  host.addEventListener("pointerleave", alSalir);
   host.addEventListener("click",interact);
   const projected = new T.Vector3();
   // Transición mágica al cambiar de mensajero: copos y destellos dorados.
   const destellos = Array.from({ length: 28 }, (_, i) => {
-    const p = bloque(escena, 0, 0, 0, 1, 1, 1, i % 3 ? "#f4fbff" : oro, true);
+    const p = bloqueMovil(escena, 0, 0, 0, 1, 1, 1, i % 3 ? "#f4fbff" : oro, true);
     p.visible = false;
     return p;
   });
+  agruparBloques();
   const SALIDA = .38, CAMBIO = .95;
   let mensajeroMostrado: string | undefined;
   let inicioCambio = -1;
@@ -2423,8 +2497,31 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     window.dispatchEvent(new CustomEvent("sonido-aldea", { detail: tipo }));
   let pisadaMensajero = 0, pisadaSanta = -1, fogataEncendida = false;
 
+  // Usar resolución CSS al arrancar. Ajustar solo el lienzo 3D tras medir
+  // fotogramas continuos, sin cambiar el tamaño ni la nitidez del formulario.
+  let escala = 1, anterior = 0, muestras = 0, acumulado = 0;
+  function ajustarCalidad(ahora: number) {
+    const delta = ahora - anterior;
+    anterior = ahora;
+    if (preferencia.matches || !visible || document.hidden || delta <= 0 || delta > 1000) return;
+    acumulado += delta;
+    muestras++;
+    if (muestras < 5 || (muestras < 90 && acumulado / muestras <= 32)) return;
+    const media = acumulado / muestras;
+    muestras = acumulado = 0;
+    const siguiente = media > 32 ? Math.max(.65, escala - .2)
+      : media < 18 ? Math.min(1.5, window.devicePixelRatio || 1, escala + .1) : escala;
+    if (siguiente !== escala) {
+      escala = siguiente;
+      ajustarRenderVoxel(renderer, host, escala);
+    }
+  }
+
   function dibujar(ahora: number) {
     frame = 0;
+    // Mantener la misma suavidad de cámara independientemente de los FPS.
+    const pasos60 = anterior ? T.MathUtils.clamp((ahora - anterior) * .06, 0, 12) : 1;
+    ajustarCalidad(ahora);
     const alternar = preferencia.matches;
     const ambiente = alternar ? 0 : ahora / 1000;
     const view=game?.dataset.view;
@@ -2763,13 +2860,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         cameraTarget.set(0,2.2,8);
         // Tras unos segundos sin tocar, la órbita vuelve suavemente al encuadre principal.
         if(!arrastre && ahora-orbita.ultimoToque>6000){
-          orbita.yawObj*=.985; orbita.pitchObj*=.985; orbita.zoomObj=1+(orbita.zoomObj-1)*.985;
+          const retorno = .985 ** pasos60;
+          orbita.yawObj*=retorno; orbita.pitchObj*=retorno; orbita.zoomObj=1+(orbita.zoomObj-1)*retorno;
         }
         // Último paso de la guía: demostración suave del giro de cámara.
         if(guide === 4) orbita.yawObj = Math.sin(ahora*.0008)*.3;
-        orbita.yaw+=(orbita.yawObj-orbita.yaw)*.15;
-        orbita.pitch+=(orbita.pitchObj-orbita.pitch)*.15;
-        orbita.zoom+=(orbita.zoomObj-orbita.zoom)*.15;
+        const giro = 1 - .85 ** pasos60;
+        orbita.yaw+=(orbita.yawObj-orbita.yaw)*giro;
+        orbita.pitch+=(orbita.pitchObj-orbita.pitch)*giro;
+        orbita.zoom+=(orbita.zoomObj-orbita.zoom)*giro;
         esferaOrbita.setFromVector3(desfaseOrbita.copy(cameraPosition).sub(cameraTarget));
         esferaOrbita.theta+=orbita.yaw;
         esferaOrbita.phi=T.MathUtils.clamp(esferaOrbita.phi-orbita.pitch,.55,1.45);
@@ -2780,7 +2879,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         cameraPosition.set(pos.x+2.5,3.2,pos.z+(wide?5.8:7));
         cameraTarget.set(pos.x,1.45,pos.z);
       }
-      const blend=alternar||camara.position.lengthSq()===0?1:.065;
+      const blend=alternar||camara.position.lengthSq()===0 ? 1 : 1 - .935 ** pasos60;
       camara.position.lerp(cameraPosition,blend);
       objetivo.lerp(cameraTarget,blend);
       camara.lookAt(objetivo);
@@ -2806,8 +2905,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       }
       markers.forEach((marker,i)=>{
         projected.copy(anchors[i]).project(camara);
-        marker.hidden = guide>=0 || view!=="inicio" || Math.abs(projected.x)>1 || Math.abs(projected.y)>1 || Math.abs(projected.z)>1;
-        if(!marker.hidden){
+        const oculto = guide>=0 || view!=="inicio" || Math.abs(projected.x)>1 || Math.abs(projected.y)>1 || Math.abs(projected.z)>1;
+        if (marker.hidden !== oculto) marker.hidden = oculto;
+        if(!oculto){
           marker.style.left = (50+projected.x*50)+"%";
           marker.style.top = (50-projected.y*50)+"%";
         }
@@ -2821,6 +2921,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         selector.style.left=(50+projected.x*50)+"%";
         selector.style.top=(50-projected.y*50)+"%";
         if(fuera) delete selector.dataset.anclado; else selector.dataset.anclado="";
+      }
+      if (pendiente) {
+        interact(pendiente);
+        pendiente = undefined;
       }
       renderer.render(escena, camara);
       if (alListo) { const avisar = alListo; alListo = undefined; requestAnimationFrame(() => avisar()); }
@@ -2839,7 +2943,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
 
   function ajustar() {
-    ajustarRenderVoxel(renderer, host);
+    ajustarRenderVoxel(renderer, host, escala);
     programar();
   }
 
@@ -2887,8 +2991,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       return new Promise<void>(resolve => { alRecibir = resolve; });
     },
     limpiar() {
-      host.removeEventListener("pointermove",interact);
-      host.removeEventListener("pointerleave",clearHover);
+      host.removeEventListener("pointermove", alMover);
+      host.removeEventListener("pointerleave", alSalir);
       host.removeEventListener("click",interact);
       host.removeEventListener("pointerdown", alPresionar);
       host.removeEventListener("pointermove", alArrastrar);

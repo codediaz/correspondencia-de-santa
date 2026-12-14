@@ -1,6 +1,7 @@
 import { preferredLocale, translate } from "@/lib/locale";
 import { type NextRequest, NextResponse } from "next/server";
-import { generarRespuesta, generarRespuestaConGemini, type CartaRecord } from "@/lib/santa";
+import { generarRespuestaConGemini } from "@/lib/gemini";
+import { generarRespuesta, type CartaRecord } from "@/lib/santa";
 import { guardar, nube, recientes, reservar, sesion } from "@/lib/buzon";
 import { esquemaCarta, ipCliente, limitar, moderar } from "@/lib/seguridad";
 

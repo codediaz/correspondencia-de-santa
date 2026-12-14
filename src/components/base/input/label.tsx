@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode, Ref } from "react";
-import { RiInformationFill } from "@remixicon/react";
 import type { LabelProps as AriaLabelProps } from "react-aria-components";
 import { Label as AriaLabel } from "react-aria-components";
 import { cx } from "@/utils/cx";
@@ -60,10 +59,9 @@ export function Label({
         </span>
       )}
       {tooltip && (
-        <RiInformationFill
-          className="size-4 shrink-0 text-foreground-icon-quaternary"
-          aria-hidden
-        />
+        <svg className="size-4 shrink-0 text-foreground-icon-quaternary" aria-hidden="true" viewBox="0 0 20 20">
+          <path fill="currentColor" fillRule="evenodd" d="M10 1a9 9 0 1 0 0 18 9 9 0 1 0 0-18ZM9 5h2v2H9zM9 9h2v6H9z" />
+        </svg>
       )}
     </AriaLabel>
   );

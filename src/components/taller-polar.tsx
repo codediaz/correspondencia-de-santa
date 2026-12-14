@@ -1,6 +1,9 @@
 import { useLanguage } from "@/components/language";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 
+// Solicitar la aldea junto con la interfaz, sin esperar al montaje de React.
+const moduloTaller = typeof window === "undefined" ? null : import("./taller-voxel");
+
 export type TallerPolarHandle = { finalizar: () => void; entregar: () => Promise<void> };
 
 function reservaDeRecursos() {
@@ -33,7 +36,7 @@ export function TallerPolar({ ref }: { ref: Ref<TallerPolarHandle> }) {
     const marcarLista = () => { if (activo) setLista(true); };
     // Respaldo: si algo tarda demasiado, no dejamos la pantalla de carga para siempre.
     const respaldo = setTimeout(marcarLista, 15000);
-    import("./taller-voxel").then(({ montarTaller, crearRecursosTaller }) => {
+    moduloTaller?.then(({ montarTaller, crearRecursosTaller }) => {
       if (activo) taller.current = montarTaller(node, recursos.obtener(crearRecursosTaller), marcarLista, locale);
     }).catch(() => {
       // La carta y la postal siguen disponibles si WebGL no se puede iniciar.
