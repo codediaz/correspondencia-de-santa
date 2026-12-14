@@ -1,2 +1,3 @@
-// Mantener el modo de teléfono al girarlo, aunque supere el ancho de md.
-export const pantallaMovil = "(width < 768px), (orientation: landscape) and (height <= 540px) and (pointer: coarse)";
+export const movilHorizontal = "(orientation: landscape) and (max-height: 520px)";
+export const pantallaMovil = `(width < 768px), ${movilHorizontal}`;
+export const tabletVertical = "(orientation: portrait) and (min-width: 768px) and (max-width: 1024px)";

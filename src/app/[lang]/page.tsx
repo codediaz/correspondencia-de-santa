@@ -1,6 +1,6 @@
 "use client";
 
-import { pantallaMovil } from "@/lib/pantalla";
+import { movilHorizontal, pantallaMovil } from "@/lib/pantalla";
 import { useLanguage } from "@/components/language";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TallerPolar, type TallerPolarHandle } from "@/components/taller-polar";
@@ -199,6 +199,14 @@ export default function Home() {
   // Exporta el pergamino de la postal como PNG (sin los botones de acción).
   const postalRef = useRef<HTMLDivElement>(null);
   const [guardandoImagen, setGuardandoImagen] = useState(false);
+  const [horizontal, setHorizontal] = useState(false);
+  useEffect(() => {
+    const pantalla = window.matchMedia(movilHorizontal);
+    const actualizar = () => setHorizontal(pantalla.matches);
+    actualizar();
+    pantalla.addEventListener("change", actualizar);
+    return () => pantalla.removeEventListener("change", actualizar);
+  }, []);
   const [originalVisible, setOriginalVisible] = useState(false);
   const [errorImagen, setErrorImagen] = useState(false);
   async function guardarImagen() {
@@ -599,6 +607,41 @@ export default function Home() {
     }
   }
 
+  const retrato = <MedallaSanta hablando={estadoVoz === "leyendo"} />;
+  const bocina = postalActual && (
+    <button type="button" className="bocina-postal no-print"
+      title={avisoVoz || etiquetaVoz} aria-label={etiquetaVoz} aria-describedby={avisoVoz ? "aviso-voz" : undefined} disabled={estadoVoz === "cargando"}
+      onClick={() => {
+        detenerVoz();
+        if (estadoVoz === "leyendo") return;
+        voz.current = prepararVoz(postalActual.locale ?? locale, setEstadoVoz, cacheVoz.current);
+        voz.current.abrir();
+        void voz.current.leer(postalActual);
+      }}>
+      {estadoVoz === "leyendo" ? (
+        <span aria-hidden="true" className="ecualizador"><i /><i /><i /></span>
+      ) : (
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M11 4 5 9H2v6h3l6 5zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/>
+        </svg>
+      )}
+    </button>
+  );
+  const accionesPostal = viendoPostal && (
+    <div className="acciones-postal">
+      <button type="button" title={t("Escribir otra carta")} aria-label={t("Escribir otra carta")}
+        onClick={() => { detenerVoz(); setModoEntrega(false); setVista("mesa"); }}>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 5l3 3M8 16l4-1L22 5l-3-3L9 12z"/></svg>
+      </button>
+      <button type="button" className="print-postal" title={t("Guardar postal como PDF")}
+        aria-label={t("Guardar postal como PDF")} onClick={() => window.print()}>PDF</button>
+      <button type="button" title={etiquetaImagen} aria-label={etiquetaImagen}
+        onClick={guardarImagen} disabled={guardandoImagen} aria-busy={guardandoImagen}>
+        {guardandoImagen ? "…" : <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m3 18 5-5 3 3 5-6 5 6"/></svg>}
+      </button>
+    </div>
+  );
+
   return (
     <div className="polar-game" data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-sello={sello}>
       <main>
@@ -801,31 +844,25 @@ export default function Home() {
               id="titulo-buzon"
               className="font-serif text-2xl font-bold sm:text-[26px]"
             >
-              {enEntrega ? t("Respuesta de Papá Noel") : t("Oficina de Papá Noel")}
+              {horizontal && viendoPostal ? t("Respuesta de Santa") : enEntrega ? t("Respuesta de Papá Noel") : t("Oficina de Papá Noel")}
             </h2>
 
             {!enEntrega && tabActiva === "postal" && (
               <button type="button" className="volver-recientes" onClick={volverARecientes}
                 title={t("Cartas recientes")} aria-label={t("Cartas recientes")}>
                 <span aria-hidden="true">←</span>
-                {!viendoPostal && <span>{t("Todas las cartas recientes (")}{cartasRecientes.length})</span>}
+                {!viendoPostal && !horizontal && <span>{t("Todas las cartas recientes (")}{cartasRecientes.length})</span>}
               </button>
             )}
-            {viendoPostal && (
-              <div className="acciones-postal">
-                <button type="button" title={t("Escribir otra carta")} aria-label={t("Escribir otra carta")}
-                  onClick={() => { detenerVoz(); setModoEntrega(false); setVista("mesa"); }}>
-                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 5l3 3M8 16l4-1L22 5l-3-3L9 12z"/></svg>
-                </button>
-                <button type="button" className="print-postal" title={t("Guardar postal como PDF")}
-                  aria-label={t("Guardar postal como PDF")} onClick={() => window.print()}>PDF</button>
-                <button type="button" title={etiquetaImagen} aria-label={etiquetaImagen}
-                  onClick={guardarImagen} disabled={guardandoImagen} aria-busy={guardandoImagen}>
-                  {guardandoImagen ? "…" : <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m3 18 5-5 3 3 5-6 5 6"/></svg>}
-                </button>
-              </div>
-            )}
+            {!horizontal && accionesPostal}
           </div>
+          {horizontal && viendoPostal && (
+            <div className="controles-horizontal no-print">
+              {retrato}
+              {bocina}
+              {accionesPostal}
+            </div>
+          )}
 
           {viendoPostal && errorImagen && <p role="alert" className="aviso-imagen no-print">{t("No pudimos crear la imagen. Prueba con “Guardar postal como PDF”.")}</p>}
           <div className="buzon-scroll">
@@ -884,25 +921,9 @@ export default function Home() {
                       </div>
 
                       <div className="cabecera-respuesta">
-                        <MedallaSanta hablando={estadoVoz === "leyendo"} />
+                        {!horizontal && retrato}
                         <h3 className="titulo-respuesta">{t("Respuesta de Santa")}</h3>
-                        <button type="button" className="bocina-postal no-print"
-                          title={avisoVoz || etiquetaVoz} aria-label={etiquetaVoz} aria-describedby={avisoVoz ? "aviso-voz" : undefined} disabled={estadoVoz === "cargando"}
-                          onClick={() => {
-                            detenerVoz();
-                            if (estadoVoz === "leyendo") return;
-                            voz.current = prepararVoz(postalActual.locale ?? locale, setEstadoVoz, cacheVoz.current);
-                            voz.current.abrir();
-                            void voz.current.leer(postalActual);
-                          }}>
-                          {estadoVoz === "leyendo" ? (
-                            <span aria-hidden="true" className="ecualizador"><i /><i /><i /></span>
-                          ) : (
-                            <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M11 4 5 9H2v6h3l6 5zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/>
-                            </svg>
-                          )}
-                        </button>
+                        {!horizontal && bocina}
                       </div>
                       <p
                         className="respuesta-postal"
@@ -915,10 +936,10 @@ export default function Home() {
                           </span>
                         ))}
                       </p>
-                      <button type="button" className="mostrar-original no-print" aria-controls="original" aria-expanded={originalVisible}
+                      {!horizontal && <button type="button" className="mostrar-original no-print" aria-controls="original" aria-expanded={originalVisible}
                         onClick={() => setOriginalVisible(v => !v)}>
                         {t("Tu carta original")} <span aria-hidden="true">{originalVisible ? "−" : "+"}</span>
-                      </button>
+                      </button>}
                       <section id="original" className="carta-original" aria-label={t("Carta original")}>
                         <h3>{t("Tu carta original")}</h3>
                         <p tabIndex={0}>{postalActual.carta}</p>

@@ -818,7 +818,7 @@ html {background:#162238}
 /* Paneles del juego en teléfonos. El vuelo comparte el marco del panel,
    pero sigue visible cuando se retira la mesa. */
 .selector-hoja,.saludo-movil,.medalla-santa,.punto-ficha {display:none}
-@media screen and (width < 768px), screen and (orientation:landscape) and (height <= 540px) and (pointer:coarse) {
+@media screen and (width < 768px), screen and (orientation:landscape) and (max-height:520px) {
   .polar-game:is([data-view=mesa],[data-view=buzon]) .game-panels {
     position:fixed;inset:0;width:100%;height:100dvh;z-index:10;
   }
@@ -905,51 +905,6 @@ html {background:#162238}
   .cambiar-mensajero button:last-child {right:.35rem}
 }
 .selector-guia .sello-ilustrado {width:1.9rem;height:2.14rem}
-@media screen and (orientation:landscape) and (height <= 540px) and (pointer:coarse),
-       screen and (orientation:landscape) and (width < 768px) {
-  .polar-game .game-panels {min-width:0;max-width:none}
-  .polar-game[data-view=mesa] .game-panels,.polar-game[data-view=buzon] .game-panels {inset:0;min-width:0;max-width:none;width:100%}
-  .polar-game[data-view=mesa] .game-panels #escribir,
-  .polar-game[data-view=buzon] .game-panels #buzon {
-    max-height:100dvh;
-    padding: .65rem max(1rem,env(safe-area-inset-right)) max(.8rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));
-  }
-  .game-panels .close-panel {right:max(.6rem,env(safe-area-inset-right))}
-  .game-panels h2 {padding-right:3rem}
-  .game-panels #escribir #titulo-formulario,.game-panels #buzon #titulo-buzon {font-size:1.25rem}
-  #escribir > div:first-child {margin-bottom:.45rem}
-  .game-panels #escribir #titulo-formulario {font-size:1.05rem}
-  #escribir #titulo-formulario::before {display:none}
-  #escribir #titulo-formulario + p {font-size:.78rem;line-height:1.25;margin-top:.2rem;padding-right:3rem}
-  #escribir .hoja-carta {
-    display:grid;grid-template-columns:minmax(14rem,38%) minmax(0,1fr);gap:.35rem 1rem;
-    padding:.6rem .9rem;margin:0;
-  }
-  .hoja-carta .cabecera-hoja {position:relative;min-height:7.85rem}
-  .hoja-carta .renglones-datos {padding-right:7rem;gap:.25rem}
-  .hoja-carta .estampilla-hoja {position:absolute;top:0;--ancho:2.75rem;margin:0}
-  .cabecera-hoja .selector-hoja {top:5rem;right:-.2rem}
-  .selector-hoja button {width:2.25rem;height:2.4rem}
-  #escribir .hoja-carta label {font-size:.8rem}
-  #escribir .hoja-carta input {font-size:1rem;line-height:1.2}
-  #escribir .campo-hoja {padding-bottom:0}
-  #escribir .campo-hoja:has([slot=errorMessage]) {padding-bottom:1.1rem}
-  #escribir .hoja-carta .mt-6 {margin:0;min-width:0}
-  #escribir .aviso-linea:empty {display:none}
-  #escribir .texto-hoja {
-    font-size:1rem;line-height:24px;height:clamp(6rem,calc(100dvh - 16rem),13rem);min-height:0;
-    background-image:repeating-linear-gradient(transparent 0 23px,#b9a27c66 23px 24px);
-  }
-  #escribir .sugerencias-hoja {grid-column:1/-1;margin:0;padding-top:.35rem;gap:.35rem;flex-wrap:nowrap;overflow-x:auto}
-  #escribir .chip-sugerencia {flex:none;font-size:.75rem;padding:.3rem .55rem}
-  #escribir .rodillo,#escribir .teclas-vintage {display:none}
-  .game-panels #escribir .chasis {position:relative;bottom:auto;margin:0;padding:.45rem;box-shadow:none}
-  #escribir button[type=submit] {min-height:2.7rem}
-  #escribir .contenido-sellar {font-size:1rem}
-  .polar-guide {max-height:90dvh;overflow-y:auto}
-  .saludo-movil strong {font-size:1rem}
-}
-
 /* Una sola fila para volver, escribir y guardar. La postal se exporta completa. */
 @media screen {
   #buzon[data-postal] > div:first-child {
@@ -999,7 +954,7 @@ html {background:#162238}
   .postcard-frame:not(.capturando) .cabecera-respuesta {margin-top:.3rem}
   .postcard-frame:not(.capturando) .respuesta-postal {font-size:1rem;line-height:1.4}
 }
-@media screen and (orientation:landscape) and (max-height:540px) {
+@media screen and (orientation:landscape) and (max-height:520px) {
   #buzon[data-postal] .postcard-frame:not(.capturando) .destino-postal,
   #buzon[data-postal] .postcard-frame:not(.capturando) .firma-postal {display:none}
   .postcard-frame:not(.capturando) .cabecera-respuesta {margin:0}
@@ -1016,7 +971,119 @@ html {background:#162238}
   .postcard-frame:not(.capturando) .respuesta-postal {font-size:.94rem;line-height:1.26;white-space:normal}
   .postcard-frame:not(.capturando) .respuesta-postal .parrafo-postal {margin-top:.12em}
 }
-@media screen and (max-width:767px), screen and (orientation:landscape) and (max-height:540px) and (pointer:coarse) {
+@media screen and (max-width:767px), screen and (orientation:landscape) and (max-height:520px) {
   .polar-game[data-view=buzon] .game-panels #buzon[data-postal] {padding-top:max(.3rem,env(safe-area-inset-top))}
   .game-panels:has(#buzon[data-postal]) .close-panel {top:calc(max(.3rem,env(safe-area-inset-top)) + 4px)}
+}
+
+/* Teléfono apaisado. Las dos columnas comparten las filas del fieldset para
+   mantener los controles inferiores en su sitio durante el plegado. */
+@media screen and (orientation:landscape) and (max-height:520px) {
+  .polar-game:is([data-view=mesa],[data-view=buzon]) .game-panels {
+    position:fixed;inset:0;height:100dvh;width:100%;min-width:0;max-width:none;z-index:40;
+  }
+  .polar-game[data-view=mesa] .game-panels #escribir,
+  .polar-game[data-view=buzon] .game-panels #buzon {
+    position:fixed;inset:0;height:100dvh;max-height:100dvh;min-height:0;border-radius:0;
+    padding:0 max(.65rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) max(.65rem,env(safe-area-inset-left));
+    border-width:0;overflow:hidden;
+  }
+  .game-panels .close-panel,.game-panels:has(#buzon[data-postal]) .close-panel {
+    top:2px;right:max(.6rem,env(safe-area-inset-right));width:36px;height:34px;
+  }
+  #escribir > div:first-child,#buzon > div:first-child,#buzon[data-postal] > div:first-child {
+    display:flex;align-items:center;justify-content:flex-start;flex:0 0 40px;height:40px;
+    flex-direction:row;gap:.6rem;padding:0 44px 0 0;margin:0;min-width:0;
+  }
+  #escribir #titulo-formulario,#buzon #titulo-buzon,#buzon[data-postal] #titulo-buzon {
+    position:static;width:auto;height:auto;clip-path:none;font-size:1.06rem;
+    padding:0;white-space:nowrap;
+  }
+  #escribir #titulo-formulario::before,#buzon #titulo-buzon::before,#titulo-formulario + p,
+  #escribir .rodillo,#escribir .teclas-vintage {display:none}
+  #buzon .volver-recientes,#buzon[data-postal] .volver-recientes {order:-1;align-self:center;height:32px;width:36px;padding:0;display:grid;place-items:center}
+  .maquina-escribir {flex:1;min-height:0;overflow:auto}
+  #escribir fieldset {
+    flex:1;display:grid;grid-template-columns:44% 56%;grid-template-rows:minmax(9rem,1fr) auto;
+    min-height:13rem;
+  }
+  #escribir .hoja-carta {
+    grid-area:1/1/3/3;display:grid;grid-template-columns:subgrid;grid-template-rows:subgrid;
+    margin:0;padding:0;min-height:0;border-radius:.4rem;
+  }
+  .hoja-carta .cabecera-hoja {
+    grid-area:1/1;position:relative;min-height:0;align-items:center;margin:.7rem .85rem;
+    border-right:1px dashed #ad885a;
+  }
+  .hoja-carta .renglones-datos {padding-right:7.5rem;gap:clamp(.25rem,4dvh,1.5rem)}
+  .hoja-carta .estampilla-hoja {position:absolute;right:1rem;top:calc(50% - 4rem);--ancho:2.75rem;margin:0}
+  .cabecera-hoja .selector-hoja {top:calc(50% + 1rem);right:.35rem}
+  .selector-hoja button {width:2.25rem;height:2.4rem}
+  #escribir .hoja-carta label {font-size:.82rem}
+  #escribir .hoja-carta input {font-size:1rem;line-height:1.2}
+  #escribir .campo-hoja {padding-bottom:0}
+  #escribir .campo-hoja:has([slot=errorMessage]) {padding-bottom:1.1rem}
+  #escribir .hoja-carta .mt-6 {grid-area:1/2;display:flex;flex-direction:column;margin:.75rem .85rem 0 0;min-width:0;min-height:0}
+  #escribir .aviso-linea:empty {display:none}
+  #escribir .texto-hoja {
+    font-size:1rem;line-height:24px;flex:1;height:0;min-height:0;resize:none;
+    background-image:repeating-linear-gradient(transparent 0 23px,#b9a27c66 23px 24px);
+  }
+  #escribir .sugerencias-hoja {
+    grid-area:2/2;align-self:center;align-items:center;min-width:0;margin:0 .85rem 0 0;
+    padding:.35rem 0;gap:.35rem;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;
+  }
+  #escribir .chip-sugerencia {flex:none;font-size:.78rem;padding:.38rem .6rem}
+  .game-panels #escribir .chasis {
+    grid-area:2/1;position:relative;bottom:auto;margin:0 .85rem .55rem;padding:0;
+    background:none;box-shadow:none;border:0;gap:.25rem;
+  }
+  .chasis::before {display:none}
+  #escribir button[type=submit] {min-height:2.7rem}
+  #escribir .contenido-sellar {font-size:clamp(.85rem,2.4vw,1rem);letter-spacing:.02em;gap:.35rem}
+  @media (max-width:620px) {
+    #escribir .icono-sellar {display:none}
+    .hoja-carta .cabecera-hoja {margin-inline:.55rem}
+    .hoja-carta .renglones-datos {padding-right:6.7rem}
+    .selector-hoja button {width:2rem}
+  }
+  .polar-guide {max-height:90dvh;overflow-y:auto}
+  #buzon .archivo-cartas {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #buzon .buzon-scroll {min-width:0;padding:.2rem}
+  .polar-game[data-view=buzon] #buzon[data-postal] {
+    display:grid;grid-template-columns:clamp(10rem,25vw,15rem) minmax(0,1fr);
+    grid-template-rows:40px minmax(0,1fr);column-gap:.5rem;
+  }
+  #buzon[data-postal] > div:first-child {grid-column:1/-1}
+  .controles-horizontal {
+    grid-area:2/1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:clamp(.6rem,3dvh,1.4rem);overflow:auto;
+  }
+  #buzon .postcard-frame:not(.capturando) .cabecera-respuesta {display:none}
+  .controles-horizontal .medalla-santa {width:clamp(4rem,30dvh,9rem)}
+  .controles-horizontal .acciones-postal {margin:0}
+  #buzon[data-postal] .buzon-scroll {grid-area:2/2}
+  #buzon[data-postal] .aviso-imagen {grid-area:2/2;align-self:end;background:#461b18;padding:.5rem;z-index:2}
+  #buzon .postcard-frame:not(.capturando) .carta-original {margin-top:.8rem}
+  #buzon .postcard-frame:not(.capturando) .carta-original h3 {display:block}
+}
+
+/* Tablet vertical. El panel reserva un margen superior para la navegación. */
+@media screen and (orientation:portrait) and (min-width:768px) and (max-width:1024px) {
+  .polar-game:is([data-view=mesa],[data-view=buzon],[data-view=sentando],[data-view=viaje]) .game-panels {
+    inset:4rem 2vw 1rem auto;width:60vw;min-width:0;max-width:none;height:calc(100dvh - 5rem);
+  }
+  .polar-game[data-view=mesa] .game-panels #escribir,
+  .polar-game[data-view=buzon] .game-panels #buzon {
+    height:100%;min-height:0;max-height:100%;padding:1.1rem;
+  }
+  #escribir #titulo-formulario,#buzon #titulo-buzon {font-size:1.35rem}
+  #escribir #titulo-formulario + p {font-size:.9rem}
+  #escribir .maquina-escribir,#escribir fieldset,#escribir .hoja-carta,#escribir .hoja-carta .mt-6 {
+    display:flex;flex-direction:column;flex:1;
+  }
+  #escribir .hoja-carta {margin-inline:0;padding:1rem}
+  #escribir .texto-hoja {flex:1;height:auto;min-height:7rem;resize:none}
+  .game-panels #escribir .chasis {bottom:-1.1rem;margin-bottom:-1.1rem;padding-bottom:1.1rem}
+  #buzon .buzon-scroll {flex:1}
 }

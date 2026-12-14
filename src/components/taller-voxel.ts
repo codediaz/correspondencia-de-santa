@@ -1,4 +1,4 @@
-import { pantallaMovil } from "@/lib/pantalla";
+import { pantallaMovil, tabletVertical } from "@/lib/pantalla";
 import * as T from "three";
 import { ajustarRenderVoxel, crearFlama, crearRenderVoxel, superficiesVoxel, texturaPixel } from "./materiales-voxel";
 
@@ -2382,7 +2382,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   luzVentana.position.set(1, 5, -8);
   escena.add(luzVentana);
 
+  const paneles = game?.querySelector<HTMLElement>(".game-panels");
   const movil = matchMedia(pantallaMovil);
+  const tablet = matchMedia(tabletVertical);
   const preferencia = matchMedia("(prefers-reduced-motion: reduce)");
   const mesaSobre = sobre.position.clone();
   const manoMensajero = new T.Vector3();
@@ -2907,9 +2909,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       const reading = !!entregada && view==="buzon" || enViaje && entrega>0;
       const move = lectura || view==="mesa" ? 1 : reading ? entrega : enViaje ? 1 - suavizar(t, 0, .65) : 0;
       const desdeMesa = view === "mesa" || (enViaje && t < .65);
-      const sidePanel = !movil.matches && (desdeMesa || ancho > 820);
+      const sidePanel = !movil.matches && (tablet.matches || desdeMesa || ancho > 820);
       const panelWidth = desdeMesa ? Math.min(780,Math.max(620,ancho*.55)) : Math.min(820,ancho*.635,Math.max(640,ancho*.56));
-      const offsetX = Math.max(ancho/6,((desdeMesa ? Math.min(panelWidth,ancho - 304) : panelWidth)+ancho*.02)/2);
+      // En tablet, el borde izquierdo del panel delimita el área de la aldea.
+      const offsetX = tablet.matches ? (ancho - (paneles?.offsetLeft ?? ancho * .38)) / 2
+        : Math.max(ancho/6,((desdeMesa ? Math.min(panelWidth,ancho - 304) : panelWidth)+ancho*.02)/2);
       if(guide === 3){
         // Paso de la aldea: encuadra la Torre del Reloj de frente.
         cameraTarget.copy(anchors[6]);
@@ -2925,7 +2929,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       }else if(lectura || (entrega>0 && (enViaje || view==="buzon"))){
         const pos=santa.raiz.position;
         cameraTarget.set(pos.x,1.48,pos.z);
-        cameraPosition.set(pos.x,1.72,pos.z+(ancho>820?6.9:12.5));
+        const distanciaSanta = tablet.matches ? Math.max(7, 2.6 * alto / (ancho - 2 * offsetX)) : ancho>820 ? 6.9 : 12.5;
+        cameraPosition.set(pos.x, 1.72, pos.z + distanciaSanta);
       }else if(view==="inicio"){
         // En pantallas verticales la cámara se aleja para que entre la cabaña completa.
         if (movil.matches) {
