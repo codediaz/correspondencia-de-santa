@@ -2,7 +2,7 @@ import { z } from "zod";
 import { sellosNavidenos } from "@/lib/santa";
 
 /* Utilidades de seguridad del servidor para el envío de cartas: sanitización, esquema,
-   moderación del muro público y límite de envíos por IP. */
+   moderación de cartas y límite de envíos por IP. */
 
 /** Quita etiquetas HTML y caracteres de control, y compacta espacios (conserva saltos de línea, máx. 2 seguidos). */
 export function sanitizar(texto: string): string {
@@ -48,7 +48,7 @@ const PALABRAS_OFENSIVAS = new RegExp(`\\b(${OFENSIVAS.map(normalizar).join("|")
 
 const PETICIONES_INAPROPIADAS = /\b(robar|robo|asaltar|matar|asesinar|arma|armas|pistola|bomba|droga|drogas|hackear|estafar|secuestrar|violencia|suicidio|steal|rob|kill|murder|weapon|gun|bomb|drugs|hack|scam)\b/i;
 
-/** Devuelve el motivo de rechazo o null si el texto es apto para el muro público. */
+/** Devuelve el motivo de rechazo o null si el texto es apto para guardar. */
 export function moderar(...textos: string[]): string | null {
   const todo = textos.join(" ");
   if (ENLACE.test(todo)) return "Las cartas a Santa no pueden incluir enlaces ni direcciones web.";

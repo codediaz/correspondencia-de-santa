@@ -1,7 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/components/language";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TallerPolar, type TallerPolarHandle } from "@/components/taller-polar";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
@@ -12,7 +12,7 @@ import { FichaCarta } from "@/components/ficha-carta";
 import { prepararVoz } from "@/lib/voz-postal";
 import { generarRespuesta, sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, prepararSaludo, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
+import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
 /** Máximo de caracteres por campo (el servidor aplica los mismos límites). */
@@ -54,7 +54,7 @@ const pasos: { titulo: string; texto: string; resalta?: "recientes" | "sonido" |
   { titulo: "Sella y envía", texto: "Pulsa «Sellar y enviar carta»: tu mensajero viajará hasta Santa y recibirás su postal, que puedes guardar como PDF o imagen. Puedes enviar hasta 3 cartas cada 5 minutos." },
   { titulo: "Explora la aldea", texto: "La aldea está llena de sorpresas: la torre, el tren, los vecinos… Cuando termines la guía, toca lo que te llame la atención y descubre cómo reacciona cada uno. ¿Las encontrarás todas?" },
   { titulo: "Mueve la cámara", texto: "Arrastra con el ratón o el dedo para girar la vista y usa la rueda (o pellizca) para acercarte. Al soltar, vuelve sola al encuadre." },
-  { titulo: "Cartas recientes", texto: "Aquí arriba verás las cartas que otras personas enviaron esta noche. Pulsa «Ver postal» en cualquiera para abrir la respuesta de Santa.", resalta: "recientes" },
+  { titulo: "Cartas recientes", texto: "Aquí verás tus cartas recientes de este navegador. Pulsa «Ver postal» en cualquiera para abrir la respuesta de Santa.", resalta: "recientes" },
   { titulo: "Música y guía", texto: "Activa o silencia la música navideña y ajusta su volumen. Puedes volver a abrir esta guía cuando quieras con «？ Guía».", resalta: "sonido" },
 ];
 const rincones = [
@@ -243,47 +243,31 @@ export default function Home() {
     if (audio.current) ajustarEfectos(audio.current, nivelEfectos);
   }, [volumen, sonido, nivelEfectos]);
   const [lectura,setLectura] = useState(0);
-  const saludo = useRef<ReturnType<typeof prepararSaludo> | null>(null);
-  useEffect(() => {
-    if (!sonido || !audio.current) return;
-    const voz = prepararSaludo(audio.current, locale);
-    saludo.current = voz;
-    return () => {
-      voz.detener();
-      saludo.current = null;
-    };
-  }, [locale, sonido]);
-
+  const [estadoVoz, setEstadoVoz] = useState<"lista" | "leyendo" | "error" | "sinVoz">("lista");
   const voz = useRef<ReturnType<typeof prepararVoz> | null>(null);
   const alSellar = useRef<(() => void) | null>(null);
   const envio = useRef<AbortController | null>(null);
-  const textoPostalRef = useRef("");
-  function detenerVoz() {
+  function liberarVoz() {
     voz.current?.detener();
     voz.current = null;
   }
-  const reir = useCallback(() => {
-    if (!textoPostalRef.current) return;
-    detenerVoz();
-    voz.current = prepararVoz(locale);
-    voz.current.abrir();
-    void voz.current.leer(textoPostalRef.current);
-  }, [locale]);
+  function detenerVoz() {
+    liberarVoz();
+    setEstadoVoz("lista");
+  }
   useEffect(() => {
-    if (vista === "inicio") detenerVoz();
+    if (vista === "inicio" || vista === "mesa") liberarVoz();
   }, [vista]);
   useEffect(()=>{
     function mostrarLista() {
       setVista(actual => actual === "sentando" ? "buzon" : actual);
     }
     window.addEventListener("santa-en-sillon",mostrarLista);
-    window.addEventListener("postal-polar-abierta",reir);
-    return ()=>{window.removeEventListener("santa-en-sillon",mostrarLista);window.removeEventListener("postal-polar-abierta",reir);envio.current?.abort();envio.current = null;detenerVoz();};
-  },[reir]);
+    return ()=>{window.removeEventListener("santa-en-sillon",mostrarLista);envio.current?.abort();envio.current = null;liberarVoz();};
+  },[]);
   function leer() {
     setLectura(n=>n+1);
     if(!audio.current) activar(true);
-    if (!document.querySelector(".taller-viewport canvas")) reir();
   }
   useEffect(() => () => { void audio.current?.close(); }, []);
   const [sello, setSello] = useState<Sello>(sellosNavidenos[0]);
@@ -360,9 +344,6 @@ export default function Home() {
     return () => window.clearInterval(reloj);
   }, [bloqueoHasta]);
   const [postalActual, setPostalActual] = useState<CartaRecord | null>(null);
-  useEffect(() => {
-    textoPostalRef.current = postalActual?.respuesta ?? "";
-  }, [postalActual]);
   const [cartasRecientes, setCartasRecientes] = useState<CartaRecord[]>([]);
   const [cargandoRecientes, setCargandoRecientes] = useState(false);
   const [tabActiva, setTabActiva] = useState<TabActiva>("recientes");
@@ -370,8 +351,8 @@ export default function Home() {
   const [modoEntrega, setModoEntrega] = useState(false);
   const enEntrega = modoEntrega && vista === "buzon";
   useEffect(() => {
-    if (enEntrega && abierta) voz.current?.abrir();
-  }, [enEntrega, abierta]);
+    if (vista === "buzon" && tabActiva === "postal" && abierta) voz.current?.abrir();
+  }, [vista, tabActiva, abierta, postalActual]);
 
   function abrirRecientes() {
     setModoEntrega(false);
@@ -387,7 +368,9 @@ export default function Home() {
   // "Ver postal" desde Cartas recientes: llega el sobre y se abre con su animación.
   function verPostal(item: CartaRecord) {
     leer();
-    textoPostalRef.current = item.respuesta;
+    detenerVoz();
+    voz.current = prepararVoz(item.locale ?? locale, setEstadoVoz);
+    void voz.current.leer(item);
     setPostalActual(item);
     setTabActiva("postal");
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -399,6 +382,7 @@ export default function Home() {
   }
 
   function volverARecientes() {
+    detenerVoz();
     setTabActiva("recientes");
     setAbriendo(false); setLlegando(false);
     void cargarCartasRecientes();
@@ -468,7 +452,7 @@ export default function Home() {
     const ctrl = new AbortController();
     envio.current = ctrl;
     detenerVoz();
-    voz.current = prepararVoz(locale);
+    voz.current = prepararVoz(locale, setEstadoVoz);
     setEnviando(true);
     const limite = window.setTimeout(() => ctrl.abort("plazo"), inicio + 2800 - relojEnvio());
     const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -496,7 +480,7 @@ export default function Home() {
     let abiertaAhora = false;
     async function presentar(postal: CartaRecord) {
       clearTimeout(limite);
-      void voz.current?.leer(postal.respuesta);
+      void voz.current?.leer(postal);
       await recepcion;
       if (envio.current !== ctrl) return;
       abiertaAhora = true;
@@ -561,15 +545,14 @@ export default function Home() {
           }
           if (evento.delta) registro = { ...registro, respuesta: registro.respuesta + evento.delta };
           if (evento.local) registro = { ...registro, respuesta: evento.local };
+          if (evento.fin) registro = { ...registro, audio: evento.audio, guardada: evento.guardada };
           completo = Boolean(evento.fin || evento.carta);
         }
         if (done) break;
       }
       if (!completo || !registro.respuesta) throw new Error("Flujo incompleto");
       await presentar(registro);
-      const recibida = registro;
-      setCartasRecientes(prev => unicas([recibida, ...prev]));
-      void cargarCartasRecientes();
+      if (registro.guardada) void cargarCartasRecientes();
       setCarta("");
       setSugerenciaActiva(null);
     } catch {
@@ -662,7 +645,7 @@ export default function Home() {
               {t("Mesa de correspondencia")}
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-[#5c4b43]">
-              {t("¿Qué te gustaría contarle este año?")}
+              {t("¿Qué te gustaría contarle este año?")} {t("Usa un apodo y evita datos privados. Tus cartas quedan disponibles en este navegador hasta 30 días.")}
             </p>
           </div>
 
@@ -869,7 +852,28 @@ export default function Home() {
                       </span>
                     </div>
                   </article>
+                  {!postalActual.guardada && (
+                    <p role="status" className="no-print text-sm text-stone-700">
+                      {t("Esta postal no se guardó en el buzón. Puedes descargarla ahora.")}
+                    </p>
+                  )}
+                  {(estadoVoz === "error" || estadoVoz === "sinVoz") && (
+                    <p className="no-print text-sm text-stone-700" role="status">
+                      {estadoVoz === "sinVoz"
+                        ? t("Falta una voz instalada para el idioma de esta postal. Revisa las voces de tu dispositivo.")
+                        : t("No se pudo iniciar la lectura. Pulsa Escuchar postal para reintentar.")}
+                    </p>
+                  )}
                   <div className="acciones-postal no-print">
+                    <button type="button" className="sello-boton" onClick={() => {
+                      detenerVoz();
+                      if (estadoVoz === "leyendo") return;
+                      voz.current = prepararVoz(postalActual.locale ?? locale, setEstadoVoz);
+                      voz.current.abrir();
+                      void voz.current.leer(postalActual);
+                    }}>
+                      {estadoVoz === "leyendo" ? t("Detener lectura") : t("Escuchar postal")}
+                    </button>
                     {enEntrega && (
                       <button type="button" className="sello-boton" onClick={() => { setModoEntrega(false); setVista("mesa"); }}>
                         {t("✎ Escribir otra carta")}

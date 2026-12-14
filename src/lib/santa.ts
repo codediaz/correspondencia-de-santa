@@ -13,6 +13,9 @@ export interface CartaInput {
 
 export interface CartaRecord extends CartaInput {
   sello?: Sello;
+  locale?: Locale;
+  audio?: boolean;
+  guardada?: boolean;
   id: string;
   respuesta: string;
   fecha: string;

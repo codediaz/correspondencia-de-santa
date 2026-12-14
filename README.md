@@ -13,7 +13,7 @@ La experiencia está disponible en **español** y **inglés de Estados Unidos**.
 - **Recibe la postal.** Santa abre la carta y saluda en el idioma elegido. La postal reúne el mensaje original, la respuesta y el matasellos del Polo Norte.
 - **Vuelve al buzón.** Desde las cartas recientes puedes abrir los sobres y consultar las respuestas.
 
-> 🛡️ **Privacidad durante las pruebas.** Usa un apodo, una ciudad ficticia y un mensaje de ejemplo. El buzón es público y muestra el nombre, la ciudad, el texto de la carta y la respuesta de Santa. Cualquier visitante puede consultar estos datos mediante la API.
+> 🛡️ **Privacidad durante las pruebas.** Usa un apodo, una ciudad ficticia y un mensaje de ejemplo. Esta versión separa el buzón por navegador mediante una cookie. Quien comparte el perfil del navegador puede abrir las mismas cartas. El despliegue anterior conserva su comportamiento hasta que se actualice.
 
 ## 💻 Ejecución local
 
@@ -68,9 +68,9 @@ La aplicación utiliza Next.js 16, React 19 y TypeScript. Three.js dibuja la ald
 
 ### 📬 Datos y límites
 
-El formulario admite hasta 20 caracteres para el nombre, 30 para la ciudad y 500 para la carta. El servidor limita los envíos a 3 por IP cada 5 minutos y conserva las últimas 30 cartas por instancia.
+El formulario admite hasta 20 caracteres para el nombre, 30 para la ciudad y 500 para la carta. El servidor limita los envíos a 3 por IP cada 5 minutos por instancia. Cada navegador ve hasta 30 cartas propias de los últimos 30 días.
 
-El historial y los contadores residen en memoria. Se pierden al reiniciar el proceso y pueden diferir entre instancias. Los filtros de enlaces y lenguaje ofensivo permiten que pasen datos personales escritos en texto libre.
+El modo local guarda las cartas en memoria y lee la postal con una voz instalada en el dispositivo. La configuración de Google Cloud añade Firestore, voz Standard en MP3, almacenamiento privado y cupo diario compartido. Consulta el [plan y handoff de Cloud Run](PLAN-CLOUD-RUN.md) para probar, desplegar y configurar la limpieza. Los filtros de texto no detectan todos los datos personales.
 
 ## 🤝 Autoría y licencia
 

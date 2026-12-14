@@ -1,22 +1,26 @@
 import { preferredLocale, translate } from "@/lib/locale";
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { generarRespuesta, generarRespuestaConGemini, type CartaRecord } from "@/lib/santa";
+import { guardar, nube, recientes, reservar, sesion } from "@/lib/buzon";
 import { esquemaCarta, ipCliente, limitar, moderar } from "@/lib/seguridad";
 
-const MAX_CARTAS_EN_MEMORIA = 30;
 const MAX_BYTES_CUERPO = 8 * 1024;
-
-// Almacenamiento en memoria del servidor para las cartas recientes.
-const cartasRecientes: CartaRecord[] = [];
 
 const errorResponse = (mensaje: string, status: number, extra: Record<string, unknown> = {}, headers?: HeadersInit) =>
   NextResponse.json({ error: mensaje, ...extra }, { status, headers });
 
-export async function GET() {
-  return NextResponse.json({ cartas: cartasRecientes });
+export async function GET(request: NextRequest) {
+  const usuario = sesion(request);
+  const headers = { "Cache-Control": "private, no-store" };
+  try {
+    const cartas = usuario ? await recientes(usuario.propietario) : [];
+    return NextResponse.json({ cartas }, { headers });
+  } catch {
+    return NextResponse.json({ error: "Buzón no disponible" }, { status: 503, headers });
+  }
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   const locale = preferredLocale(request.headers.get("accept-language"));
   const error = (message: string, status: number, extra?: Record<string, unknown>, headers?: HeadersInit) =>
     errorResponse(translate(locale, message), status, extra, headers);
@@ -68,23 +72,45 @@ export async function POST(request: Request) {
     return NextResponse.json({ carta: registroSimulado, respuesta: respuestaSimulada, ...cupo }, { status: 201 });
   }
 
+  const usuario = sesion(request, true)!;
   const registro: CartaRecord = {
-    sello, nombre, ciudad, carta, id: crypto.randomUUID(),
+    sello, nombre, ciudad, carta, id: crypto.randomUUID(), locale,
     respuesta: "", fecha: new Date().toISOString(),
   };
 
   async function* eventos() {
     yield { inicio: registro, ...cupo };
-    for await (const parte of generarRespuestaConGemini({ nombre, ciudad, carta }, locale, request.signal)) {
-      registro.respuesta = parte.local ?? registro.respuesta + parte.delta;
-      yield parte;
+    let disponible = !moderar(nombre, ciudad, carta);
+    if (disponible) {
+      try {
+        disponible = await reservar();
+      } catch {
+        console.warn("[Santa] Sin acceso al contador. Se usará la postal local.");
+        disponible = false;
+      }
+    }
+    if (request.signal.aborted) return;
+    if (disponible && process.env.SANTA_TEXT === "gemini") {
+      for await (const parte of generarRespuestaConGemini({ nombre, ciudad, carta }, locale, request.signal)) {
+        registro.respuesta = parte.local ?? registro.respuesta + parte.delta;
+        yield parte;
+      }
+    } else {
+      registro.respuesta = generarRespuesta(registro, locale);
+      yield { local: registro.respuesta };
     }
     if (request.signal.aborted || !registro.respuesta) return;
-    if (!moderar(nombre, ciudad, carta)) {
-      cartasRecientes.unshift(registro);
-      if (cartasRecientes.length > MAX_CARTAS_EN_MEMORIA) cartasRecientes.pop();
+    if (disponible) {
+      try {
+        registro.audio = Boolean(nube());
+        await guardar(usuario.propietario, { ...registro, guardada: true });
+        registro.guardada = true;
+      } catch {
+        console.warn("[Santa] No se pudo guardar la carta.");
+        registro.audio = false;
+      }
     }
-    yield { fin: true };
+    yield { fin: true, audio: registro.audio, guardada: registro.guardada };
   }
 
   const flujo = eventos();
@@ -92,7 +118,7 @@ export async function POST(request: Request) {
     for await (const evento of flujo) {
       if ("fin" in evento) break;
     }
-    return NextResponse.json({ carta: registro, respuesta: registro.respuesta, ...cupo }, { status: 201 });
+    return NextResponse.json({ carta: registro, respuesta: registro.respuesta, ...cupo }, { status: 201, headers: usuario.headers });
   }
 
   const encoder = new TextEncoder();
@@ -106,8 +132,9 @@ export async function POST(request: Request) {
   }), {
     status: 201,
     headers: {
+      ...usuario.headers,
       "Content-Type": "application/x-ndjson; charset=utf-8",
-      "Cache-Control": "no-store, no-transform",
+      "Cache-Control": "private, no-store, no-transform",
       "X-Accel-Buffering": "no",
     },
   });
