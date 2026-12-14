@@ -1,7 +1,7 @@
 import type { Locale } from "./locale";
 import type { CartaRecord } from "./santa";
 
-type EstadoVoz = "lista" | "leyendo" | "error" | "sinVoz";
+export type EstadoVoz = "cargando" | "lista" | "leyendo" | "error" | "sinVoz";
 
 function vozDelDispositivo(sintesis: SpeechSynthesis, locale: Locale) {
   const idioma = locale === "en-US" ? "en" : "es";
@@ -12,8 +12,15 @@ function vozDelDispositivo(sintesis: SpeechSynthesis, locale: Locale) {
   return disponibles.find(voz => preferida.test(voz.name)) ?? disponibles[0];
 }
 
-export function prepararVoz(locale: Locale, estado: (valor: EstadoVoz) => void) {
+// Audio PCM por postal, limitado al ciclo de vida de la página.
+export type CacheVoz = Map<string, AudioBuffer | null>;
+
+export function prepararVoz(locale: Locale, estado: (valor: EstadoVoz) => void, cache: CacheVoz = new Map()) {
   const ctrl = new AbortController();
+  function recordar(id: string, buffer: AudioBuffer | null) {
+    cache.set(id, buffer);
+    if (cache.size > 4) cache.delete(cache.keys().next().value!);
+  }
   const sintesis = window.speechSynthesis;
   // Algunos navegadores cargan el catálogo de voces en la primera consulta.
   sintesis?.getVoices();
@@ -73,23 +80,32 @@ export function prepararVoz(locale: Locale, estado: (valor: EstadoVoz) => void) 
       if (!postal.audio || !ctx) return alAbrir(local);
       const audio = ctx;
       try {
-        const res = await fetch("/api/carta/voz", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: postal.id }),
-          signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(16000)]),
-        });
-        if (!res.ok) throw new Error("Audio no disponible");
-        const buffer = await audio.decodeAudioData(await res.arrayBuffer());
+        let buffer = cache.get(postal.id);
+        if (buffer === undefined) {
+          estado("cargando");
+          const res = await fetch("/api/carta/voz", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: postal.id }),
+            signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(16000)]),
+          });
+          if (!res.ok) throw new Error("Audio no disponible");
+          buffer = await audio.decodeAudioData(await res.arrayBuffer());
+          if (ctrl.signal.aborted) return;
+          recordar(postal.id, buffer);
+        }
+        if (!buffer) return alAbrir(local);
+        const pcm = buffer;
         alAbrir(() => {
-          if (audio.state !== "running") return local();
+          if (audio.state === "suspended") void audio.resume().catch(() => { if (!ctrl.signal.aborted) local(); });
           const fuente = audio.createBufferSource();
-          fuente.buffer = buffer;
+          fuente.buffer = pcm;
           fuente.connect(audio.destination);
           fuente.onended = () => { if (!ctrl.signal.aborted) estado("lista"); };
           fuente.start();
           estado("leyendo");
         });
       } catch {
+        if (!ctrl.signal.aborted) recordar(postal.id, null);
         alAbrir(local);
       }
     },

@@ -591,3 +591,27 @@ export function redobleTambor(ctx: AudioContext) {
   for (let k = 0; k < golpes; k++) golpe(t0 + k * .042 + azar(0, .006), .25 + .6 * (k / golpes), false);
   golpe(t0 + golpes * .042 + .06, 1, true);
 }
+
+/** Roce del papel, cierre de la solapa y golpe amortiguado del lacre. */
+export function plegarPapel(ctx: AudioContext, signal: AbortSignal) {
+  const inicio = ctx.currentTime;
+  for (const [retardo, duracion, frecuencia, nivel] of [
+    [0, .38, 2300, .12], [.39, .41, 1450, .14], [.81, .31, 1900, .13], [1.28, .13, 360, .5],
+  ]) {
+    const fuente = ctx.createBufferSource();
+    fuente.buffer = ruido(ctx);
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = "bandpass";
+    const t = inicio + retardo;
+    filtro.frequency.setValueAtTime(frecuencia, t);
+    filtro.frequency.exponentialRampToValueAtTime(frecuencia * .48, t + duracion);
+    const salida = ctx.createGain();
+    salida.gain.setValueAtTime(0, t);
+    salida.gain.linearRampToValueAtTime(nivel, t + .012);
+    salida.gain.exponentialRampToValueAtTime(.0001, t + duracion);
+    fuente.connect(filtro).connect(salida).connect(salidaEfectos(ctx));
+    fuente.start(t);
+    fuente.stop(t + duracion);
+    signal.addEventListener("abort", () => fuente.stop(), { once: true });
+  }
+}

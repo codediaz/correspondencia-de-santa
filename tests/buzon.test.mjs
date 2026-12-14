@@ -155,3 +155,46 @@ test("voz local y fallo de nube leen la respuesta al abrir, sin pedir saludos MP
   }
   assert.deepEqual(red.mock.calls.map(c => c.arguments[0]), ["/api/carta/voz"]);
 });
+
+test("la bocina repite el PCM de la misma carta sin otra petición ni decodificación", async t => {
+  const { prepararVoz } = load("../src/lib/voz-postal.ts");
+  const originales = { window: globalThis.window, AudioContext: globalThis.AudioContext };
+  t.after(() => Object.assign(globalThis, originales));
+  const fuentes = [];
+  let decodificaciones = 0;
+  globalThis.window = {};
+  globalThis.AudioContext = class {
+    state = "running";
+    async resume() {}
+    async close() {}
+    async decodeAudioData() { return { numero: ++decodificaciones }; }
+    createBufferSource() {
+      return { connect() {}, start() { fuentes.push(this); } };
+    }
+  };
+  const red = t.mock.method(globalThis, "fetch", async () => new Response("mp3"));
+  const cache = new Map();
+  const estados = [];
+  const postal = { id: crypto.randomUUID(), respuesta: "¡Feliz Navidad!", audio: true };
+  for (let i = 0; i < 3; i++) {
+    const voz = prepararVoz("es", estado => estados.push(estado), cache);
+    await voz.leer(postal);
+    assert.equal(fuentes.length, i);
+    voz.abrir();
+    assert.equal(estados.at(-1), "leyendo");
+    assert.equal(fuentes[i].buffer, fuentes[0].buffer);
+    if (i !== 1) {
+      fuentes[i].onended();
+      assert.equal(estados.at(-1), "lista");
+    }
+    voz.detener();
+  }
+  assert.equal(red.mock.callCount(), 1);
+  assert.equal(decodificaciones, 1);
+  const otra = prepararVoz("es", () => {}, cache);
+  await otra.leer({ ...postal, id: crypto.randomUUID() });
+  otra.abrir();
+  assert.notEqual(fuentes[3].buffer, fuentes[0].buffer);
+  assert.equal(red.mock.callCount(), 2);
+  otra.detener();
+});

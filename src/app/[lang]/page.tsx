@@ -9,10 +9,10 @@ import { SelloPostal } from "@/components/sello-postal";
 import { EstampillaPostal } from "@/components/estampilla-postal";
 import { cx } from "@/utils/cx";
 import { FichaCarta } from "@/components/ficha-carta";
-import { prepararVoz } from "@/lib/voz-postal";
+import { prepararVoz, type EstadoVoz, type CacheVoz } from "@/lib/voz-postal";
 import { generarRespuesta, sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
+import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, plegarPapel, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
 /** Máximo de caracteres por campo (el servidor aplica los mismos límites). */
@@ -208,7 +208,7 @@ export default function Home() {
       const url = await toPng(nodo, {
         pixelRatio: 2,
         cacheBust: true,
-        filter: (n) => !(n instanceof HTMLElement && n.classList.contains("acciones-postal")),
+        filter: (n) => !(n instanceof HTMLElement && n.classList.contains("no-print")),
       });
       const enlace = document.createElement("a");
       const nombreArchivo = postalActual.nombre.normalize("NFD").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "postal";
@@ -243,7 +243,9 @@ export default function Home() {
     if (audio.current) ajustarEfectos(audio.current, nivelEfectos);
   }, [volumen, sonido, nivelEfectos]);
   const [lectura,setLectura] = useState(0);
-  const [estadoVoz, setEstadoVoz] = useState<"lista" | "leyendo" | "error" | "sinVoz">("lista");
+  const cacheVoz = useRef<CacheVoz>(new Map());
+  const [estadoVoz, setEstadoVoz] = useState<EstadoVoz>("lista");
+  const etiquetaVoz = t(estadoVoz === "leyendo" ? "Detener lectura" : estadoVoz === "cargando" ? "Preparando voz" : "Volver a escuchar");
   const voz = useRef<ReturnType<typeof prepararVoz> | null>(null);
   const alSellar = useRef<(() => void) | null>(null);
   const envio = useRef<AbortController | null>(null);
@@ -304,6 +306,16 @@ export default function Home() {
   const taller = useRef<TallerPolarHandle>(null);
   const [entregando, setEntregando] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const vuelo = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!enviando || vista !== "mesa") return;
+    const salir = alSellar.current;
+    const animacion = vuelo.current?.getAnimations().find(a =>
+      a instanceof CSSAnimation && a.animationName === "entregar-sobre"
+    );
+    // Sin animación (movimiento reducido) o al cancelarse, no bloquear el envío.
+    void Promise.resolve(animacion?.finished).then(() => salir?.(), () => salir?.());
+  }, [enviando, vista]);
   const [error, setError] = useState<string | null>(null);
 
   // Bloqueo anti-abuso: tras 3 cartas en 5 minutos el servidor indica la espera y el formulario queda
@@ -369,7 +381,7 @@ export default function Home() {
   function verPostal(item: CartaRecord) {
     leer();
     detenerVoz();
-    voz.current = prepararVoz(item.locale ?? locale, setEstadoVoz);
+    voz.current = prepararVoz(item.locale ?? locale, setEstadoVoz, cacheVoz.current);
     void voz.current.leer(item);
     setPostalActual(item);
     setTabActiva("postal");
@@ -433,7 +445,6 @@ export default function Home() {
   async function manejarEnvio(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (enviando || bloqueado) return;
-    efecto(ctx => campanillaRetorno(ctx));
     setError(null);
 
     const faltan = {
@@ -452,16 +463,15 @@ export default function Home() {
     const ctrl = new AbortController();
     envio.current = ctrl;
     detenerVoz();
-    voz.current = prepararVoz(locale, setEstadoVoz);
+    voz.current = prepararVoz(locale, setEstadoVoz, cacheVoz.current);
     setEnviando(true);
     const limite = window.setTimeout(() => ctrl.abort("plazo"), inicio + 2800 - relojEnvio());
     const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let viaje: number | undefined;
+    if (!reducir) efecto(ctx => plegarPapel(ctx, ctrl.signal));
     const recepcion = new Promise<void>(resolve => {
       const salir = async () => {
         if (alSellar.current !== salir || envio.current !== ctrl) return;
         alSellar.current = null;
-        clearTimeout(viaje);
         setEntregando(true);
         setVista("viaje");
         efecto(ctx => cascabeles(ctx, 4));
@@ -469,8 +479,6 @@ export default function Home() {
         resolve();
       };
       alSellar.current = salir;
-      // Si el navegador omite la animación CSS, la entrega sigue adelante.
-      viaje = window.setTimeout(salir, reducir ? 0 : 2000);
     });
 
     let registro: CartaRecord = {
@@ -561,9 +569,9 @@ export default function Home() {
       await presentar({ ...registro, respuesta: generarRespuesta(registro, locale) });
     } finally {
       clearTimeout(limite);
-      clearTimeout(viaje);
       alSellar.current = null;
       if (!abiertaAhora) {
+        ctrl.abort();
         taller.current?.finalizar();
         setVista("mesa");
         detenerVoz();
@@ -575,7 +583,7 @@ export default function Home() {
   }
 
   return (
-    <div className="polar-game" data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-sello={sello}>
+    <div className="polar-game" data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-sello={sello}>
       <main>
         <TallerPolar ref={taller} />
         <div className="scene-points">{rincones.map(([name,line],i)=><button type="button" hidden key={name} data-point={i} aria-label={t(name)}
@@ -653,7 +661,6 @@ export default function Home() {
             <fieldset disabled={enviando || bloqueado} className={cx("min-w-0", bloqueado && "formulario-bloqueado")}>
               {/* Hoja de papel saliendo del rodillo */}
               <div className="hoja-carta">
-                {enviando && <span aria-hidden="true" className="golpe-lacre" onAnimationEnd={() => alSellar.current?.()}>❄</span>}
                 <div className="cabecera-hoja">
                   <div className="renglones-datos">
                     <Input label={t("Tu nombre")} name="nombre" value={nombre} onChange={v => escribirCampo("nombre", v, setNombre)} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre && t(errores.nombre)} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
@@ -746,6 +753,18 @@ export default function Home() {
           </form>
         </section>
 
+        {enviando && vista === "mesa" && (
+          <div ref={vuelo} className="vuelo-carta" aria-hidden="true">
+            <div className="sobre-salida">
+              <div className="pliegue-inferior" />
+              <div className="solapa-salida" />
+              <span className="destino-salida">{t("Para: Santa Claus · Polo Norte")}</span>
+              <EstampillaPostal sello={sello} className="estampilla-salida" />
+              <span className="lacre-salida">❄</span>
+            </div>
+          </div>
+        )}
+
         {/* Panel Derecho: Buzón */}
 
         <section
@@ -822,11 +841,26 @@ export default function Home() {
                         <EstampillaPostal sello={postalActual.sello ?? "Luna"} className="estampilla-postal" />
                       </div>
 
-                      <section className="carta-original" aria-label={t("Carta original")}>
-                        <h3>{t("Tu carta original")}</h3>
-                        <p tabIndex={0}>{postalActual.carta}</p>
-                      </section>
-                      <h3 className="titulo-respuesta">{t("Respuesta de Santa")}</h3>
+                      <div className="cabecera-respuesta">
+                        <h3 className="titulo-respuesta">{t("Respuesta de Santa")}</h3>
+                        <button type="button" className="bocina-postal no-print"
+                          title={etiquetaVoz} aria-label={etiquetaVoz} disabled={estadoVoz === "cargando"}
+                          onClick={() => {
+                            detenerVoz();
+                            if (estadoVoz === "leyendo") return;
+                            voz.current = prepararVoz(postalActual.locale ?? locale, setEstadoVoz, cacheVoz.current);
+                            voz.current.abrir();
+                            void voz.current.leer(postalActual);
+                          }}>
+                          {estadoVoz === "leyendo" ? (
+                            <span aria-hidden="true" className="ecualizador"><i /><i /><i /></span>
+                          ) : (
+                            <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M11 4 5 9H2v6h3l6 5zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/>
+                            </svg>
+                          )}
+                        </button>
+                      </div>
                       <p
                         className="respuesta-postal"
                       >
@@ -834,6 +868,10 @@ export default function Home() {
                           <span key={i} className="palabra-postal">{palabra}</span>
                         ) : postalActual.respuesta}
                       </p>
+                      <section className="carta-original" aria-label={t("Carta original")}>
+                        <h3>{t("Tu carta original")}</h3>
+                        <p tabIndex={0}>{postalActual.carta}</p>
+                      </section>
                     </div>
 
                     <div className="mt-4 flex flex-col gap-1 border-t border-[#C59B27]/20 pt-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -861,19 +899,10 @@ export default function Home() {
                     <p className="no-print text-sm text-stone-700" role="status">
                       {estadoVoz === "sinVoz"
                         ? t("Falta una voz instalada para el idioma de esta postal. Revisa las voces de tu dispositivo.")
-                        : t("No se pudo iniciar la lectura. Pulsa Escuchar postal para reintentar.")}
+                        : t("No se pudo iniciar la lectura. Pulsa la bocina para reintentar.")}
                     </p>
                   )}
                   <div className="acciones-postal no-print">
-                    <button type="button" className="sello-boton" onClick={() => {
-                      detenerVoz();
-                      if (estadoVoz === "leyendo") return;
-                      voz.current = prepararVoz(postalActual.locale ?? locale, setEstadoVoz);
-                      voz.current.abrir();
-                      void voz.current.leer(postalActual);
-                    }}>
-                      {estadoVoz === "leyendo" ? t("Detener lectura") : t("Escuchar postal")}
-                    </button>
                     {enEntrega && (
                       <button type="button" className="sello-boton" onClick={() => { setModoEntrega(false); setVista("mesa"); }}>
                         {t("✎ Escribir otra carta")}

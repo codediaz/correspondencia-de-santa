@@ -2282,6 +2282,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const suavizar = T.MathUtils.smoothstep;
   let inicio = 0;
   let enViaje = false;
+  let inicioPliegue = 0;
   let alRecibir: (() => void) | undefined;
   function confirmarRecepcion() {
     alRecibir?.();
@@ -2438,6 +2439,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     duende.piernas.forEach(pierna => {pierna.visible=duende.cuerpo.visible});
     snowman.visible=mensajeroMostrado==="Muñeco de nieve";
     reno.visible=mensajeroMostrado==="Rodolfo";
+    const plegando = view === "mesa" && game?.dataset.plegando === "true";
+    if (!plegando) inicioPliegue = 0;
+    else if (!inicioPliegue) inicioPliegue = ahora;
     const segundos = Math.max(0, (ahora - inicio) / 1000);
     const t = entregada || (alternar && enViaje) ? duracion : enViaje ? segundos : 0;
     const lectura=Number(game?.dataset.lectura ?? 0);
@@ -2446,7 +2450,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     if(lectura!==ultimaLectura){ultimaLectura=lectura;inicioLectura=ahora;}
     const gesto=alternar?1:(ahora-inicioLectura)/1000;
     const regreso=suavizar(t,4.55,7.65);
-    const toma = suavizar(t, 0, .76);
+    // El mensajero levanta la mano mientras el sobre aún está en el panel.
+    const toma = plegando ? suavizar(ahora - inicioPliegue, 1150, 1850) : enViaje || entregada ? 1 : 0;
     const avance = suavizar(t, .85, 3.78);
     const entrega = suavizar(t, 3.79, 4.24);
     const reaccion = suavizar(t, 4.18, 4.55);
@@ -2653,7 +2658,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         });
       }
     }
-    sobre.visible=!cartaAbierta.visible;
+    sobre.visible=!plegando && !cartaAbierta.visible;
     const golpe=ambiente*3.1;
     carpintero.brazos[1].rotation.x=-1.25-.72*Math.cos(golpe);
     carpintero.cabeza.rotation.x=.18+.1*Math.sin(golpe);
@@ -2700,7 +2705,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       chispasEntrega.instanceMatrix.needsUpdate = true;
     }
     sobre.scale.setScalar(1.5+toma*.9);
-    haloSobre.visible = toma < .05;
+    haloSobre.visible = !plegando && toma < .05;
     matHaloSobre.opacity = .14 + .1 * Math.sin(ambiente * 2.2);
     chispaSobre.visible = haloSobre.visible;
     chispaSobre.rotation.y = ambiente * 1.5;
@@ -2780,12 +2785,25 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       objetivo.lerp(cameraTarget,blend);
       camara.lookAt(objetivo);
       const reading = !!entregada && view==="buzon" || enViaje && entrega>0;
-      const move = lectura || view==="mesa" ? 1 : reading ? entrega : 0;
+      const move = lectura || view==="mesa" ? 1 : reading ? entrega : enViaje ? 1 - suavizar(t, 0, .65) : 0;
       const sidePanel = ancho > 820;
-      const panelWidth = view==="mesa" ? Math.min(780,Math.max(620,ancho*.55)) : Math.min(820,ancho*.635,Math.max(640,ancho*.56));
+      const desdeMesa = view === "mesa" || (enViaje && t < .65);
+      const panelWidth = desdeMesa ? Math.min(780,Math.max(620,ancho*.55)) : Math.min(820,ancho*.635,Math.max(640,ancho*.56));
       const offsetX = Math.max(ancho/6,(panelWidth+ancho*.02)/2);
-      camara.setViewOffset(ancho,alto,sidePanel ? offsetX*move : 0,sidePanel ? 0 : alto*(view==="mesa"?.3:.32)*move,ancho,alto);
+      camara.setViewOffset(ancho,alto,sidePanel ? offsetX*move : 0,sidePanel ? 0 : alto*(desdeMesa?.3:.32)*move,ancho,alto);
       camara.updateMatrixWorld();
+      if (plegando) {
+        const vuelo = game?.querySelector<HTMLElement>(".vuelo-carta");
+        if (vuelo?.parentElement) {
+          const panel = vuelo.parentElement.getBoundingClientRect();
+          const lienzo = host.getBoundingClientRect();
+          projected.copy(manoDuende).project(camara);
+          const x = lienzo.left + (1 + projected.x) * ancho / 2;
+          const y = lienzo.top + (1 - projected.y) * alto / 2;
+          vuelo.style.setProperty("--vuelo-x", (x - panel.left - panel.width / 2) + "px");
+          vuelo.style.setProperty("--vuelo-y", (y - panel.top - panel.height / 2) + "px");
+        }
+      }
       markers.forEach((marker,i)=>{
         projected.copy(anchors[i]).project(camara);
         marker.hidden = guide>=0 || view!=="inicio" || Math.abs(projected.x)>1 || Math.abs(projected.y)>1 || Math.abs(projected.z)>1;
