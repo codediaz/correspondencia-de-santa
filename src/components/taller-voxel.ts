@@ -1,3 +1,4 @@
+import { pantallaMovil } from "@/lib/pantalla";
 import * as T from "three";
 import { ajustarRenderVoxel, crearFlama, crearRenderVoxel, superficiesVoxel, texturaPixel } from "./materiales-voxel";
 
@@ -254,11 +255,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
   }
 
-  function escritorio(x: number, z: number, ancho: number, alto: number, fondo: number) {
+  function escritorio(x: number, z: number, ancho: number, alto: number, fondo: number, suelo = 0) {
     const mesa = grupo(sala, x, 0, z);
     for (const dx of [-1, 1]) {
       for (const dz of [-1, 1]) {
-        bloque(mesa, dx * (ancho / 2 - .15), alto / 2, dz * (fondo / 2 - .14), .2, alto, .2, madera);
+        bloque(mesa, dx * (ancho / 2 - .15), (alto + suelo) / 2, dz * (fondo / 2 - .14), .2, alto - suelo, .2, madera);
       }
     }
     bloque(mesa, 0, alto - .18, fondo / 2 - .105, ancho - .15, .22, .16, "#93583c");
@@ -267,7 +268,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return mesa;
   }
 
-  escritorio(-3.65, 23.78, 2.18, 1.13, .91).userData.point = 0;
+  escritorio(-3.65, 23.78, 2.18, 1.13, .91, -.18).userData.point = 0;
   const mesaSanta = escritorio(2.6, -.25, 2.83, 1.17, 1.01);
   const libro = bloque(mesaSanta, .55, 1.29, .04, .67, .08, .48, "#7a2f3b");
   libro.rotation.y = -.2;
@@ -337,26 +338,73 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return { raiz, cuerpo, cabeza, brazos, piernas, mano };
   }
 
-  const duende = personaje(-3.65, 1.7);
-  const game = host.closest<HTMLElement>(".polar-game");
-  const snowman = grupo(duende.raiz,0,0,0);
-  bloque(snowman,0,.65,0,1.1,1.15,.95,"#fff9e7");
-  bloque(snowman,0,1.48,0,.75,.7,.73,"#fff9e7");
-  bloque(snowman,0,1.15,0,.84,.15,.8,rojo);
-  bloque(snowman,0,1.48,.44,.14,.14,.28,"#f99a47");
-  bloque(snowman,0,1.89,0,.93,.12,.85,"#30343a");
-  bloque(snowman,0,2.08,0,.65,.34,.6,"#30343a");
-  const reno = grupo(duende.raiz,0,0,0);
-  bloque(reno,0,.9,0,.8,.7,1.25,"#996342");
-  bloque(reno,0,1.5,.5,.62,.7,.65,"#b98556");
-  bloque(reno,0,1.39,.9,.23,.21,.22,rojo,true);
-  for(const lado of [-1,1]){
-    bloque(snowman,lado*.18,1.59,.37,.09,.09,.05,"#33333b");
-    bloque(reno,lado*.18,1.62,.83,.09,.1,.05,"#302737");
-    bloque(reno,lado*.24,2,.43,.1,.52,.11,madera);
-    bloque(reno,lado*.34,2.08,.43,.25,.09,.11,madera);
-    for(const z of [-.4,.4]) bloque(reno,lado*.27,.36,z,.21,.72,.22,madera);
+  // Las tres siluetas comparten articulaciones. Las coordenadas del retrato
+  // se miden en una cuadrícula de 32 × 36, con el origen aquí en los pies.
+  const inicioMensajeroX = -1.85;
+  const raizMensajero = grupo(escena, inicioMensajeroX, .05, 22.7);
+  const cuerpoMensajero = grupo(raizMensajero, 0, 0, 0);
+  const cabezaMensajero = grupo(cuerpoMensajero, 0, 1.16, 0);
+  const brazosMensajero = [-1, 1].map(lado => grupo(cuerpoMensajero, lado * .64, 1.04, 0));
+  const piernasMensajero = [-1, 1].map(lado => {
+    const pierna = grupo(raizMensajero, lado * .28, .43, 0);
+    bloque(pierna, 0, -.14, 0, .31, .3, .34, "#533040");
+    bloque(pierna, lado * .03, -.32, .06, .42, .22, .49, "#36232f");
+    return pierna;
+  });
+  const mensajero = {
+    raiz: raizMensajero, cuerpo: cuerpoMensajero, cabeza: cabezaMensajero,
+    brazos: brazosMensajero, piernas: piernasMensajero,
+    mano: grupo(brazosMensajero[1], 0, -.52, .16),
+  };
+
+  function trajeMensajero(tipo: "nieve" | "reno" | "elfo") {
+    const nieve = tipo === "nieve", reno = tipo === "reno";
+    const cara = nieve ? "#fff9ea" : reno ? "#c7854e" : "#ffcca0";
+    const traje = nieve ? "#eefaff" : reno ? "#995534" : "#267859";
+    const cabeza = grupo(mensajero.cabeza, 0, 0, 0);
+    const pecho = grupo(mensajero.cuerpo, 0, 0, 0);
+    const mangas = mensajero.brazos.map(brazo => {
+      const manga = grupo(brazo, 0, 0, 0);
+      bloque(manga, 0, -.2, 0, .27, .54, .34, traje);
+      bloque(manga, 0, -.51, .02, .28, .18, .35, nieve ? cara : reno ? "#653825" : piel);
+      return manga;
+    });
+    bloque(pecho, 0, .75, 0, 1, .78, .71, traje);
+    bloque(pecho, 0, 1.12, 0, 1.18, .21, .86, "#b61d32");
+    bloque(pecho, .24, .91, .4, .23, .39, .09, "#cf2534");
+    for (const y of [.55, .83]) bloque(pecho, -.06, y, .37, .13, .13, .06, "#ffcf64");
+    bloque(cabeza, 0, .43, 0, 1.28, .8, .94, cara);
+    for (const lado of [-1, 1]) {
+      bloque(cabeza, lado * .285, .46, .48, .17, .19, .06, "#292330");
+      if (!nieve) bloque(cabeza, lado * .72, .48, 0, .2, .27, .32, cara);
+      if (reno) {
+        bloque(cabeza, lado * .39, 1.01, 0, .17, .52, .18, "#653825");
+        bloque(cabeza, lado * .55, 1.06, 0, .4, .16, .18, "#653825");
+        bloque(cabeza, lado * .68, 1.24, 0, .15, .35, .18, "#653825");
+      }
+    }
+    if (nieve) {
+      bloque(cabeza, 0, .3, .57, .2, .15, .26, "#ff8525");
+      bloque(cabeza, .055, .3, .76, .13, .1, .15, "#ff992d");
+      bloque(cabeza, 0, .83, 0, 1.49, .16, 1.12, "#292734");
+      bloque(cabeza, 0, 1.11, 0, .94, .46, .83, "#292734");
+      bloque(cabeza, 0, .97, 0, .97, .14, .86, "#cf2534");
+    } else if (reno) {
+      bloque(cabeza, 0, .21, .52, .77, .33, .2, "#ffe2ad");
+      bloque(cabeza, 0, .29, .69, .39, .26, .22, "#e21d31", true);
+    } else {
+      bloque(cabeza, 0, .2, .48, .25, .066, .04, "#b71c32");
+      bloque(cabeza, 0, .77, 0, 1.42, .19, 1.04, "#ce2337");
+      bloque(cabeza, 0, .95, 0, 1.08, .23, .85, traje);
+      bloque(cabeza, .1, 1.13, 0, .86, .2, .62, traje);
+      bloque(cabeza, .32, 1.29, 0, .64, .18, .4, traje);
+      bloque(cabeza, .6, 1.16, 0, .21, .26, .3, traje);
+      bloque(cabeza, .73, 1, 0, .29, .29, .31, "#ffcf64");
+    }
+    return [pecho, cabeza, ...mangas];
   }
+  const trajes = [trajeMensajero("nieve"), trajeMensajero("elfo"), trajeMensajero("reno")];
+  const game = host.closest<HTMLElement>(".polar-game");
   // Suelo de nieve blanco-azulada luminosa; se extiende hasta perderse en la niebla.
   const suelo = bloqueMovil(escena,0,-.48,-5,180,.6,130,"#eef6ff");
   const matSuelo = new T.MeshLambertMaterial({ color: "#eef6ff", emissive: "#2b3a52" });
@@ -635,7 +683,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   charcoLuz(-8.6, 11.2, 3.2); charcoLuz(8.6, 11.2, 3.2);
 
   // ---- Estanque congelado con pingüinos (izquierda, junto al bosque) ----
-  const estanque = grupo(fuera, -5, 0, 15.1);
+  const estanque = grupo(fuera, -8.95, 0, 15.1);
   for (let i = 0; i < 9; i++) {
     const w = 4.2 - Math.abs(i - 4) ** 1.6 * .3;
     bloque(estanque, 0, .02, (i - 4) * .36, w, .05, .38, i % 2 ? "#b9dcf2" : "#c6e5f7");
@@ -646,12 +694,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(estanque, Math.cos(a) * 2.25, .08, Math.sin(a) * 1.75, .55, .16 + (i % 3) * .04, .42, "#f4f9ff").rotation.y = -a;
   }
   const pinguinos = [0, 1].map((k) => {
-    const g = grupo(estanque, 0, .05, k ? .5 : -.45);
+    const g = grupo(estanque, 0, .05, k ? .57 : -.57);
+    g.scale.setScalar(1.15);
     const cuerpo = grupo(g, 0, 0, 0);
     bloque(cuerpo, 0, .32, 0, .36, .5, .3, "#24262e");
     bloque(cuerpo, 0, .3, .13, .26, .38, .08, "#f6f6f2");
     bloque(cuerpo, 0, .66, 0, .28, .22, .26, "#24262e");
-    bloque(cuerpo, 0, .64, .16, .1, .06, .1, "#f39a2a");
+    bloque(cuerpo, 0, .64, .16, .14, .08, .12, "#f39a2a");
+    bloque(cuerpo, 0, .54, 0, .4, .1, .34, k ? "#239c99" : "#d52d3f");
+    bloque(cuerpo, .1, .44, .17, .1, .2, .06, k ? "#239c99" : "#d52d3f");
     for (const lado of [-1, 1]) {
       bloque(cuerpo, lado * .08, .7, .13, .045, .045, .02, "#ffffff");
       bloque(cuerpo, lado * .2, .34, 0, .06, .3, .18, "#1c1d24").rotation.z = lado * .35;
@@ -1488,7 +1539,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // Camino principal de adoquines nevados: sale recto de los escalones del porche y sigue hasta el escritorio,
   // con cercas bajas simétricas a ambos lados y faroles cálidos (sin luces puntuales extra, solo brillo y charcos de luz).
   {
-    const tramosCamino: [number, number, number, number][] = [[1.2, 11.45, 1.2, 13.4], [1.2, 13.4, -3.3, 22.3]];
+    const tramosCamino: [number, number, number, number][] = [[1.2, 11.45, 1.2, 13.4], [1.2, 13.4, inicioMensajeroX, 22.7]];
     const ANCHO = 2;
     const piedras = ["#8f8b93", "#9c97a0", "#85818a", "#a5a0a8"];
     tramosCamino.forEach(([x0, z0, x1, z1], n) => {
@@ -2046,9 +2097,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     pinguinos.forEach(({ g, cuerpo, fase }) => {
       const u = a * .55 + fase, v = Math.cos(u);
       g.position.x = Math.sin(u) * 1.6;
-      g.rotation.y = v > 0 ? Math.PI / 2 : -Math.PI / 2;
-      const desliz = Math.min(1, Math.abs(v) * 1.4);
-      cuerpo.rotation.x = desliz * 1.25;
+      g.rotation.y = Math.tanh(v * 3) * 1.05;
+      const desliz = suavizar(Math.abs(v), .45, 1);
+      cuerpo.rotation.x = desliz * .48;
       cuerpo.position.y = desliz * .1;
       cuerpo.rotation.z = Math.sin(a * 8 + fase) * .08 * (1 - desliz);
     });
@@ -2331,9 +2382,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   luzVentana.position.set(1, 5, -8);
   escena.add(luzVentana);
 
+  const movil = matchMedia(pantallaMovil);
   const preferencia = matchMedia("(prefers-reduced-motion: reduce)");
   const mesaSobre = sobre.position.clone();
-  const manoDuende = new T.Vector3();
+  const manoMensajero = new T.Vector3();
   const manoSanta = new T.Vector3();
   const objetivo = new T.Vector3();
   const suavizar = T.MathUtils.smoothstep;
@@ -2354,7 +2406,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     new T.Vector3(-13.5,4.4,12.5)];
   // Dirección hacia la que mira la esfera del reloj (la torre gira hacia la cámara inicial).
   const frenteTorre = new T.Vector3(Math.sin(Math.atan2(20.5,23.5)),0,Math.cos(Math.atan2(20.5,23.5)));
-  duende.raiz.userData.point = 1;
+  mensajero.raiz.userData.point = 1;
   arbol.userData.point = 2;
   santa.raiz.userData.point = 3;
   chimenea.userData.point = 4;
@@ -2481,7 +2533,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return p;
   });
   agruparBloques();
-  const SALIDA = .38, CAMBIO = .95;
+  const SALIDA = .22, CAMBIO = .68;
   let mensajeroMostrado: string | undefined;
   let inicioCambio = -1;
   const anclaSelector = new T.Vector3();
@@ -2499,19 +2551,23 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
 
   // Usar resolución CSS al arrancar. Ajustar solo el lienzo 3D tras medir
   // fotogramas continuos, sin cambiar el tamaño ni la nitidez del formulario.
-  let escala = 1, anterior = 0, muestras = 0, acumulado = 0;
+  let inicioMesa = 0;
+  let escala = 1, anterior = 0, muestras = 0, acumulado = 0, ultimoAjuste = 0;
   function ajustarCalidad(ahora: number) {
     const delta = ahora - anterior;
+    const primera = !anterior;
     anterior = ahora;
-    if (preferencia.matches || !visible || document.hidden || delta <= 0 || delta > 1000) return;
+    if (preferencia.matches || !visible || document.hidden || primera || (inicioMesa && ahora - inicioMesa > 1800) || delta <= 0 ||
+        delta > 1000 || ahora - ultimoAjuste < 1200) return;
     acumulado += delta;
     muestras++;
-    if (muestras < 5 || (muestras < 90 && acumulado / muestras <= 32)) return;
+    if (muestras < 15 || (muestras < 120 && acumulado / muestras <= 36)) return;
     const media = acumulado / muestras;
     muestras = acumulado = 0;
-    const siguiente = media > 32 ? Math.max(.65, escala - .2)
+    const siguiente = media > 36 ? Math.max(.75, escala - .25)
       : media < 18 ? Math.min(1.5, window.devicePixelRatio || 1, escala + .1) : escala;
     if (siguiente !== escala) {
+      ultimoAjuste = ahora;
       escala = siguiente;
       ajustarRenderVoxel(renderer, host, escala);
     }
@@ -2519,23 +2575,33 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
 
   function dibujar(ahora: number) {
     frame = 0;
+    const view = game?.dataset.view;
+    const messenger = game?.dataset.sello;
+    if (view !== "mesa") inicioMesa = 0;
+    else if (!inicioMesa) inicioMesa = ahora;
+    // Dejar tiempo al formulario tras el acercamiento. Los cambios de personaje,
+    // el plegado y la entrega siempre se dibujan en el primer frame disponible.
+    if (inicioMesa && ahora - inicioMesa > 1800 && !preferencia.matches && !movil.matches &&
+        !game?.dataset.plegando && !enViaje && inicioCambio < 0 &&
+        messenger === mensajeroMostrado && ahora - anterior < 31) {
+      programar();
+      return;
+    }
     // Mantener la misma suavidad de cámara independientemente de los FPS.
     const pasos60 = anterior ? T.MathUtils.clamp((ahora - anterior) * .06, 0, 12) : 1;
     ajustarCalidad(ahora);
     const alternar = preferencia.matches;
     const ambiente = alternar ? 0 : ahora / 1000;
-    const view=game?.dataset.view;
     if(view==="mesa" || (view==="inicio" && !enViaje)) entregada=false;
-    const messenger=game?.dataset.sello;
     if(mensajeroMostrado===undefined || alternar){mensajeroMostrado=messenger;inicioCambio=-1;}
     else if(messenger!==mensajeroMostrado && inicioCambio<0) inicioCambio=ahora;
     const cambio=inicioCambio<0?-1:(ahora-inicioCambio)/1000;
     if(cambio>=SALIDA) mensajeroMostrado=messenger;
     if(cambio>=CAMBIO) inicioCambio=-1;
-    duende.cuerpo.visible=mensajeroMostrado==="Duende navideño";
-    duende.piernas.forEach(pierna => {pierna.visible=duende.cuerpo.visible});
-    snowman.visible=mensajeroMostrado==="Muñeco de nieve";
-    reno.visible=mensajeroMostrado==="Rodolfo";
+    const trajeActivo = mensajeroMostrado === "Rodolfo" ? 2 : mensajeroMostrado === "Duende navideño" ? 1 : 0;
+    trajes.forEach((partes, i) => {
+      for (const parte of partes) parte.visible = i === trajeActivo;
+    });
     const plegando = view === "mesa" && game?.dataset.plegando === "true";
     if (!plegando) inicioPliegue = 0;
     else if (!inicioPliegue) inicioPliegue = ahora;
@@ -2557,7 +2623,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     // Una pisada cada vez que la zancada del mensajero cruza el centro: nieve fuera, madera en el porche.
     const pisada = Math.floor(paso / Math.PI);
     if (pisada !== pisadaMensajero) {
-      if (andando > .35 && !alternar && enViaje) sonar(duende.raiz.position.z > 10.6 ? "paso-nieve" : "paso-madera");
+      if (andando > .35 && !alternar && enViaje) sonar(mensajero.raiz.position.z > 10.6 ? "paso-nieve" : "paso-madera");
       pisadaMensajero = pisada;
     }
 
@@ -2568,18 +2634,18 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     coposVentana.instanceMatrix.needsUpdate = true;
     luzFuego.intensity = fuego.animar(ambiente);
 
-    duende.raiz.position.x = T.MathUtils.lerp(-3.65, 1.32, avance-regreso);
-    duende.raiz.position.z = 22.7 - (avance-regreso)*12;
-    duende.raiz.rotation.y = T.MathUtils.lerp(.17, Math.PI / 2, suavizar(t, .64, 1.25)) + avance * .43 - suavizar(t,4.25,4.8)*2.35 + regreso*.42;
-    duende.raiz.rotation.x=Math.sin(entrega*Math.PI)*.27;
-    duende.cuerpo.position.y = Math.abs(Math.sin(paso)) * .092 * andando;
-    duende.cuerpo.rotation.x = Math.sin(toma * Math.PI) * .28;
-    duende.cabeza.rotation.x = Math.sin(toma * Math.PI) * .35 - reaccion * .12;
-    duende.cabeza.rotation.y = Math.sin(ambiente * 1.3) * .065;
-    duende.brazos[0].rotation.x = Math.sin(paso) * .58 * andando + Math.sin(ambiente * 1.8) * .05;
-    duende.brazos[1].rotation.x = -.12 - toma * .91 - suavizar(t, 3.45, 3.93) * .54 + entrega * 1.37;
-    duende.piernas[0].rotation.x = -Math.sin(paso) * .59 * andando;
-    duende.piernas[1].rotation.x = Math.sin(paso) * .59 * andando;
+    mensajero.raiz.position.x = T.MathUtils.lerp(inicioMensajeroX, 1.32, avance-regreso);
+    mensajero.raiz.position.z = 22.7 - (avance-regreso)*12;
+    mensajero.raiz.rotation.y = T.MathUtils.lerp(.17, Math.PI / 2, suavizar(t, .64, 1.25)) + avance * .43 - suavizar(t,4.25,4.8)*2.35 + regreso*.42;
+    mensajero.raiz.rotation.x=Math.sin(entrega*Math.PI)*.27;
+    mensajero.cuerpo.position.y = Math.abs(Math.sin(paso)) * .092 * andando;
+    mensajero.cuerpo.rotation.x = Math.sin(toma * Math.PI) * .28;
+    mensajero.cabeza.rotation.x = Math.sin(toma * Math.PI) * .35 - reaccion * .12;
+    mensajero.cabeza.rotation.y = Math.sin(ambiente * 1.3) * .065;
+    mensajero.brazos[0].rotation.x = Math.sin(paso) * .58 * andando + Math.sin(ambiente * 1.8) * .05;
+    mensajero.brazos[1].rotation.x = -.12 - toma * .91 - suavizar(t, 3.45, 3.93) * .54 + entrega * 1.37;
+    mensajero.piernas[0].rotation.x = -Math.sin(paso) * .59 * andando;
+    mensajero.piernas[1].rotation.x = Math.sin(paso) * .59 * andando;
 
     santa.raiz.rotation.y = -.19 - suavizar(t, 2.6, 3.6) * .73 + suavizar(t, 4.27, 5.05) * .68;
     santa.cuerpo.position.y = Math.sin(ambiente * 1.9) * .024;
@@ -2776,7 +2842,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     ayudante.cuerpo.position.y = Math.sin(ambiente * 2.2) * .032;
     ayudante.brazos[1].rotation.x = -.29 + Math.sin(ambiente * 2.1) * .19;
 
-    duende.raiz.position.y=.05+Math.abs(Math.sin(ambiente*(andando?12:2)))*(.06+andando*.12);
+    // Pies sobre las losas, sin rebote en reposo ni un segundo ciclo de pasos.
+    mensajero.raiz.position.y = -.045 + .095 * suavizar(avance - regreso, .88, 1);
     origenCopos.forEach(({ x, y, z }, i) => {
       situarParticula(coposAldea, i, x + Math.sin(ambiente * .6 + i) * .5,
         T.MathUtils.euclideanModulo(y - ambiente * .65, 10), z, .055);
@@ -2807,17 +2874,16 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     chispaSobre.visible = haloSobre.visible;
     chispaSobre.rotation.y = ambiente * 1.5;
     chispaSobre.scale.setScalar(.7 + .4 * Math.max(0, Math.sin(ambiente * 3)));
-    duende.mano.getWorldPosition(manoDuende);
-    if(reno.visible || snowman.visible) duende.raiz.localToWorld(manoDuende.set(0,reno.visible?1.32:.95,reno.visible?-.15:.56));
+    mensajero.mano.getWorldPosition(manoMensajero);
     santa.mano.getWorldPosition(manoSanta);
     if(cambio>=0 && cambio<CAMBIO){
       const suave=(x:number)=>x*x*(3-2*x);
       let escala:number, giro=0;
       if(cambio<SALIDA){const f=cambio/SALIDA; escala=1-f*f; giro=suave(f)*Math.PI*2;}
       else{const f=(cambio-SALIDA)/(CAMBIO-SALIDA); escala=f<.6?1.12*suave(f/.6):1.12-.12*suave((f-.6)/.4);}
-      duende.raiz.scale.setScalar(Math.max(.001,escala));
-      duende.raiz.rotation.y+=giro;
-      const base=duende.raiz.position, f=cambio/CAMBIO;
+      mensajero.raiz.scale.setScalar(Math.max(.001,escala));
+      mensajero.raiz.rotation.y+=giro;
+      const base=mensajero.raiz.position, f=cambio/CAMBIO;
       destellos.forEach((p,i)=>{
         const a=i*2.399, radio=.35+f*(1.1+(i%5)*.12);
         p.visible=true;
@@ -2825,19 +2891,25 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         p.scale.setScalar(Math.max(.001,(i%3?.08:.12)*(1-f)));
         p.rotation.set(f*6+i, f*4, 0);
       });
-    }else if(destellos[0].visible || duende.raiz.scale.x!==1){
-      duende.raiz.scale.setScalar(1);
+    }else if(destellos[0].visible || mensajero.raiz.scale.x!==1){
+      mensajero.raiz.scale.setScalar(1);
       destellos.forEach(p=>{p.visible=false;});
     }
-    sobre.position.copy(mesaSobre).lerp(manoDuende, toma).lerp(manoSanta, entrega);
+    sobre.position.copy(mesaSobre).lerp(manoMensajero, toma).lerp(manoSanta, entrega);
     sobre.rotation.set((1 - toma) * .32 - toma * .54 + entrega * .25, avance * .85, (1 - toma) * .04 + toma * .18 + reaccion * .3);
 
     const ancho=host.clientWidth, alto=host.clientHeight;
     if(ancho && alto){
       camara.aspect=ancho/alto;
       const wide=camara.aspect>1;
-      anchors[1].copy(duende.raiz.position).y += 2.7;
+      anchors[1].copy(mensajero.raiz.position).y += 2.7;
       const guide = Number(game?.dataset.guide ?? -1);
+      const reading = !!entregada && view==="buzon" || enViaje && entrega>0;
+      const move = lectura || view==="mesa" ? 1 : reading ? entrega : enViaje ? 1 - suavizar(t, 0, .65) : 0;
+      const desdeMesa = view === "mesa" || (enViaje && t < .65);
+      const sidePanel = !movil.matches && (desdeMesa || ancho > 820);
+      const panelWidth = desdeMesa ? Math.min(780,Math.max(620,ancho*.55)) : Math.min(820,ancho*.635,Math.max(640,ancho*.56));
+      const offsetX = Math.max(ancho/6,((desdeMesa ? Math.min(panelWidth,ancho - 304) : panelWidth)+ancho*.02)/2);
       if(guide === 3){
         // Paso de la aldea: encuadra la Torre del Reloj de frente.
         cameraTarget.copy(anchors[6]);
@@ -2856,8 +2928,14 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         cameraPosition.set(pos.x,1.72,pos.z+(ancho>820?6.9:12.5));
       }else if(view==="inicio"){
         // En pantallas verticales la cámara se aleja para que entre la cabaña completa.
-        cameraPosition.set(7+Math.sin(ambiente*.13)*1.2,9.6,wide?36:Math.min(47,36+(1-camara.aspect)*20));
-        cameraTarget.set(0,2.2,8);
+        if (movil.matches) {
+          // En el teléfono el foco de la portada es Santa en el taller.
+          cameraPosition.set(3.6 + Math.sin(ambiente * .13) * .55, 7.4, wide ? 31 : 34);
+          cameraTarget.set(1, 2.3, 8);
+        } else {
+          cameraPosition.set(7+Math.sin(ambiente*.13)*1.2,9.6,wide?36:Math.min(47,36+(1-camara.aspect)*20));
+          cameraTarget.set(0,2.2,8);
+        }
         // Tras unos segundos sin tocar, la órbita vuelve suavemente al encuadre principal.
         if(!arrastre && ahora-orbita.ultimoToque>6000){
           const retorno = .985 ** pasos60;
@@ -2875,28 +2953,28 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         esferaOrbita.radius*=orbita.zoom;
         cameraPosition.copy(cameraTarget).add(desfaseOrbita.setFromSpherical(esferaOrbita));
       }else{
-        const pos=duende.raiz.position;
-        cameraPosition.set(pos.x+2.5,3.2,pos.z+(wide?5.8:7));
-        cameraTarget.set(pos.x,1.45,pos.z);
+        const pos=mensajero.raiz.position;
+        // Reservar espacio lateral para las astas y el giro en pantallas altas.
+        const espacio = sidePanel ? ancho - 2 * offsetX * move : ancho;
+        // Centrar el conjunto completo (mesa, atril y mensajero) hasta iniciar la marcha.
+        const mesa = desdeMesa && !movil.matches ? move : 0;
+        const distancia = movil.matches ? Math.max(5.8, 2.35 * alto / ancho)
+          : Math.max(wide ? 6.8 : 7, (2.65 + 3.55 * mesa) * alto / espacio);
+        cameraTarget.set(pos.x - 1.08 * mesa, 1.38, pos.z + .53 * mesa);
+        cameraPosition.set(cameraTarget.x + 1.65 - 1.35 * mesa, 2.65 + 1.15 * mesa, cameraTarget.z + distancia);
       }
       const blend=alternar||camara.position.lengthSq()===0 ? 1 : 1 - .935 ** pasos60;
       camara.position.lerp(cameraPosition,blend);
       objetivo.lerp(cameraTarget,blend);
       camara.lookAt(objetivo);
-      const reading = !!entregada && view==="buzon" || enViaje && entrega>0;
-      const move = lectura || view==="mesa" ? 1 : reading ? entrega : enViaje ? 1 - suavizar(t, 0, .65) : 0;
-      const sidePanel = ancho > 820;
-      const desdeMesa = view === "mesa" || (enViaje && t < .65);
-      const panelWidth = desdeMesa ? Math.min(780,Math.max(620,ancho*.55)) : Math.min(820,ancho*.635,Math.max(640,ancho*.56));
-      const offsetX = Math.max(ancho/6,(panelWidth+ancho*.02)/2);
-      camara.setViewOffset(ancho,alto,sidePanel ? offsetX*move : 0,sidePanel ? 0 : alto*(desdeMesa?.3:.32)*move,ancho,alto);
+      camara.setViewOffset(ancho,alto,sidePanel ? offsetX*move : 0,sidePanel || movil.matches ? 0 : alto*(desdeMesa?.3:.32)*move,ancho,alto);
       camara.updateMatrixWorld();
       if (plegando) {
         const vuelo = game?.querySelector<HTMLElement>(".vuelo-carta");
         if (vuelo?.parentElement) {
           const panel = vuelo.parentElement.getBoundingClientRect();
           const lienzo = host.getBoundingClientRect();
-          projected.copy(manoDuende).project(camara);
+          projected.copy(manoMensajero).project(camara);
           const x = lienzo.left + (1 + projected.x) * ancho / 2;
           const y = lienzo.top + (1 - projected.y) * alto / 2;
           vuelo.style.setProperty("--vuelo-x", (x - panel.left - panel.width / 2) + "px");
@@ -2913,13 +2991,16 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         }
       });
       const selector=game?.querySelector<HTMLElement>(".cambiar-mensajero");
-      if(selector){
-        anclaSelector.copy(duende.raiz.position);
-        anclaSelector.x+=1.05; anclaSelector.y+=1.25;
+      if(selector && !movil.matches){
+        anclaSelector.copy(mensajero.raiz.position);
+        anclaSelector.z += .3;
         projected.copy(anclaSelector).project(camara);
         const fuera=Math.abs(projected.x)>.98 || Math.abs(projected.y)>.98 || projected.z>1;
-        selector.style.left=(50+projected.x*50)+"%";
-        selector.style.top=(50-projected.y*50)+"%";
+        const x = (1 + projected.x) * ancho / 2;
+        const y = (1 - projected.y) * alto / 2;
+        const margen = selector.offsetWidth / 2 + 6;
+        selector.style.left = T.MathUtils.clamp(x, margen, ancho - 2 * offsetX - margen) + "px";
+        selector.style.top = Math.min(y + 18, alto - selector.offsetHeight - 8) + "px";
         if(fuera) delete selector.dataset.anclado; else selector.dataset.anclado="";
       }
       if (pendiente) {
@@ -2931,11 +3012,14 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
 
     if (enViaje && entrega >= 1) confirmarRecepcion();
-    if (enViaje && t >= duracion) {
+    if (enViaje && (t >= duracion || (movil.matches && view === "buzon" && entrega >= 1))) {
       entregada = true;
       enViaje = false;
     }
-    if ((visible && !preferencia.matches) || enViaje) programar();
+    // Los paneles móviles son opacos. Sus cambios de estado despiertan el
+    // render mediante el observador al cerrar, girar el móvil o plegar.
+    const tapado = movil.matches && (view === "buzon" || (view === "mesa" && !plegando));
+    if (!tapado && ((visible && !preferencia.matches) || enViaje)) programar();
   }
 
   function programar() {

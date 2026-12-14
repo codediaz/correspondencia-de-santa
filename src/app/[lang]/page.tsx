@@ -1,9 +1,11 @@
 "use client";
 
+import { pantallaMovil } from "@/lib/pantalla";
 import { useLanguage } from "@/components/language";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TallerPolar, type TallerPolarHandle } from "@/components/taller-polar";
 import { Input } from "@/components/base/input/input";
+import { MedallaSanta, MensajeroVoxel } from "@/components/retratos-polares";
 import { SelloPostal } from "@/components/sello-postal";
 import { EstampillaPostal } from "@/components/estampilla-postal";
 import { cx } from "@/utils/cx";
@@ -132,16 +134,18 @@ export default function Home() {
     efecto(ctx => golpeTecla(ctx));
     pulsarTeclaDecorativa(e.key);
   }
+  const [saludo, setSaludo] = useState(0);
   function cambiarMensajero(direccion: 1 | -1) {
     const opciones: readonly Sello[] = sellosNavidenos;
     const actual = Math.max(0, opciones.indexOf(sello));
+    if (vista === "mesa" && window.matchMedia(pantallaMovil).matches) setSaludo(n => n + 1);
     setSello(opciones[(actual + direccion + opciones.length) % opciones.length]);
     efecto(ctx => cascabeles(ctx, 4));
   }
   const selectorMensajero = (clase: string) => (
     <div className={clase} role="group" aria-label={t("Mensajero")}>
       <button type="button" onClick={() => cambiarMensajero(-1)} aria-label={t("Mensajero anterior")}>◀</button>
-      <span aria-live="polite"><SelloPostal sello={sello} />{t(sello)}</span>
+      <span aria-live="polite"><SelloPostal sello={sello} />{clase === "selector-hoja" ? <span className="sr-only">{t(sello)}</span> : t(sello)}</span>
       <button type="button" onClick={() => cambiarMensajero(1)} aria-label={t("Siguiente mensajero")}>▶</button>
     </div>
   );
@@ -195,6 +199,7 @@ export default function Home() {
   // Exporta el pergamino de la postal como PNG (sin los botones de acción).
   const postalRef = useRef<HTMLDivElement>(null);
   const [guardandoImagen, setGuardandoImagen] = useState(false);
+  const [originalVisible, setOriginalVisible] = useState(false);
   const [errorImagen, setErrorImagen] = useState(false);
   async function guardarImagen() {
     const nodo = postalRef.current;
@@ -207,7 +212,7 @@ export default function Home() {
       const url = await toPng(nodo, {
         pixelRatio: 2,
         cacheBust: true,
-        filter: (n) => !(n instanceof HTMLElement && n.classList.contains("no-print")),
+        filter: (n) => !(n instanceof Element && n.classList.contains("no-print")),
       });
       const enlace = document.createElement("a");
       const nombreArchivo = postalActual.nombre.normalize("NFD").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "postal";
@@ -244,6 +249,9 @@ export default function Home() {
   const [lectura,setLectura] = useState(0);
   const cacheVoz = useRef<CacheVoz>(new Map());
   const [estadoVoz, setEstadoVoz] = useState<EstadoVoz>("lista");
+  const avisoVoz = estadoVoz === "sinVoz"
+    ? t("Falta una voz instalada para el idioma de esta postal. Revisa las voces de tu dispositivo.")
+    : estadoVoz === "error" ? t("No se pudo iniciar la lectura. Pulsa la bocina para reintentar.") : "";
   const etiquetaVoz = t(estadoVoz === "leyendo" ? "Detener lectura" : estadoVoz === "cargando" ? "Preparando voz" : "Volver a escuchar");
   const voz = useRef<ReturnType<typeof prepararVoz> | null>(null);
   const alSellar = useRef<(() => void) | null>(null);
@@ -361,8 +369,13 @@ export default function Home() {
   // Modo entrega: la postal recién llegada se muestra sola, sin pestañas ni botones del HUD.
   const [modoEntrega, setModoEntrega] = useState(false);
   const enEntrega = modoEntrega && vista === "buzon";
+  const viendoPostal = tabActiva === "postal" && postalActual && abierta && (!enviando || enEntrega);
+  const etiquetaImagen = t(guardandoImagen ? "Preparando imagen…" : "Guardar como imagen");
   useEffect(() => {
-    if (vista === "buzon" && tabActiva === "postal" && abierta) voz.current?.abrir();
+    if (vista === "buzon" && tabActiva === "postal" && abierta) {
+      postalRef.current?.closest(".buzon-scroll")?.scrollTo({ top: 0 });
+      voz.current?.abrir();
+    }
   }, [vista, tabActiva, abierta, postalActual]);
 
   function abrirRecientes() {
@@ -382,6 +395,8 @@ export default function Home() {
     detenerVoz();
     voz.current = prepararVoz(item.locale ?? locale, setEstadoVoz, cacheVoz.current);
     void voz.current.leer(item);
+    setOriginalVisible(false);
+    setErrorImagen(false);
     setPostalActual(item);
     setTabActiva("postal");
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -463,6 +478,7 @@ export default function Home() {
     envio.current = ctrl;
     detenerVoz();
     voz.current = prepararVoz(locale, setEstadoVoz, cacheVoz.current);
+    setSaludo(0);
     setEnviando(true);
     const limite = window.setTimeout(() => ctrl.abort("plazo"), inicio + 2800 - relojEnvio());
     const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -491,6 +507,8 @@ export default function Home() {
       await recepcion;
       if (envio.current !== ctrl) return;
       abiertaAhora = true;
+      setOriginalVisible(false);
+      setErrorImagen(false);
       setPostalActual(postal);
       setLectura(0);
       setModoEntrega(true);
@@ -639,7 +657,7 @@ export default function Home() {
         )}
         {vista === "inicio" && paso < 0 && <div className="game-title"><small>{t("Oficina de Papá Noel")}</small><h1>{t("Correo de")} <em>{t("Medianoche")}</em></h1><button onClick={() => {if (!audio.current) activar(true); setVista("mesa");}}>{t("Escribir carta a Santa　→")}</button></div>}
         <div className="game-panels">
-        {["mesa","buzon"].includes(vista) && <button className="close-panel" disabled={enviando} onClick={() => setVista("inicio")} aria-label={t("Cerrar panel")}>✕</button>}
+        {["mesa","buzon"].includes(vista) && <button className="close-panel" disabled={enviando} onClick={() => { setSaludo(0); setVista("inicio"); }} aria-label={t("Cerrar panel")}>✕</button>}
         <section
           id="escribir" tabIndex={-1} aria-labelledby="titulo-formulario"
           className="flex flex-col rounded-3xl border border-border-button-default bg-background-primary-default p-6 sm:p-8 lg:col-span-6"
@@ -667,6 +685,7 @@ export default function Home() {
                   </div>
                   {/* Estampilla postal: la ilustración sigue al mensajero elegido en la escena 3D */}
                   <EstampillaPostal sello={sello} className="estampilla-hoja" />
+                  {selectorMensajero("selector-hoja")}
                   {/* Trampa para bots: invisible para personas y lectores de pantalla */}
                   <input type="text" name="sitio_web" tabIndex={-1} autoComplete="off" aria-hidden="true" className="campo-trampa" defaultValue="" />
                 </div>
@@ -752,6 +771,13 @@ export default function Home() {
           </form>
         </section>
 
+        {saludo > 0 && vista === "mesa" && !enviando && (
+          <div key={saludo} className="saludo-movil" aria-hidden="true"
+            onAnimationEnd={e => { if (e.animationName === "saludo-polar") setSaludo(0); }}>
+            <MensajeroVoxel sello={sello} />
+            <strong>{t(sello)}</strong>
+          </div>
+        )}
         {enviando && vista === "mesa" && (
           <div ref={vuelo} className="vuelo-carta" aria-hidden="true">
             <div className="sobre-salida">
@@ -767,7 +793,7 @@ export default function Home() {
         {/* Panel Derecho: Buzón */}
 
         <section
-          id="buzon" tabIndex={-1} aria-labelledby="titulo-buzon"
+          id="buzon" data-postal={viendoPostal || undefined} tabIndex={-1} aria-labelledby="titulo-buzon"
           className="flex flex-col rounded-3xl border border-border-button-default bg-background-primary-default p-6 sm:p-8 lg:col-span-6"
         >
           <div className="no-print mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -779,12 +805,29 @@ export default function Home() {
             </h2>
 
             {!enEntrega && tabActiva === "postal" && (
-              <button type="button" className="volver-recientes" onClick={volverARecientes}>
-                <span aria-hidden="true">←</span> {t("Todas las cartas recientes (")}{cartasRecientes.length})
+              <button type="button" className="volver-recientes" onClick={volverARecientes}
+                title={t("Cartas recientes")} aria-label={t("Cartas recientes")}>
+                <span aria-hidden="true">←</span>
+                {!viendoPostal && <span>{t("Todas las cartas recientes (")}{cartasRecientes.length})</span>}
               </button>
+            )}
+            {viendoPostal && (
+              <div className="acciones-postal">
+                <button type="button" title={t("Escribir otra carta")} aria-label={t("Escribir otra carta")}
+                  onClick={() => { detenerVoz(); setModoEntrega(false); setVista("mesa"); }}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 5l3 3M8 16l4-1L22 5l-3-3L9 12z"/></svg>
+                </button>
+                <button type="button" className="print-postal" title={t("Guardar postal como PDF")}
+                  aria-label={t("Guardar postal como PDF")} onClick={() => window.print()}>PDF</button>
+                <button type="button" title={etiquetaImagen} aria-label={etiquetaImagen}
+                  onClick={guardarImagen} disabled={guardandoImagen} aria-busy={guardandoImagen}>
+                  {guardandoImagen ? "…" : <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m3 18 5-5 3 3 5-6 5 6"/></svg>}
+                </button>
+              </div>
             )}
           </div>
 
+          {viendoPostal && errorImagen && <p role="alert" className="aviso-imagen no-print">{t("No pudimos crear la imagen. Prueba con “Guardar postal como PDF”.")}</p>}
           <div className="buzon-scroll">
           {tabActiva === "postal" ? (
             <div className="flex flex-1 flex-col">
@@ -823,7 +866,7 @@ export default function Home() {
                 >
                   <article className="cotton-paper flex flex-1 flex-col justify-between rounded-lg px-6 py-4 shadow-inner sm:px-7 sm:py-5">
                     <div>
-                      <div className="flex items-start justify-between gap-4 border-b border-[#C59B27]/25 pb-3">
+                      <div className="destino-postal flex items-start justify-between gap-4 border-b border-[#C59B27]/25 pb-3">
                         <div>
                           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#8B1E24]">
                             {t("Correo Aéreo · Polo Norte")}
@@ -841,9 +884,10 @@ export default function Home() {
                       </div>
 
                       <div className="cabecera-respuesta">
+                        <MedallaSanta hablando={estadoVoz === "leyendo"} />
                         <h3 className="titulo-respuesta">{t("Respuesta de Santa")}</h3>
                         <button type="button" className="bocina-postal no-print"
-                          title={etiquetaVoz} aria-label={etiquetaVoz} disabled={estadoVoz === "cargando"}
+                          title={avisoVoz || etiquetaVoz} aria-label={etiquetaVoz} aria-describedby={avisoVoz ? "aviso-voz" : undefined} disabled={estadoVoz === "cargando"}
                           onClick={() => {
                             detenerVoz();
                             if (estadoVoz === "leyendo") return;
@@ -863,17 +907,25 @@ export default function Home() {
                       <p
                         className="respuesta-postal"
                       >
-                        {enEntrega ? postalActual.respuesta.split(/(\s+)/).map((palabra, i) =>
-                          <span key={i} className="palabra-postal">{palabra}</span>
-                        ) : postalActual.respuesta}
+                        {postalActual.respuesta.split(/\r?\n(?:[ \t]*\r?\n)+/).map((parrafo, i) => (
+                          <span className="parrafo-postal" key={i}>
+                            {enEntrega ? parrafo.split(/(\s+)/).map((palabra, j) =>
+                              <span key={j} className="palabra-postal">{palabra}</span>
+                            ) : parrafo}
+                          </span>
+                        ))}
                       </p>
-                      <section className="carta-original" aria-label={t("Carta original")}>
+                      <button type="button" className="mostrar-original no-print" aria-controls="original" aria-expanded={originalVisible}
+                        onClick={() => setOriginalVisible(v => !v)}>
+                        {t("Tu carta original")} <span aria-hidden="true">{originalVisible ? "−" : "+"}</span>
+                      </button>
+                      <section id="original" className="carta-original" aria-label={t("Carta original")}>
                         <h3>{t("Tu carta original")}</h3>
                         <p tabIndex={0}>{postalActual.carta}</p>
                       </section>
                     </div>
 
-                    <div className="mt-4 flex flex-col gap-1 border-t border-[#C59B27]/20 pt-2.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="firma-postal mt-4 flex flex-col gap-1 border-t border-[#C59B27]/20 pt-2.5 sm:flex-row sm:items-center sm:justify-between">
                       <p
                         style={{ fontFamily: "var(--font-handwriting), cursive" }}
                         className="text-2xl font-bold text-[#8B1E24]"
@@ -894,25 +946,7 @@ export default function Home() {
                       {t("Esta postal no se guardó en el buzón. Puedes descargarla ahora.")}
                     </p>
                   )}
-                  {(estadoVoz === "error" || estadoVoz === "sinVoz") && (
-                    <p className="no-print text-sm text-stone-700" role="status">
-                      {estadoVoz === "sinVoz"
-                        ? t("Falta una voz instalada para el idioma de esta postal. Revisa las voces de tu dispositivo.")
-                        : t("No se pudo iniciar la lectura. Pulsa la bocina para reintentar.")}
-                    </p>
-                  )}
-                  <div className="acciones-postal no-print">
-                    {enEntrega && (
-                      <button type="button" className="sello-boton" onClick={() => { setModoEntrega(false); setVista("mesa"); }}>
-                        {t("✎ Escribir otra carta")}
-                      </button>
-                    )}
-                    <button type="button" className="print-postal" onClick={() => window.print()}>{t("Guardar postal como PDF")}</button>
-                    <button type="button" className="sello-boton sello-boton-secundario" onClick={guardarImagen} disabled={guardandoImagen}>
-                      {guardandoImagen ? t("Preparando imagen…") : t("🖼 Guardar como imagen")}
-                    </button>
-                    {errorImagen && <p role="alert" className="aviso-imagen">{t("No pudimos crear la imagen. Prueba con “Guardar postal como PDF”.")}</p>}
-                  </div>
+                  <span id="aviso-voz" className="sr-only no-print" role="status">{avisoVoz}</span>
                 </div>
               ) : (
                 <div className="buzon-vacio flex-1">

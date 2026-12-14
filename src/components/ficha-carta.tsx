@@ -75,7 +75,7 @@ export function FichaCarta({ carta, onVer }: { carta: CartaRecord; onVer: () => 
         <span className="estampilla-ficha" aria-label={t(sello)}><SelloPostal sello={sello} /></span>
         <p className="min-w-0 flex-1 truncate text-sm font-bold text-[#8B1E24]" title={`${carta.nombre} ${t("desde")} ${carta.ciudad}`}>
           {carta.nombre}{" "}
-          <span className="font-normal text-[#5c4b43]">{t("desde")} {carta.ciudad}</span>
+          <span className="font-normal text-[#5c4b43]"><span className="desde-ficha">{t("desde")}</span><span className="punto-ficha">·</span> {carta.ciudad}</span>
         </p>
       </div>
       <p
