@@ -11,11 +11,15 @@ import { EstampillaPostal } from "@/components/estampilla-postal";
 import { cx } from "@/utils/cx";
 import { FichaCarta } from "@/components/ficha-carta";
 import { prepararVoz, type EstadoVoz, type CacheVoz } from "@/lib/voz-postal";
+import { pulirCarta, pulirNombre } from "@/lib/redaccion";
 import { generarRespuesta, sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
 import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, plegarPapel, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
 
 const MAX_CARTA_LENGTH = 500;
+/** Espera máxima al servidor: cubre un arranque en frío y el plazo de Gemini (7 s) para no perder el guardado. */
+const PLAZO_ENVIO_MS = 15000;
+const paraBuscar = (texto: string) => texto.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();
 /** Máximo de caracteres por campo (el servidor aplica los mismos límites). */
 const LIMITES = { nombre: 20, ciudad: 30, carta: MAX_CARTA_LENGTH } as const;
 type Campo = keyof typeof LIMITES;
@@ -255,6 +259,8 @@ export default function Home() {
     if (audio.current) ajustarEfectos(audio.current, nivelEfectos);
   }, [volumen, sonido, nivelEfectos]);
   const [lectura,setLectura] = useState(0);
+  // El servidor indica si la lectura en voz alta está habilitada (SANTA_VOICE).
+  const [vozActiva, setVozActiva] = useState(false);
   const cacheVoz = useRef<CacheVoz>(new Map());
   const [estadoVoz, setEstadoVoz] = useState<EstadoVoz>("lista");
   const avisoVoz = estadoVoz === "sinVoz"
@@ -318,7 +324,34 @@ export default function Home() {
     );
   }
 
+  // Completa la ciudad con la ubicación del navegador. Solo se envían coordenadas redondeadas (~1 km) y no se guardan.
+  const [ubicando, setUbicando] = useState(false);
+  async function usarUbicacion() {
+    if (ubicando) return;
+    setUbicando(true);
+    limpiarError("ciudad");
+    try {
+      const { coords } = await new Promise<GeolocationPosition>((resolve, reject) => {
+        if (!navigator.geolocation) return reject(new Error("Sin geolocalización"));
+        navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000, maximumAge: 600000 });
+      });
+      const res = await fetch("/api/ubicacion", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lat: Number(coords.latitude.toFixed(2)), lon: Number(coords.longitude.toFixed(2)) }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) throw new Error("Ciudad no encontrada");
+      const datos = (await res.json()) as { ciudad: string };
+      escribirCampo("ciudad", datos.ciudad, setCiudad);
+    } catch {
+      setErrores(prev => ({ ...prev, ciudad: "* Sin ubicación. Escribe tu ciudad" }));
+    } finally {
+      setUbicando(false);
+    }
+  }
+
   const taller = useRef<TallerPolarHandle>(null);
+  const [consejo, setConsejo] = useState<CartaRecord["motivo"]>();
   const [entregando, setEntregando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const vuelo = useRef<HTMLDivElement>(null);
@@ -372,6 +405,13 @@ export default function Home() {
   }, [bloqueoHasta]);
   const [postalActual, setPostalActual] = useState<CartaRecord | null>(null);
   const [cartasRecientes, setCartasRecientes] = useState<CartaRecord[]>([]);
+  const [busqueda, setBusqueda] = useState("");
+  const terminos = paraBuscar(busqueda).split(/\s+/).filter(Boolean);
+  const cartasFiltradas = cartasRecientes.filter(c => {
+    const fecha = new Date(c.fecha).toLocaleDateString(locale, { dateStyle: "long" });
+    const contenido = paraBuscar([c.nombre, c.ciudad, c.carta, c.respuesta, fecha].join(" "));
+    return terminos.every(termino => contenido.includes(termino));
+  });
   const [cargandoRecientes, setCargandoRecientes] = useState(false);
   const [tabActiva, setTabActiva] = useState<TabActiva>("recientes");
   // Modo entrega: la postal recién llegada se muestra sola, sin pestañas ni botones del HUD.
@@ -401,8 +441,8 @@ export default function Home() {
   function verPostal(item: CartaRecord) {
     leer();
     detenerVoz();
-    voz.current = prepararVoz(item.locale ?? locale, setEstadoVoz, cacheVoz.current);
-    void voz.current.leer(item);
+    if (vozActiva) voz.current = prepararVoz(item.locale ?? locale, setEstadoVoz, cacheVoz.current);
+    void voz.current?.leer(item);
     setOriginalVisible(false);
     setErrorImagen(false);
     setPostalActual(item);
@@ -442,7 +482,8 @@ export default function Home() {
     let activo = true;
     fetch("/api/carta")
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { cartas?: CartaRecord[] } | null) => {
+      .then((data: { cartas?: CartaRecord[]; voz?: boolean } | null) => {
+        if (activo) setVozActiva(Boolean(data?.voz));
         if (activo && data?.cartas) {
           setCartasRecientes(unicas(data.cartas));
         }
@@ -485,10 +526,11 @@ export default function Home() {
     const ctrl = new AbortController();
     envio.current = ctrl;
     detenerVoz();
-    voz.current = prepararVoz(locale, setEstadoVoz, cacheVoz.current);
+    if (vozActiva) voz.current = prepararVoz(locale, setEstadoVoz, cacheVoz.current);
     setSaludo(0);
+    setConsejo(undefined);
     setEnviando(true);
-    const limite = window.setTimeout(() => ctrl.abort("plazo"), inicio + 2800 - relojEnvio());
+    const limite = window.setTimeout(() => ctrl.abort("plazo"), inicio + PLAZO_ENVIO_MS - relojEnvio());
     const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!reducir) efecto(ctx => plegarPapel(ctx, ctrl.signal));
     const recepcion = new Promise<void>(resolve => {
@@ -511,7 +553,9 @@ export default function Home() {
     let abiertaAhora = false;
     async function presentar(postal: CartaRecord) {
       clearTimeout(limite);
-      void voz.current?.leer(postal);
+      // La escena lo sabe antes de la entrega: Santa no ríe y aparta la carta con calma.
+      setConsejo(postal.motivo);
+      if (!postal.rechazada) void voz.current?.leer(postal);
       await recepcion;
       if (envio.current !== ctrl) return;
       abiertaAhora = true;
@@ -521,9 +565,10 @@ export default function Home() {
       setLectura(0);
       setModoEntrega(true);
       setVista("buzon");
-      setAbierta(reducir);
-      setAbriendo(!reducir);
-      setLlegando(!reducir);
+      const conSobre = !postal.rechazada;
+      setAbierta(conSobre && reducir);
+      setAbriendo(conSobre && !reducir);
+      setLlegando(conSobre && !reducir);
       setTabActiva("postal");
       requestAnimationFrame(() => document.getElementById("buzon")?.focus({ preventScroll: true }));
     }
@@ -576,9 +621,8 @@ export default function Home() {
             registro = evento.inicio ?? evento.carta;
             if (evento.espera > 0) bloquearFormulario(evento.espera);
           }
-          if (evento.delta) registro = { ...registro, respuesta: registro.respuesta + evento.delta };
-          if (evento.local) registro = { ...registro, respuesta: evento.local };
-          if (evento.fin) registro = { ...registro, audio: evento.audio, guardada: evento.guardada };
+          if (evento.respuesta || evento.local) registro = { ...registro, respuesta: evento.respuesta ?? evento.local };
+          if (evento.fin) registro = { ...registro, ...evento.textos, audio: evento.audio, guardada: evento.guardada, rechazada: evento.rechazada, motivo: evento.motivo };
           completo = Boolean(evento.fin || evento.carta);
         }
         if (done) break;
@@ -591,7 +635,8 @@ export default function Home() {
     } catch {
       if (ctrl.signal.aborted && ctrl.signal.reason !== "plazo") return;
       if (process.env.NODE_ENV === "development") console.warn("[Santa] Flujo interrumpido. Usando plantilla local.");
-      await presentar({ ...registro, respuesta: generarRespuesta(registro, locale) });
+      const local = { ...registro, nombre: pulirNombre(registro.nombre), ciudad: pulirNombre(registro.ciudad), carta: pulirCarta(registro.carta) };
+      await presentar({ ...local, respuesta: generarRespuesta(local, locale) });
     } finally {
       clearTimeout(limite);
       alSellar.current = null;
@@ -608,7 +653,7 @@ export default function Home() {
   }
 
   const retrato = <MedallaSanta hablando={estadoVoz === "leyendo"} />;
-  const bocina = postalActual && (
+  const bocina = vozActiva && postalActual && (
     <button type="button" className="bocina-postal no-print"
       title={avisoVoz || etiquetaVoz} aria-label={etiquetaVoz} aria-describedby={avisoVoz ? "aviso-voz" : undefined} disabled={estadoVoz === "cargando"}
       onClick={() => {
@@ -643,7 +688,7 @@ export default function Home() {
   );
 
   return (
-    <div className="polar-game" data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-sello={sello}>
+    <div className="polar-game" data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-consejo={consejo} data-sello={sello}>
       <main>
         <TallerPolar ref={taller} />
         <div className="scene-points">{rincones.map(([name,line],i)=><button type="button" hidden key={name} data-point={i} aria-label={t(name)}
@@ -724,7 +769,11 @@ export default function Home() {
                 <div className="cabecera-hoja">
                   <div className="renglones-datos">
                     <Input label={t("Tu nombre")} name="nombre" value={nombre} onChange={v => escribirCampo("nombre", v, setNombre)} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre && t(errores.nombre)} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
-                    <Input label={t("Tu ciudad")} name="ciudad" value={ciudad} onChange={v => escribirCampo("ciudad", v, setCiudad)} onKeyDown={teclear} isInvalid={!!errores.ciudad} errorMessage={errores.ciudad && t(errores.ciudad)} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
+                    <Input label={t("Tu ciudad")} name="ciudad" trailingAddon={
+                      <button type="button" className="boton-ubicacion" onClick={usarUbicacion} disabled={ubicando} aria-busy={ubicando}
+                        title={t("Usar mi ubicación")} aria-label={t("Usar mi ubicación")}>
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+                      </button>} value={ciudad} onChange={v => escribirCampo("ciudad", v, setCiudad)} onKeyDown={teclear} isInvalid={!!errores.ciudad} errorMessage={errores.ciudad && t(errores.ciudad)} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
                   </div>
                   {/* Estampilla postal: la ilustración sigue al mensajero elegido en la escena 3D */}
                   <EstampillaPostal sello={sello} className="estampilla-hoja" />
@@ -809,7 +858,7 @@ export default function Home() {
               </div>
             </fieldset>
             <span role="status" className="sr-only">
-              {entregando ? t("Tu mensajero lleva tu carta a Santa.") : postalActual && !enviando ? t("Santa recibió tu carta. Tu postal está en el buzón.") : ""}
+              {entregando ? t("Tu mensajero lleva tu carta a Santa.") : postalActual && !postalActual.rechazada && !enviando ? t("Santa recibió tu carta. Tu postal está en el buzón.") : ""}
             </span>
           </form>
         </section>
@@ -879,6 +928,20 @@ export default function Home() {
                   <p className="mt-1 text-sm text-[#5c4b43]">
                     {t("Santa está preparando tu postal desde el taller.")}
                   </p>
+                </div>
+              ) : postalActual?.rechazada ? (
+                <div className="consejo-santa" data-motivo={postalActual.motivo}>
+                  <div className="consejo-escena" aria-hidden="true">
+                    <MedallaSanta hablando={postalActual.motivo === "ajena"} />
+                    <span className="consejo-carta"><i /><i /><i /></span>
+                  </div>
+                  <div className="consejo-globo" role="status">
+                    {postalActual.respuesta.split(/\n+/).map((parrafo, i) => <p key={i}>{parrafo}</p>)}
+                  </div>
+                  <p className="consejo-nota">{t("Esta carta no se guardó. Aquí tienes una hoja nueva.")}</p>
+                  <button type="button" className="sello-boton" onClick={() => { setModoEntrega(false); setVista("mesa"); requestAnimationFrame(() => document.getElementById("carta")?.focus()); }}>
+                    {t("Escribir una carta de buenos deseos")}
+                  </button>
                 </div>
               ) : postalActual && !abierta ? (
                 <div className="mail-stage">
@@ -981,6 +1044,13 @@ export default function Home() {
               )}
             </div>
           ) : (
+            <>
+            {cartasRecientes.length > 0 && (
+              <div className="buscador-cartas">
+                <Input type="search" label={t("Buscar entre mis cartas")} placeholder={t("Nombre, ciudad, fecha o mensaje")} value={busqueda} onChange={setBusqueda} />
+                <p role="status" className="sr-only">{terminos.length > 0 && `${cartasFiltradas.length} / ${cartasRecientes.length}`}</p>
+              </div>
+            )}
             <div className="archivo-cartas grid grid-cols-1 gap-4 md:grid-cols-2">
               {cargandoRecientes && cartasRecientes.length === 0 ? (
                 <p className="py-8 text-center text-sm text-[#e9dcc0]">
@@ -992,8 +1062,10 @@ export default function Home() {
                   <p>{t("Aún no han llegado cartas esta noche. ¡Sé el primero en escribirle a Santa!")}</p>
                   <button type="button" className="sello-boton" onClick={() => setVista("mesa")}>{t("Escribir mi carta")}</button>
                 </div>
+              ) : cartasFiltradas.length === 0 ? (
+                <p className="py-8 text-center text-sm text-[#e9dcc0] md:col-span-2">{t("Ninguna carta coincide con tu búsqueda.")}</p>
               ) : (
-                cartasRecientes.map((item) => (
+                cartasFiltradas.map((item) => (
                   <FichaCarta
                     key={item.id}
                     carta={item}
@@ -1002,6 +1074,7 @@ export default function Home() {
                 ))
               )}
             </div>
+            </>
           )}
           </div>
         </section>

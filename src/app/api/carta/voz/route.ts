@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { archivo, reclamarVoz, sesion } from "@/lib/buzon";
+import { archivo, reclamarVoz, sesion, vozActiva } from "@/lib/buzon";
 import { sintetizar } from "@/lib/voz-cloud";
 
 const esquema = z.object({ id: z.uuid() }).strict();
@@ -8,6 +8,7 @@ const headers = { "Cache-Control": "private, no-store" };
 const error = (status: number) => NextResponse.json({ error: "Audio no disponible." }, { status, headers });
 
 export async function POST(request: NextRequest) {
+  if (!vozActiva()) return error(404);
   const usuario = sesion(request);
   if (!usuario) return error(404);
   if (!request.headers.get("content-type")?.includes("application/json")) return error(415);

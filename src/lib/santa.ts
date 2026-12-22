@@ -10,11 +10,17 @@ export interface CartaInput {
   carta: string;
 }
 
+/** "ajena": no es una carta para Santa (cuentas, tareas…). "cruel": ofensiva o dañina. */
+export type MotivoRechazo = "ajena" | "cruel";
+
 export interface CartaRecord extends CartaInput {
   sello?: Sello;
   locale?: Locale;
   audio?: boolean;
   guardada?: boolean;
+  /** Carta no apta: Santa responde, pero no se guarda. */
+  rechazada?: boolean;
+  motivo?: MotivoRechazo;
   id: string;
   respuesta: string;
   fecha: string;
@@ -25,26 +31,26 @@ type PlantillaSanta = (input: CartaInput) => string;
 const PLANTILLAS_SANTA: PlantillaSanta[] = [
   ({ nombre, ciudad }) =>
     `¡Jo, jo, jo! Querido/a ${nombre} de ${ciudad}:\n\n` +
-    `Muchas gracias por enviarme tu carta hasta el Polo Norte. Acabo de leerla junto a la chimenea mientras los elfos terminan de envolver los últimos regalos en el taller.\n\n` +
-    `Rodolfo ya está preparando su nariz brillante para iluminar el camino del trineo rumbo a ${ciudad}. Sigue compartiendo alegría y buenos deseos esta Navidad.\n\n` +
+    `Muchas gracias por enviarme tu carta hasta el Polo Norte. Acabo de leerla junto a la chimenea.\n\n` +
+    `Rodolfo ya está preparando su nariz brillante. Sigue compartiendo alegría esta Navidad.\n\n` +
     `Con todo mi cariño,\nSanta Claus`,
 
   ({ nombre, ciudad }) =>
     `¡Hola, ${nombre}! Qué alegría recibir noticias tuyas desde ${ciudad}.\n\n` +
-    `Tu carta llegó volando a nuestro buzón mágico y nos sacó una gran sonrisa a mí y a todos los elfos. Agradezco de corazón tus palabras y tu espíritu navideño.\n\n` +
-    `Ya anoté tu visita en la ruta especial del trineo. ¡Nos vemos muy pronto bajo las estrellas de ${ciudad}!\n\n` +
+    `Tu carta llegó volando a nuestro buzón mágico y nos sacó una gran sonrisa a mí y a los elfos.\n\n` +
+    `Ya anoté tu casa en la ruta del trineo. ¡Feliz Navidad!\n\n` +
     `Un abrazo gigante,\nSanta Claus`,
 
   ({ nombre, ciudad }) =>
     `Querido/a ${nombre} en ${ciudad}:\n\n` +
-    `¡Gracias por escribirme! Aquí en el Polo Norte está nevando suavemente, y los elfos hicieron una pausa con chocolate caliente para celebrar que tu carta llegó a salvo.\n\n` +
-    `Rodolfo y el resto del equipo del trineo están listos para surcar el cielo rumbo a ${ciudad} en Nochebuena. Nunca dejes de creer en la magia de estas fiestas.\n\n` +
+    `¡Gracias por escribirme! Aquí en el Polo Norte los elfos celebraron tu carta con chocolate caliente.\n\n` +
+    `Nunca dejes de creer en la magia de estas fiestas.\n\n` +
     `Con afecto navideño,\nSanta Claus`,
 
   ({ nombre, ciudad }) =>
     `¡Jo, jo, jo! Saludos desde el Polo Norte, ${nombre}:\n\n` +
-    `He recibido tu hermosa carta enviada desde ${ciudad} y quiero darte las gracias por tomarte el tiempo de escribirme. Cada mensaje como el tuyo llena de energía el taller de los elfos.\n\n` +
-    `Prometo revisar los preparativos del trineo junto a Rodolfo para que la magia de la Navidad llegue con fuerza a ${ciudad}.\n\n` +
+    `Recibí tu hermosa carta desde ${ciudad}. Cada mensaje como el tuyo llena de energía el taller.\n\n` +
+    `Rodolfo y yo ya estamos preparando el trineo.\n\n` +
     `¡Feliz Navidad!\nSanta Claus`,
 ];
 
@@ -86,12 +92,15 @@ export function generarRespuesta({ nombre, ciudad, carta }: CartaInput, locale: 
   return replies[indice]({ nombre, ciudad, carta });
 }
 
-/**
- * Respuesta breve y amigable cuando el filtro previo detecta contenido no permitido.
- */
-export function respuestaModeradaSanta(locale: Locale = "es"): string {
-  if (locale === "en-US") {
-    return "Ho, ho, ho! At the North Pole we love kind words and warm wishes. Please send me another letter filled with Christmas spirit!\n\nWith kindness,\nSanta Claus";
+/** Mensaje de cariño cuando una carta no se guarda y no hay respuesta de la IA. */
+export function respuestaModeradaSanta(locale: Locale = "es", motivo: MotivoRechazo = "cruel"): string {
+  if (motivo === "ajena") {
+    return locale === "en-US"
+      ? "That tickled my beard! But it doesn't look like a letter to Santa. Tell me about you: what do you wish for this Christmas, and who would you like to share it with?\n\nI'll be waiting,\nSanta Claus"
+      : "¡Qué cosquillas en la barba! Pero esto no parece una carta para Santa. Mejor cuéntame de ti: ¿qué deseas esta Navidad y con quién te gustaría compartirla?\n\nTe espero,\nSanta Claus";
   }
-  return "¡Jo, jo, jo! En el taller del Polo Norte preferimos las palabras amables y los buenos deseos. ¿Me envías otra carta llena de espíritu navideño?\n\nCon cariño,\nSanta Claus";
+  if (locale === "en-US") {
+    return "Thank you for writing to me. Some days are hard, and I care about you just the same. I'll set this letter aside. If something is hurting you, talk to someone you trust. Will you write me another one full of good wishes?\n\nWith love,\nSanta Claus";
+  }
+  return "Gracias por escribirme. Hay días difíciles y te quiero igual. Dejaré esta carta a un lado. Si algo te duele, habla con alguien de confianza. ¿Me escribes otra llena de buenos deseos?\n\nCon cariño,\nSanta Claus";
 }

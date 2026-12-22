@@ -58,6 +58,17 @@ export function moderar(...textos: string[]): string | null {
   return null;
 }
 
+// Respaldo sin IA: cuentas y consultas evidentes que no son una carta.
+const NUMERO = "(?:\\d+|un|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|one|two|three|four|five|six|seven|eight|nine|ten)";
+const CUENTA = new RegExp(`(?<!\\p{L})${NUMERO}\\s*(?:[+*/x×÷=-]|mas|menos|por|entre|plus|minus|times|divided by)\\s*${NUMERO}(?!\\p{L})`, "iu");
+const CONSULTA = /^[\s¿¡]*(cuanto (es|son)|cual es la capital|resuelve|traduce|calcula|how much is|what is \d|what is the capital|solve|translate|calculate)(?!\p{L})/iu;
+
+/** Detecta sin IA los mensajes breves que solo piden resolver algo. */
+export function esAjena(carta: string) {
+  const texto = carta.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "");
+  return texto.length < 120 && (CONSULTA.test(texto) || (CUENTA.test(texto) && texto.length < 50));
+}
+
 /* ---- Límite de envíos por IP: 3 cartas cada 5 minutos (ventana deslizante en memoria, por instancia) ---- */
 
 export const VENTANA_MS = 5 * 60 * 1000;

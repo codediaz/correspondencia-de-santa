@@ -1,9 +1,10 @@
 import { preferredLocale, translate } from "@/lib/locale";
 import { type NextRequest, NextResponse } from "next/server";
-import { generarRespuestaConGemini } from "@/lib/gemini";
-import { generarRespuesta, type CartaRecord } from "@/lib/santa";
-import { guardar, nube, recientes, reservar, sesion } from "@/lib/buzon";
-import { esquemaCarta, ipCliente, limitar, moderar } from "@/lib/seguridad";
+import { atenderCarta } from "@/lib/gemini";
+import { pulirCarta, pulirNombre } from "@/lib/redaccion";
+import { generarRespuesta, respuestaModeradaSanta, type CartaRecord } from "@/lib/santa";
+import { guardar, nube, recientes, reservar, sesion, vozActiva } from "@/lib/buzon";
+import { esquemaCarta, ipCliente, esAjena, limitar, moderar } from "@/lib/seguridad";
 
 const MAX_BYTES_CUERPO = 8 * 1024;
 
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
   const headers = { "Cache-Control": "private, no-store" };
   try {
     const cartas = usuario ? await recientes(usuario.propietario) : [];
-    return NextResponse.json({ cartas }, { headers });
+    return NextResponse.json({ cartas, voz: vozActiva() }, { headers });
   } catch {
     return NextResponse.json({ error: "Buzón no disponible" }, { status: 503, headers });
   }
@@ -81,7 +82,10 @@ export async function POST(request: NextRequest) {
 
   async function* eventos() {
     yield { inicio: registro, ...cupo };
-    let disponible = !moderar(nombre, ciudad, carta);
+    const conGemini = process.env.SANTA_TEXT === "gemini";
+    // Sin IA decide el filtro de palabras. Con IA decide el contexto ("Rob" es un nombre, no un robo).
+    const sospecha = moderar(nombre, ciudad, carta) ? "cruel" : esAjena(carta) ? "ajena" : undefined;
+    let disponible = conGemini || !sospecha;
     if (disponible) {
       try {
         disponible = await reservar();
@@ -91,27 +95,35 @@ export async function POST(request: NextRequest) {
       }
     }
     if (request.signal.aborted) return;
-    if (disponible && process.env.SANTA_TEXT === "gemini") {
-      for await (const parte of generarRespuestaConGemini({ nombre, ciudad, carta }, locale, request.signal)) {
-        registro.respuesta = parte.local ?? registro.respuesta + parte.delta;
-        yield parte;
-      }
+    const atendida = disponible && conGemini ? await atenderCarta({ nombre, ciudad, carta }, locale, request.signal) : null;
+    if (request.signal.aborted) return;
+    if (atendida) {
+      Object.assign(registro, atendida);
+      yield { respuesta: registro.respuesta };
     } else {
-      registro.respuesta = generarRespuesta(registro, locale);
+      Object.assign(registro, { nombre: pulirNombre(nombre), ciudad: pulirNombre(ciudad), carta: pulirCarta(carta) });
+      registro.motivo = sospecha;
+      registro.respuesta = sospecha ? respuestaModeradaSanta(locale, sospecha) : generarRespuesta(registro, locale);
       yield { local: registro.respuesta };
     }
-    if (request.signal.aborted || !registro.respuesta) return;
-    if (disponible) {
+    registro.rechazada = Boolean(registro.motivo);
+    if (disponible && !registro.rechazada) {
       try {
-        registro.audio = Boolean(nube());
-        await guardar(usuario.propietario, { ...registro, guardada: true });
+        registro.audio = vozActiva() && Boolean(nube());
+        const postal: CartaRecord = { ...registro, guardada: true };
+        delete postal.rechazada;
+        delete postal.motivo;
+        await guardar(usuario.propietario, postal);
         registro.guardada = true;
       } catch {
         console.warn("[Santa] No se pudo guardar la carta.");
         registro.audio = false;
       }
     }
-    yield { fin: true, audio: registro.audio, guardada: registro.guardada };
+    yield {
+      fin: true, audio: registro.audio, guardada: registro.guardada, rechazada: registro.rechazada, motivo: registro.motivo,
+      textos: { nombre: registro.nombre, ciudad: registro.ciudad, carta: registro.carta },
+    };
   }
 
   const flujo = eventos();

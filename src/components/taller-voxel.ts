@@ -2394,6 +2394,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   let inicio = 0;
   let enViaje = false;
   let inicioPliegue = 0;
+  let inicioConsejo = 0;
   let alRecibir: (() => void) | undefined;
   function confirmarRecepcion() {
     alRecibir?.();
@@ -2698,11 +2699,45 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         brazo.rotation.x=-1.25;
         brazo.rotation.z=i===0?.18:-.18;
       });
-      const risa=lectura?Math.min(gesto,Math.max(0,reloj-5.1)):t-4.24;
+      const consejo=!lectura && !!game?.dataset.consejo;
+      const risa=consejo?9:lectura?Math.min(gesto,Math.max(0,reloj-5.1)):t-4.24;
       santa.cabeza.rotation.x=.15-Math.sin(suavizar(risa,0,1.65)*Math.PI)*.27
         + (risa<1.5?Math.sin(risa*17)*.075:0);
       santa.cuerpo.position.y+=risa<1.5?Math.abs(Math.sin(risa*10))*.047:0;
     }
+    // Carta no apta: Santa la deja a un lado. Si es ajena, ríe con una mano tras la nuca; si es cruel, se pone serio.
+    const aconsejar=cartaAbierta.visible && !lectura && !!game?.dataset.consejo;
+    if(!aconsejar) inicioConsejo=0;
+    else if(!inicioConsejo) inicioConsejo=ahora;
+    const apartar=aconsejar?(alternar?1:suavizar((ahora-inicioConsejo)/1000,.5,2)):0;
+    cartaAbierta.position.set(.98*apartar,1.3-.75*apartar,.61-.2*apartar);
+    cartaAbierta.rotation.set(-.14-.25*apartar,0,-.3*apartar);
+    cartaAbierta.scale.y=1-.3*apartar;
+    if(aconsejar){
+      cartaAbierta.scale.x=1-.3*apartar;
+      brillo.visible=false;
+      const L=T.MathUtils.lerp;
+      if(game?.dataset.consejo==="ajena"){
+        // Carcajada: cabeza y cuerpo hacia atrás, una mano tras la nuca y la otra en la barriga.
+        const carcajada=Math.sin(ambiente*13)*(.6+.4*Math.sin(ambiente*1.7));
+        santa.brazos[0].rotation.x=L(-1.25,-.85+carcajada*.06,apartar);
+        santa.brazos[0].rotation.z=L(.18,.55,apartar);
+        santa.brazos[1].rotation.x=L(-1.25,-3.45+carcajada*.08,apartar);
+        santa.brazos[1].rotation.z=L(-.18,-.12,apartar);
+        santa.cabeza.rotation.x=L(.1,-.24+carcajada*.06,apartar);
+        santa.cabeza.rotation.z=.07*apartar;
+        santa.cuerpo.position.y+=Math.abs(carcajada)*.04*apartar;
+      }else{
+        // Serio: brazos firmes junto al cuerpo y un "no" lento con la cabeza.
+        santa.brazos.forEach((brazo,i)=>{
+          brazo.rotation.x=L(-1.25,-.12,apartar);
+          brazo.rotation.z=L(i?-.18:.18,i?.2:-.2,apartar);
+        });
+        santa.cabeza.rotation.x=L(.1,.17,apartar);
+        santa.cabeza.rotation.y=Math.sin(ambiente*1.8)*.2*apartar;
+        santa.cabeza.rotation.z=0;
+      }
+    }else santa.cabeza.rotation.z=0;
     const posado=cartaAbierta.visible || lectura>0;
     if(posado){
       posa.pos.copy(santa.raiz.position); posa.ry=santa.raiz.rotation.y; posa.cy=santa.cuerpo.position.y;
@@ -2858,7 +2893,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       p.material.opacity = .55 * (1 - k);
     });
     animarMundo(ambiente);
-    chispasEntrega.visible = enViaje && entrega >= 1 && !alternar;
+    chispasEntrega.visible = !aconsejar && enViaje && entrega >= 1 && !alternar;
     if (chispasEntrega.visible) {
       const centro = cartaAbierta.getWorldPosition(new T.Vector3());
       santa.cabeza.rotation.x = .25 + Math.sin(ambiente * 6) * .04;

@@ -145,5 +145,12 @@
   "¿Qué habrá dentro?": "What’s inside?",
   "* Máximo 20 caracteres": "* Up to 20 characters",
   "* Máximo 30 caracteres": "* Up to 30 characters",
-  "* Máximo 500 caracteres": "* Up to 500 characters"
+  "* Máximo 500 caracteres": "* Up to 500 characters",
+  "Esta carta no se guardó. Aquí tienes una hoja nueva.": "This letter wasn’t saved. Here’s a fresh sheet of paper.",
+  "Escribir una carta de buenos deseos": "Write a letter full of good wishes",
+  "Usar mi ubicación": "Use my location",
+  "* Sin ubicación. Escribe tu ciudad": "* No location. Type your city",
+  "Buscar entre mis cartas": "Search my letters",
+  "Nombre, ciudad, fecha o mensaje": "Name, city, date, or message",
+  "Ninguna carta coincide con tu búsqueda.": "No letters match your search."
 }

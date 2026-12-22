@@ -25,10 +25,13 @@ export function sesion(request: NextRequest, crear = false) {
   };
 }
 
+/** Lectura en voz alta (nube y dispositivo). Apagada salvo SANTA_VOICE=on. */
+export const vozActiva = () => process.env.SANTA_VOICE === "on";
+
 export function nube() {
   if (process.env.SANTA_STORAGE !== "firestore") return null;
   const projectId = process.env.GOOGLE_CLOUD_PROJECT;
-  if (!projectId || !process.env.SANTA_BUCKET) throw new Error("Configuración de nube incompleta");
+  if (!projectId || (vozActiva() && !process.env.SANTA_BUCKET)) throw new Error("Configuración de nube incompleta");
   return firestore ??= new Firestore({ projectId, preferRest: true });
 }
 

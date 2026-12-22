@@ -16,6 +16,7 @@ const carta = { nombre: "Ana", ciudad: "Villa", carta: "Me gusta pintar", sello:
 
 process.env.SANTA_STORAGE = "memory";
 process.env.SANTA_TEXT = "local";
+process.env.SANTA_VOICE = "on";
 process.env.SANTA_DAILY_LIMIT = "100";
 process.env.SANTA_VOICE_ES = "es-US-Standard-B";
 process.env.SANTA_VOICE_EN = "en-US-Standard-D";
@@ -109,6 +110,88 @@ test("simulación de Firestore, Cloud TTS y Storage con reserva y MP3 privado", 
   tts.mock.mockImplementation(async () => { throw { response: { status: 429 } }; });
   const segundo = (await otra.json()).carta.id;
   assert.equal((await voz(req({ id: segundo }, cookieDe(otra)))).status, 429);
+});
+
+test("sin voz, Firestore guarda la carta sin exigir bucket", async t => {
+  const previo = { ...process.env };
+  t.after(() => Object.assign(process.env, previo));
+  Object.assign(process.env, { SANTA_STORAGE: "firestore", GOOGLE_CLOUD_PROJECT: "demo-santa", SANTA_VOICE: "off", SANTA_DAILY_LIMIT: "100" });
+  delete process.env.SANTA_BUCKET;
+  t.mock.method(Firestore.prototype, "runTransaction", async () => true);
+  const crear = t.mock.method(DocumentReference.prototype, "create", async () => {});
+  const res = await POST(req(carta));
+  const { carta: postal } = await res.json();
+  assert.equal(postal.guardada, true);
+  assert.equal(postal.audio, false);
+  assert.equal(crear.mock.callCount(), 1);
+  assert.equal((await voz(req({ id: postal.id }, cookieDe(res)))).status, 404);
+});
+
+test("respuestas de Santa de 300 caracteres como máximo", () => {
+  const { recortarRespuesta } = load("../src/lib/gemini.ts");
+  const { generarRespuesta } = load("../src/lib/santa.ts");
+  assert.equal(recortarRespuesta(" Hola, Ana. "), "Hola, Ana.");
+  const larga = recortarRespuesta("Una frase amable para Ana. ".repeat(20));
+  assert.ok(larga.length <= 300 && larga.endsWith("Ana."));
+  assert.ok(recortarRespuesta("palabra ".repeat(60)).length <= 300);
+  for (const locale of ["es", "en-US"]) for (let i = 0; i < 4; i++) {
+    const texto = generarRespuesta({ nombre: "N".repeat(20), ciudad: "C".repeat(30), carta: "x".repeat(5 + i) }, locale);
+    assert.ok(texto.length <= 300, `${locale} ${i}: ${texto.length}`);
+  }
+});
+
+test("cartas no aptas: Santa responde y no se guardan; las demás se corrigen", async t => {
+  const previo = { ...process.env };
+  t.after(() => { for (const k in process.env) if (!(k in previo)) delete process.env[k]; Object.assign(process.env, previo); });
+  Object.assign(process.env, { SANTA_STORAGE: "memory", SANTA_VOICE: "off", SANTA_DAILY_LIMIT: "100" });
+  const enviar = async datos => {
+    const res = await POST(req({ ...carta, ...datos }));
+    const guardadas = (await (await GET(req(undefined, cookieDe(res)))).json()).cartas;
+    return { ...(await res.json()).carta, guardadas };
+  };
+  // Modo local
+  let r = await enviar({ carta: "Eres un idiota" });
+  assert.ok(r.rechazada && !r.guardada && r.guardadas.length === 0);
+  assert.match(r.respuesta, /a un lado.*buenos deseos/s);
+  r = await enviar({ nombre: "ana de la cruz", ciudad: "QUITO", carta: "QUERIDO SANTA. QUIERO UN TREN" });
+  assert.deepEqual([r.nombre, r.ciudad, r.carta], ["Ana de la Cruz", "Quito", "Querido Santa. Quiero un tren."]);
+  assert.equal(r.guardadas[0].carta, r.carta);
+  for (const texto of ["cuanto es 2 mas dos", "¿Cuánto es 5 x 3?", "2 + 2 ="]) {
+    r = await enviar({ carta: texto });
+    assert.ok(r.motivo === "ajena" && r.guardadas.length === 0, texto);
+  }
+  for (const texto of ["Quiero 2 muñecas y una pelota", "Tengo dos hermanos. ¿Cuántos renos tienes?", "Somos cuatro por mi casa: mamá, papá, mi hermano y yo"]) {
+    assert.ok((await enviar({ carta: texto })).guardada, texto);
+  }
+  // Gemini simulado
+  Object.assign(process.env, { SANTA_TEXT: "gemini", GEMINI_API_KEY: "prueba" });
+  let cuerpo;
+  t.mock.method(globalThis, "fetch", async () => Response.json(cuerpo));
+  const dice = datos => { cuerpo = { candidates: [{ content: { parts: [{ text: JSON.stringify(datos) }] }, finishReason: "STOP" }] }; };
+  dice({ tipo: "carta", carta: "Hola, Santa: quiero una bici.", ciudad: "Bogotá", respuesta: "¡Hola, Rob!" });
+  r = await enviar({ nombre: "rob", ciudad: "bogota", carta: "ola santa kiero una vici" });
+  assert.deepEqual([r.nombre, r.ciudad, r.carta, r.guardadas.length], ["Rob", "Bogotá", "Hola, Santa: quiero una bici.", 1]);
+  dice({ tipo: "carta", carta: "Un texto inventado que no tiene nada que ver.", ciudad: "Villa", respuesta: "¡Hola!" });
+  assert.equal((await enviar({})).carta, "Me gusta pintar.");
+  dice({ tipo: "cruel", carta: "", ciudad: "Villa", respuesta: "Ana, te quiero igual." });
+  r = await enviar({ carta: "Una carta cruel" });
+  assert.ok(r.rechazada && !r.guardada && r.guardadas.length === 0);
+  assert.equal(r.respuesta, "Ana, te quiero igual.");
+  assert.equal(r.motivo, "cruel");
+  cuerpo = { promptFeedback: { blockReason: "PROHIBITED_CONTENT" } };
+  r = await enviar({});
+  assert.ok(r.rechazada && r.guardadas.length === 0);
+  for (const l of ["es", "en-US"]) for (const m of ["ajena", "cruel"]) assert.ok(load("../src/lib/santa.ts").respuestaModeradaSanta(l, m).length <= 300);
+});
+
+test("la ubicación se convierte en ciudad", async () => {
+  const { POST: ubicar } = load("../src/app/api/ubicacion/route.ts");
+  const pedir = datos => ubicar(new Request("https://example.org", { method: "POST", body: JSON.stringify(datos) }));
+  for (const [lat, lon, ciudad] of [[4.75, -74.09, "Bogotá"], [6.2, -75.57, "Medellín"], [19.36, -99.16, "Coyoacán"], [40.42, -3.68, "Madrid"]]) {
+    assert.equal((await (await pedir({ lat, lon })).json()).ciudad, ciudad);
+  }
+  assert.equal((await pedir({ lat: 0, lon: -140 })).status, 404);
+  assert.equal((await pedir({ lat: 200, lon: 0 })).status, 400);
 });
 
 test("limpieza por lotes limitada a cartas vencidas", async () => {
