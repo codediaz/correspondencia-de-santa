@@ -333,7 +333,8 @@ export default function Home() {
     try {
       const { coords } = await new Promise<GeolocationPosition>((resolve, reject) => {
         if (!navigator.geolocation) return reject(new Error("Sin geolocalización"));
-        navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000, maximumAge: 600000 });
+        // Para saber la ciudad basta una posición aproximada y reciente (hasta 24 h): evita esperar una nueva.
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: false, timeout: 8000, maximumAge: 86400000 });
       });
       const res = await fetch("/api/ubicacion", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -769,7 +770,7 @@ export default function Home() {
                 <div className="cabecera-hoja">
                   <div className="renglones-datos">
                     <Input label={t("Tu nombre")} name="nombre" value={nombre} onChange={v => escribirCampo("nombre", v, setNombre)} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre && t(errores.nombre)} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
-                    <Input label={t("Tu ciudad")} name="ciudad" trailingAddon={
+                    <Input label={t("Tu ciudad")} name="ciudad" placeholder={ubicando ? t("Buscando…") : undefined} trailingAddon={
                       <button type="button" className="boton-ubicacion" onClick={usarUbicacion} disabled={ubicando} aria-busy={ubicando}
                         title={t("Usar mi ubicación")} aria-label={t("Usar mi ubicación")}>
                         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
