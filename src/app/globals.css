@@ -1152,11 +1152,36 @@ html {background:#162238}
 }
 
 #escribir .hoja-carta[data-etapa] .renglones-datos {grid-template-columns:minmax(0,1fr);gap:.65rem}
-.paso-papel small,.localizar,.paso-papel button {font:700 .78rem system-ui;color:#87412b}
-.paso-papel button {float:right}
+.paso-papel small,.paso-papel button {font:700 .78rem system-ui;color:#87412b}
+.paso-papel > button {float:right}
 .paso-papel h3 {font:700 clamp(1rem,2.6vw,1.4rem)/1.12 Georgia;color:#822228;margin-top:.28rem}
 .nota-mapa {font: .85rem/1.4 system-ui;overflow-wrap:anywhere}
-.localizar {text-align:left}
+/* Píldora de papel con filo dorado */
+/* Paso 2: la opción automática va junto al título, antes de los campos */
+[data-etapa="2"] .titulo-paso {clear:right;display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.28rem}
+[data-etapa="2"] .titulo-paso h3 {min-width:0;margin:0}
+@media(max-width:639px) and (orientation:portrait){
+  [data-etapa="2"] .titulo-paso {flex-direction:column;align-items:flex-start}
+}
+.localizar {display:inline-flex;align-items:center;flex:none;white-space:nowrap;gap:.4rem;min-height:2.4rem;padding:.35rem .95rem .35rem .7rem;border:1px solid #c59b27;border-radius:999px;
+  background:linear-gradient(#fffaeb,#f8e6b8);box-shadow:0 2px 5px #5c3a1826,inset 0 1px #fff;cursor:pointer;transition:background-color .2s,border-color .2s,box-shadow .2s,transform .2s}
+.localizar svg {flex:none;width:1.15rem;height:1.15rem;fill:#b3262f}
+.localizar:hover:enabled {border-color:#a67a12;background:linear-gradient(#fffdf4,#ffe9a9);box-shadow:0 4px 11px #8a5a1c40,inset 0 1px #fff;transform:translateY(-1px)}
+.localizar:active:enabled {transform:none;box-shadow:inset 0 2px 4px #8a5a1c33}
+.localizar:focus-visible {outline:2px solid #8b1e24;outline-offset:2px}
+.localizar:disabled {cursor:progress}
+.nota-ubicacion {margin-top:.4rem;font:.82rem/1.35 system-ui;color:#6b543c}
+.entrada-origen[data-buscando] {position:relative;overflow:hidden;border-color:#c59b27}
+.entrada-origen[data-buscando]::after {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,#ffd98a80 50%,transparent 70%)}
+.entrada-origen[data-buscando] input::placeholder {color:#87652f;font-style:italic}
+@media(prefers-reduced-motion:no-preference){
+  .localizar .girando {animation:gira .8s linear infinite}
+  .entrada-origen[data-buscando]::after {animation:brillo-campo 1.4s ease-in-out infinite}
+  .campo-origen + .campo-origen .entrada-origen[data-buscando]::after {animation-delay:.15s}
+}
+@media(prefers-reduced-motion:reduce){.localizar {transition:none}.localizar:hover:enabled {transform:none}}
+@keyframes gira {to {transform:rotate(1turn)}}
+@keyframes brillo-campo {from {transform:translateX(-100%)} to {transform:translateX(100%)}}
 @media(prefers-reduced-motion:no-preference){
   .renglones-datos {animation:subir-papel .45s both}
   @keyframes subir-papel {from {opacity:0;transform:translateY(1rem)}}
@@ -1435,7 +1460,7 @@ body>.globo-origen {
   #escribir .hoja-carta[data-etapa="3"] .renglones-datos {display:flex;align-items:baseline;gap:1rem;padding-right:6.6rem}
   [data-etapa="3"] .paso-papel {display:flex;align-items:baseline;gap:.8rem;flex:1}
   [data-etapa="3"] .paso-papel h3 {margin:0;font-size:1.05rem}
-  [data-etapa="3"] .paso-papel button {order:1;margin-left:auto}
+  [data-etapa="3"] .paso-papel > button {order:1;margin-left:auto}
   #escribir .hoja-carta[data-etapa="3"] .estampilla-hoja {position:absolute;top:.55rem;right:.85rem;--ancho:3.1rem;margin:0}
   #escribir .hoja-carta[data-etapa="3"] .mt-6 {grid-area:2/1/3/3;margin:.35rem 7.4rem 0 .85rem}
   #escribir .hoja-carta[data-etapa="3"] .sugerencias-hoja {grid-area:3/2}
@@ -1456,8 +1481,10 @@ body>.globo-origen {
 /* Móvil apaisado, paso 2: «← Atrás» centrado sobre el globo. */
 @media screen and (orientation:landscape) and (max-height:520px) {
   #escribir [data-etapa="2"] .renglones-datos {animation:none}
-  #escribir [data-etapa="2"] .paso-papel button {position:absolute;z-index:1;top:0;right:0;width:min(35%,51dvh);min-height:2rem;text-align:center;float:none}
+  #escribir [data-etapa="2"] .paso-papel > button {position:absolute;z-index:1;top:0;right:0;width:min(35%,51dvh);min-height:2rem;text-align:center;float:none}
   #escribir [data-etapa="2"] .globo-origen {margin:1.6rem 0 0}
+  .localizar {min-height:2.1rem;padding-block:.2rem}
+  .nota-ubicacion {margin-top:.2rem;font-size:.74rem;line-height:1.25}
 }
 @media screen and (orientation:landscape) and (max-height:520px) and (max-width:620px) {
   #escribir .hoja-carta[data-etapa="3"] :is(.renglones-datos,.paso-papel) {gap:.5rem;white-space:nowrap}

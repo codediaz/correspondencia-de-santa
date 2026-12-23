@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "../globals.css";
 import { routeLocale } from "@/lib/request-locale";
 import { LanguageProvider } from "@/components/language";
+import { AvisoCookies } from "@/components/aviso-cookies";
 
 const titulo = "Cartas a Santa";
 const descripcion =
@@ -52,7 +53,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
       className="h-full antialiased"
     >
       {/* Algunas extensiones (p. ej. ColorZilla) añaden atributos al <body> antes de hidratar. */}
-      <body suppressHydrationWarning className="min-h-full flex flex-col"><LanguageProvider initial={locale}>{children}</LanguageProvider></body>
+      <body suppressHydrationWarning className="min-h-full flex flex-col"><LanguageProvider initial={locale}>{children}<AvisoCookies /></LanguageProvider></body>
     </html>
   );
 }

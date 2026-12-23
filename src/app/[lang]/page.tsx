@@ -8,6 +8,7 @@ import { useMemo, useEffect, useRef, useState, type FormEvent } from "react";
 import { TallerPolar, type TallerPolarHandle } from "@/components/taller-polar";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Bandera } from "@/components/bandera";
+import { RiLoader4Line, RiMapPin2Fill } from "@remixicon/react";
 import { Input } from "@/components/base/input/input";
 import { MedallaSanta } from "@/components/retratos-polares";
 import { SelloPostal } from "@/components/sello-postal";
@@ -484,12 +485,26 @@ export default function Home() {
 
   // Completa el país y la ciudad con la ubicación del navegador. Solo se envían coordenadas redondeadas (~1 km) y no se guardan.
   const [ubicando, setUbicando] = useState(false);
+  const [sinUbicacion, setSinUbicacion] = useState(false);
+  const busquedaUbicacion = useRef<AbortController | null>(null);
+  function cancelarUbicacion() {
+    busquedaUbicacion.current?.abort();
+    busquedaUbicacion.current = null;
+    setUbicando(false);
+  }
   async function usarUbicacion() {
     if (ubicando) return;
+    const control = busquedaUbicacion.current = new AbortController();
+    // Hay navegadores que no responden si se ignora el permiso: la búsqueda completa tiene un límite.
+    const limite = window.setTimeout(() => control.abort("plazo"), 25000);
     setUbicando(true);
+    setSinUbicacion(false);
     limpiarError("ciudad");
     try {
+      // Con una posición ya conocida la respuesta es inmediata: se deja ver el globo buscando un instante.
+      const visible = new Promise(resolve => setTimeout(resolve, 900));
       const { coords } = await new Promise<GeolocationPosition>((resolve, reject) => {
+        control.signal.addEventListener("abort", () => reject(new Error("Búsqueda interrumpida")));
         if (!navigator.geolocation) return reject(new Error("Sin geolocalización"));
         // Para saber la ciudad basta una posición aproximada y reciente (hasta 24 h): evita esperar una nueva.
         navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: false, timeout: 8000, maximumAge: 86400000 });
@@ -497,17 +512,21 @@ export default function Home() {
       const res = await fetch("/api/ubicacion", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lat: Number(coords.latitude.toFixed(2)), lon: Number(coords.longitude.toFixed(2)) }),
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.any([control.signal, AbortSignal.timeout(10000)]),
       });
       if (!res.ok) throw new Error("Ciudad no encontrada");
       const datos = (await res.json()) as { ciudad: string; pais: string };
+      await visible;
+      if (control.signal.aborted) throw new Error("Búsqueda interrumpida");
       setBuscaPais("");
       setCodigo(datos.pais);
       setCiudad(datos.ciudad.slice(0, LIMITES.ciudad));
     } catch {
-      setErrores(prev => ({ ...prev, ciudad: "* Sin ubicación. Escribe tu ciudad" }));
+      // Si la persona la canceló (escribiendo o cambiando de paso) no hay nada que avisar.
+      if (busquedaUbicacion.current === control) setSinUbicacion(true);
     } finally {
-      setUbicando(false);
+      clearTimeout(limite);
+      if (busquedaUbicacion.current === control) cancelarUbicacion();
     }
   }
 
@@ -725,7 +744,7 @@ export default function Home() {
       setEtapa(2);
       return;
     }
-    if(etapa===2){setEtapa(3);return;}
+    if(etapa===2){cancelarUbicacion();setSinUbicacion(false);setEtapa(3);return;}
     if(carta.trim().length<5){setErrores({carta:"* Escribe un poquito más para Santa"});return;}
 
     const inicio = relojEnvio();
@@ -1023,8 +1042,15 @@ export default function Home() {
                   <div className="renglones-datos">
                     <div className="paso-papel" aria-live="polite">
                       <small>{locale==="es"?`Paso ${etapa} de 3`:`Step ${etapa} of 3`}</small>
-                      {etapa>1 && <button type="button" onClick={()=>{setError(null);setEtapa(etapa-1)}}>{locale==="es"?"← Atrás":"← Back"}</button>}
-                      <h3>{(locale==="es"?["¿Quién escribe?","¿Desde dónde viaja?","Tu carta para Santa"]:["Who is writing?","Where is it traveling from?","Your letter to Santa"])[etapa-1]}</h3>
+                      {etapa>1 && <button type="button" onClick={()=>{setError(null);cancelarUbicacion();setEtapa(etapa-1)}}>{locale==="es"?"← Atrás":"← Back"}</button>}
+                      <div className="titulo-paso">
+                        <h3>{(locale==="es"?["¿Quién escribe?","¿Desde dónde viaja?","Tu carta para Santa"]:["Who is writing?","Where is it traveling from?","Your letter to Santa"])[etapa-1]}</h3>
+                        {etapa===2 && <button type="button" className="localizar" disabled={ubicando} onClick={usarUbicacion}>
+                          {ubicando ? <RiLoader4Line aria-hidden="true" className="girando" /> : <RiMapPin2Fill aria-hidden="true" />}
+                          {ubicando ? t("Localizando…") : t("Usar mi ubicación")}
+                        </button>}
+                      </div>
+                      {etapa===2 && sinUbicacion && <p className="nota-ubicacion">{t("No pudimos ver tu ubicación. Elige tu país y tu ciudad a mano.")}</p>}
                     </div>
                     {etapa===1 && <>
                     <Input label={t("Tu nombre")} name="nombre" maxLength={40} value={nombre} onChange={v => escribirCampo("nombre", v, setNombre)} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre && t(errores.nombre)} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
@@ -1034,8 +1060,10 @@ export default function Home() {
                     {etapa===2 && <>
                       <Autocompletar campo="pais" etiqueta={locale === "es" ? "País" : "Country"}
                         ayuda={locale === "es" ? "Escribe tu país" : "Type your country"}
-                        valor={origen?.nombre ?? buscaPais} opciones={opciones} codigo={codigo}
+                        valor={origen?.nombre ?? buscaPais} opciones={opciones} codigo={codigo} buscando={ubicando}
                         cambiar={valor => {
+                          cancelarUbicacion();
+                          setSinUbicacion(false);
                           const id = opciones.find(p => normalizar(p.nombre) === normalizar(valor))?.id ?? "";
                           setBuscaPais(valor);
                           if (id !== codigo) { setCodigo(id); setCiudad(""); }
@@ -1043,13 +1071,13 @@ export default function Home() {
                         }} />
                       <Autocompletar key={codigo} campo="ciudad" etiqueta={t("Tu ciudad")} valor={ciudad}
                         ayuda={locale === "es" ? "Escribe tu ciudad" : "Type your city"}
-                        opciones={ciudades} cambiar={valor => escribirCampo("ciudad", valor, setCiudad)} />
-                      <button type="button" className="localizar" disabled={ubicando} onClick={usarUbicacion}>⌖ {ubicando?t("Buscando…"):t("Usar mi ubicación")}</button>
+                        opciones={ciudades} buscando={ubicando}
+                        cambiar={valor => { cancelarUbicacion(); setSinUbicacion(false); escribirCampo("ciudad", valor, setCiudad); }} />
                       {errores.ciudad && <p role="alert" className="aviso-linea">{t(errores.ciudad)}</p>}
                     </>}
                   </div>
                   {etapa === 2 && vista === "mesa" && (
-                    <GloboOrigen destino={codigo ? coordenadas(codigo, ciudad) : null} />
+                    <GloboOrigen destino={codigo ? coordenadas(codigo, ciudad) : null} buscando={ubicando} />
                   )}
                   {etapa === 3 && <EstampillaPostal sello={sello} pais={codigo} className="estampilla-hoja" />}
                 </div>

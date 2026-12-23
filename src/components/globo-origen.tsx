@@ -51,6 +51,25 @@ function montarGlobo(canvas: HTMLCanvasElement) {
     color: 0xffdd84, transparent: true, opacity: .8, depthWrite: false,
   }));
   mundo.add(arco);
+  // Ondas de luz que recorren la superficie mientras se busca la ubicación, y una sobre el pin al encontrarla.
+  const aro = new T.TorusGeometry(1, .03, 6, 56), frente = new T.Vector3(0, 0, 1);
+  const ondas = [0, 1].map(() => {
+    const malla = new T.Mesh(aro, new T.MeshBasicMaterial({ color: 0xffc83d, transparent: true, depthWrite: false }));
+    malla.visible = false;
+    mundo.add(malla);
+    return { malla, centro: new T.Vector3(), edad: 1 };
+  });
+  function lanzar(onda: (typeof ondas)[number], centro: T.Vector3) {
+    onda.centro.copy(centro).normalize();
+    onda.malla.quaternion.setFromUnitVectors(frente, onda.centro);
+    onda.edad = 0;
+  }
+  /** Un punto cualquiera de la cara visible, en coordenadas del planeta. */
+  function puntoVisible() {
+    inclinacion.updateMatrixWorld(true);
+    return mundo.worldToLocal(new T.Vector3((Math.random() - .5) * 1.5, (Math.random() - .5) * 1.3, 1.5));
+  }
+  let buscando = false, velocidad = .15, espera = 0, ritmo = 4.8;
   let giro = .55, altura = .29, automatico = true;
   let arrastre: { x: number; y: number } | null = null;
   function localizar(destino: Destino) {
@@ -68,8 +87,22 @@ function montarGlobo(canvas: HTMLCanvasElement) {
     arco.geometry.dispose();
     arco.geometry = new T.TubeGeometry(ruta, 48, .017, 5, false);
   }
+  let previo: Destino = null;
+  function buscar(activo: boolean, destino: Destino) {
+    // Si la búsqueda falla se vuelve al destino que ya había, sin celebrarlo.
+    const encontrado = buscando && !activo && !!destino && (destino.lat !== previo?.lat || destino.lng !== previo?.lng);
+    if (!buscando) previo = destino;
+    buscando = activo;
+    localizar(activo ? null : destino);
+    // Al salir de la búsqueda el globo viaja más despacio hasta el pin.
+    ritmo = encontrado ? 2.4 : 4.8;
+    if (activo) { espera = 0; altura = .29; }
+    else for (const o of ondas) o.edad = 1;
+    if (encontrado && !reducir.matches) lanzar(ondas[0], origen.position);
+  }
   function girar(dx: number, dy: number) {
     automatico = false;
+    ritmo = 4.8;
     giro += dx;
     altura = T.MathUtils.clamp(altura + dy, -1.35, 1.35);
   }
@@ -92,11 +125,27 @@ function montarGlobo(canvas: HTMLCanvasElement) {
   };
   let anterior = performance.now();
   renderer.setAnimationLoop(ahora => {
-    const dt = Math.min(.1, (ahora - anterior) / 1000);
+    // El primer fotograma puede llevar una hora anterior al montaje: sin tope inferior, el globo saldría disparado.
+    const dt = Math.min(.1, Math.max(0, (ahora - anterior) / 1000));
     anterior = ahora;
     const onda = reducir.matches ? 0 : Math.sin(ahora * .004);
-    if (automatico && !reducir.matches) giro += .15 * dt;
-    const paso = reducir.matches ? 1 : 1 - Math.exp(-dt * (arrastre ? 18 : 4.8));
+    velocidad += ((buscando ? 1.15 : .15) - velocidad) * (1 - Math.exp(-dt * 3));
+    if (automatico && !reducir.matches) giro += velocidad * dt;
+    espera -= dt;
+    if (buscando && !reducir.matches && espera <= 0) {
+      const libre = ondas.find(o => o.edad >= 1);
+      if (libre) { lanzar(libre, puntoVisible()); espera = .75; }
+    }
+    for (const o of ondas) {
+      o.edad = Math.min(1, o.edad + dt / 1.5);
+      o.malla.visible = o.edad < 1;
+      // Círculo que se abre sobre la esfera: el radio crece y el plano se hunde siguiendo la curvatura.
+      const angulo = .06 + .72 * (1 - (1 - o.edad) ** 2);
+      o.malla.position.copy(o.centro).multiplyScalar(2.1 * Math.cos(angulo));
+      o.malla.scale.setScalar(2.1 * Math.sin(angulo));
+      o.malla.material.opacity = .95 * (1 - o.edad);
+    }
+    const paso = reducir.matches ? 1 : 1 - Math.exp(-dt * (arrastre ? 18 : ritmo));
     const delta = giro - mundo.rotation.y;
     mundo.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * paso;
     inclinacion.rotation.x += (altura - inclinacion.rotation.x) * paso;
@@ -105,7 +154,7 @@ function montarGlobo(canvas: HTMLCanvasElement) {
     renderer.render(escena, camara);
   });
   return {
-    localizar,
+    buscar,
     limpiar() {
       medidas.disconnect();
       renderer.setAnimationLoop(null);
@@ -123,7 +172,7 @@ function montarGlobo(canvas: HTMLCanvasElement) {
   };
 }
 
-export default function GloboOrigen({ destino }: { destino: Destino }) {
+export default function GloboOrigen({ destino, buscando }: { destino: Destino; buscando: boolean }) {
   const { locale } = useLanguage();
   const movil = useSyncExternalStore(observarPantalla, esMovil, () => true);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -140,8 +189,8 @@ export default function GloboOrigen({ destino }: { destino: Destino }) {
     return () => { globo.current?.limpiar(); globo.current = null; };
   }, [movil]);
   useEffect(() => {
-    globo.current?.localizar(lat !== undefined && lng !== undefined ? { lat, lng } : null);
-  }, [lat, lng, movil]);
+    globo.current?.buscar(buscando, lat !== undefined && lng !== undefined ? { lat, lng } : null);
+  }, [lat, lng, buscando, movil]);
   const planeta = <canvas className="globo-origen" ref={canvas} tabIndex={0}
     aria-label={locale === "es" ? "Ruta al Polo Norte. Arrastra o usa las flechas para girar el globo." : "Route to the North Pole. Drag or use the arrow keys to rotate the globe."} />;
   return movil ? planeta : createPortal(planeta, document.body);
