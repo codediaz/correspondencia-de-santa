@@ -544,3 +544,34 @@ test("las rutas rechazan envíos de otros sitios y cuerpos enormes sin leerlos e
     assert.ok(leidos < 20_000, String(leidos));
   }
 });
+
+test("un fallo de Gemini queda registrado con su código, sin la carta ni la clave", async t => {
+  const previo = process.env.GEMINI_API_KEY;
+  t.after(() => { if (previo === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previo; });
+  const { atenderCarta } = load("../src/lib/gemini.ts");
+  const lineas = [];
+  t.mock.method(console, "error", linea => lineas.push(linea));
+  let responder;
+  t.mock.method(globalThis, "fetch", async () => responder());
+  const enviar = señal => atenderCarta({ nombre: "Ana", ciudad: "Villa", carta: "Deseo secreto" }, "es", señal);
+
+  process.env.GEMINI_API_KEY = "clave-privada";
+  responder = () => Response.json({ error: { code: 400, message: "API key not valid: clave-privada. Deseo secreto", status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } }, { status: 400 });
+  assert.equal(await enviar(), null);
+  const aviso = JSON.parse(lineas[0]);
+  assert.deepEqual([aviso.severity, aviso.estado, aviso.motivo], ["ERROR", 400, "API_KEY_INVALID"]);
+
+  // Respuesta que no es JSON: el error de JSON.parse cita el texto y no debe filtrarse
+  responder = () => Response.json({ candidates: [{ content: { parts: [{ text: "Deseo secreto" }] }, finishReason: "STOP" }] });
+  assert.equal(await enviar(), null);
+  delete process.env.GEMINI_API_KEY;
+  assert.equal(await enviar(), null);
+  assert.equal(lineas.length, 3);
+  assert.ok(lineas.every(l => !/secreto|clave-privada|Ana|Villa/.test(l)), lineas.join("\n"));
+
+  // Si la persona cierra la página no es un fallo
+  process.env.GEMINI_API_KEY = "clave-privada";
+  responder = () => { throw new DOMException("Aborted", "AbortError"); };
+  await enviar(AbortSignal.abort());
+  assert.equal(lineas.length, 3);
+});
