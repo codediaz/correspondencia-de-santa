@@ -312,7 +312,7 @@ test("mapa acotado, coordenadas del catálogo y ausencia de campos privados", as
   assert.deepEqual([propia.luz.lat,propia.luz.lng],[-1.831,-78.183]);
   await POST(req({ ...carta, sitio_web:"bot" }));
   const lote = await mapa(req());
-  assert.equal(lote.headers.get("Cache-Control"),"public, s-maxage=60, stale-while-revalidate=300");
+  assert.equal(lote.headers.get("Cache-Control"),"public, max-age=0, s-maxage=4");
   const { cartas } = await lote.json();
   assert.ok(cartas.length <= 40);
   assert.equal(cartas[0].id, propia.luz.id);
@@ -348,6 +348,12 @@ test("Storage publica solo tras aprobación de Gemini y recupera las últimas ca
   tipo = "desconocido";
   await POST(req(carta));
   assert.deepEqual(await mapa(), [luz]);
+  // Una carta nueva aparece en la siguiente consulta, sin volver a descargar las ya leídas.
+  tipo = "carta";
+  const descargas = File.prototype.download.mock.callCount();
+  const { luz: otra } = await (await POST(req(carta))).json();
+  assert.deepEqual((await mapa()).map(c => c.id).sort(), [luz.id, otra.id].sort());
+  assert.equal(File.prototype.download.mock.callCount(), descargas + 1);
 });
 
 test("cada país del mapa tiene una bandera SVG local", async () => {

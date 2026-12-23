@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 process.env.TZ = "America/Guayaquil";
-const { franjaDeHora, franjaLocal, cuentaNavidad, lucesDeAdviento, desfaseDePrueba } = createRequire(import.meta.url)("../src/lib/hora-polar.ts");
+const { franjaDeHora, franjaLocal, cuentaNavidad, lucesDeAdviento, desfaseDePrueba, duracionDePrueba, msHastaNavidad } = createRequire(import.meta.url)("../src/lib/hora-polar.ts");
 
 test("cada hora cae en su franja", () => {
   const horas = { noche: [0, 5, 19, 23], amanecer: [6, 7], dia: [8, 16], atardecer: [17, 18] };
@@ -34,4 +34,18 @@ test("?ahora desplaza el reloj solo con una fecha válida", () => {
   const real = new Date(2026, 11, 20).getTime();
   assert.equal(desfaseDePrueba("?ahora=2026-12-24T23:59:50", real), new Date(2026, 11, 24, 23, 59, 50).getTime() - real);
   for (const mala of ["", "?ahora=", "?ahora=ayer", "?ahora=2026-99-99T10:00"]) assert.equal(desfaseDePrueba(mala, real), 0, mala);
+});
+
+test("?medianoche=1 lleva a cinco segundos de Navidad", () => {
+  const real = new Date(2026, 6, 3, 10).getTime();
+  assert.equal(msHastaNavidad(new Date(real + desfaseDePrueba("?medianoche=1", real))), 5000);
+  assert.equal(desfaseDePrueba("?medianoche=0", real), 0);
+});
+
+test("?duracion alarga el telón solo en la prueba de medianoche", () => {
+  assert.equal(duracionDePrueba("?medianoche=1&duracion=60"), 60);
+  assert.equal(duracionDePrueba("?medianoche=1&duracion=600"), 60);
+  assert.equal(duracionDePrueba("?medianoche=1&duracion=2"), 8);
+  for (const sinEfecto of ["", "?duracion=60", "?medianoche=0&duracion=60", "?medianoche=1", "?medianoche=1&duracion=", "?medianoche=1&duracion=-5", "?medianoche=1&duracion=abc"])
+    assert.equal(duracionDePrueba(sinEfecto), undefined, sinEfecto);
 });
