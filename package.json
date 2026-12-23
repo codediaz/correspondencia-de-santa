@@ -4,10 +4,14 @@
   "license": "MIT",
   "private": true,
   "scripts": {
+    "banderas": "node scripts/copiar-banderas.mjs",
+    "predev": "npm run banderas",
     "dev": "next dev",
+    "prebuild": "npm run banderas",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "pretest": "npm run banderas",
     "test": "node --import tsx tests/buzon.test.mjs"
   },
   "dependencies": {
@@ -33,6 +37,7 @@
     "@types/three": "^0.187.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "flag-icons": "^7.9.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"
