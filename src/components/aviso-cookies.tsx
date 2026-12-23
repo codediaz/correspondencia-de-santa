@@ -13,10 +13,7 @@ export function AvisoCookies() {
 
   useEffect(() => {
     try {
-      if (localStorage.getItem(KEY) === "aceptado") {
-        setEstado("oculto");
-        return;
-      }
+      if (localStorage.getItem(KEY) === "aceptado") return;
     } catch {}
     const mostrar = window.setTimeout(() => setEstado("aviso"), 1000);
     return () => window.clearTimeout(mostrar);
