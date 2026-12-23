@@ -335,7 +335,8 @@ main > section {background-color:#fffbef;}
 @media print { .taller-polar { display: none; } }
 
 @media screen {
-.polar-game {position:fixed;inset:0;overflow:hidden;background:#162238;color:#362923}
+/* Margen de la barra + alto de un botón (línea, relleno y borde) + 5px de separación con el panel */
+.polar-game {--bajo-barra:calc(clamp(.7rem,2vw,2rem) + 2.8rem + 2px + 5px);position:fixed;inset:0;overflow:hidden;background:#162238;color:#362923}
 .polar-game .taller-polar,.polar-game .taller-viewport {position:absolute;inset:0;width:100%;height:100%;max-height:none;margin:0;display:block;border:0;box-shadow:none;z-index:0}
 .polar-game figcaption {display:none}
 .game-hud {position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:clamp(.7rem,2vw,2rem);color:#fff3d3;background:linear-gradient(#191623bb,transparent);gap:.4rem}
@@ -346,7 +347,7 @@ main > section {background-color:#fffbef;}
 .game-title h1 {font:normal clamp(2.6rem,7vw,6rem)/1.18 Georgia;margin:.45rem 0 1.3rem;letter-spacing:-.025em;word-spacing:.04em;padding:0 .08em .1em;text-wrap:balance}
 :lang(en-US) .game-title h1 {font-size:clamp(2.85rem,8vw,6.75rem);letter-spacing:0;word-spacing:.1em}
 .game-title button {background:#ffd99e;color:#452b26;font-weight:bold}
-.game-panels {position:absolute;right:clamp(.6rem,2vw,2rem);top:calc(4.8rem + 5px);width:min(27rem,calc(100% - 1.2rem))}
+.game-panels {position:absolute;right:clamp(.6rem,2vw,2rem);top:var(--bajo-barra);width:min(27rem,calc(100% - 1.2rem))}
 .game-panels section {max-height:calc(100dvh - 6rem);overflow:auto;background:#fff4dfee;border:1px solid #e0bd88;border-radius:1rem;padding:1.4rem;backdrop-filter:blur(14px);animation:polar-panel .35s ease-out}
 .game-panels h2 {padding-right:2rem}
 .game-panels .close-panel {position:absolute;right:.7rem;top:.7rem;z-index:6;width:2.4rem;height:2.4rem;padding:0;display:grid;place-items:center;font:700 1.15rem/1 Georgia,serif;color:#fff1d3;background:linear-gradient(145deg,#8f2323,#7f1d1d 60%,#5e1414);border:2px solid #d4af37;border-radius:4px;backdrop-filter:none;box-shadow:0 4px 0 #3b0d0d,inset 0 0 0 1px #d4af3755;transition:transform .08s,box-shadow .08s}
@@ -637,13 +638,20 @@ html {background:#162238}
 @media (prefers-reduced-motion:reduce) {.game-title small,.game-title h1 {animation:none}}
 
 /* ---- Cuenta regresiva: placa de madera con marco de latón ---------------------- */
-@media (min-width:601px) {.game-hud > div {justify-content:flex-end}}
 .rotulo-polo {flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:.5rem}
 .cuenta-regresiva {display:inline-block;padding:.4rem .85rem;border:1px solid #d4af37;border-radius:2rem;white-space:nowrap;
   font:500 .8rem/1.3 Georgia,serif;color:#f3e2bb;
   background:repeating-linear-gradient(178deg,#0000 0 5px,#1d110855 5px 6px),linear-gradient(#5a3a24,#3a2416);
   box-shadow:inset 0 0 0 2px #2b1d12,inset 0 0 0 3px #c59b2766,0 2px 6px #0c132266}
 .cuenta-regresiva b {color:#ffdf9a;font-weight:700}
+/* La placa no ocupa sitio en la barra: así los botones conservan sus 5px de separación con el panel. */
+@media (min-width:601px) {
+  .game-hud {align-items:flex-start}
+  .game-hud > div {justify-content:flex-end}
+  .rotulo-polo {position:relative}
+  .cuenta-regresiva {position:absolute;top:calc(100% + .5rem);left:0}
+}
+@media (min-width:601px) and (max-width:930px) {.cuenta-regresiva {top:3.4rem;font-size:.7rem}}
 
 /* ---- Cielo claro: velo oscuro detrás de los rótulos y botones más opacos ------- */
 .polar-game:is([data-franja=dia],[data-franja=amanecer],[data-franja=atardecer]) {
@@ -930,7 +938,7 @@ html {background:#162238}
 @keyframes hablar {0%,55%,100% {transform:translateY(-1px)} 28% {transform:translateY(1px)} 78% {transform:translateY(.4px)}}
 
 @media screen and (min-width:768px) and (max-width:930px) {
-  .polar-game[data-view=mesa] .game-panels {left:auto;right:2vw;top:calc(4.8rem + 5px);bottom:auto;min-width:0;width:calc(100% - 304px)}
+  .polar-game[data-view=mesa] .game-panels {left:auto;right:2vw;top:var(--bajo-barra);bottom:auto;min-width:0;width:calc(100% - 304px)}
   .polar-game[data-view=mesa] .game-panels #escribir {max-height:calc(100dvh - 5.5rem)}
 }
 /* En columnas estrechas el nombre va bajo el emblema. */
@@ -1102,7 +1110,7 @@ html {background:#162238}
 /* Tablet vertical. El panel reserva un margen superior para la navegación. */
 @media screen and (orientation:portrait) and (min-width:768px) and (max-width:1024px) {
   .polar-game:is([data-view=mesa],[data-view=buzon],[data-view=sentando],[data-view=viaje]) .game-panels {
-    inset:calc(4rem + 5px) 2vw 1rem auto;width:60vw;min-width:0;max-width:none;height:calc(100dvh - 5rem - 5px);
+    inset:var(--bajo-barra) 2vw 1rem auto;width:60vw;min-width:0;max-width:none;height:calc(100dvh - var(--bajo-barra) - 1rem);
   }
   .polar-game[data-view=mesa] .game-panels #escribir,
   .polar-game[data-view=buzon] .game-panels #buzon {
