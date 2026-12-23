@@ -5,7 +5,7 @@ export async function GET(request: Request) {
   const limite = Number.isInteger(cantidad) && cantidad > 0 ? Math.min(cantidad, 40) : 40;
   try {
     return Response.json({ cartas: await mapa(limite) }, {
-      headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" },
+      headers: { "Cache-Control": "public, max-age=0, s-maxage=4" },
     });
   } catch {
     return Response.json({ cartas: [] }, { status: 503, headers: { "Cache-Control": "no-store" } });

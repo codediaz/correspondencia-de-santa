@@ -15,6 +15,7 @@ const piel = "#ffbd92";
 const tonosFarol = new Set(["#ffd27a", "#ffd77a", "#ffb347", "#fff2b0", "#ffd36b", "#ff8a5c", "#fff1c2", "#ffcf6a", "#fff1c8", "#ff7a4a"]);
 
 import { translate, type Locale } from "@/lib/locale";
+import type { Repique } from "@/lib/audio-polar";
 
 export function crearRecursosTaller() {
   const cubo = new T.BoxGeometry();
@@ -1533,10 +1534,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     reloj.add(m);
     return m;
   });
-  let inicioCampanada = -1, campanaDeFiesta = false;
-  function repicar(fiesta: boolean) {
-    inicioCampanada = performance.now();
-    campanaDeFiesta = fiesta;
+  let inicioCampanada = -1, golpesFiesta = 0;
+  function repicar(fiesta?: Repique) {
+    inicioCampanada = performance.now() + (fiesta?.espera ?? 0) * 1000;
+    golpesFiesta = fiesta?.golpes ?? 0;
   }
   bloque(reloj, 0, 0, .16, .1, .1, .03, oro);
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) bloque(torre, dx * .95, 7.65, dz * .95, .25, 1.1, .25, "#5b3826");
@@ -2140,13 +2141,14 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     llamaJefe.scale.set(.2, .24 * (.9 + .15 * Math.sin(a * 11)), .2);
     luzJefe.intensity = (3 + Math.sin(a * 9) * .4) * nivelFaroles;
     ponerEnHora();
-    const repique = inicioCampanada < 0 ? Infinity : (performance.now() - inicioCampanada) / 1000;
-    const durRepique = campanaDeFiesta ? 12 : 2.6;
+    const porSonar = performance.now() < inicioCampanada;
+    const repique = inicioCampanada < 0 || porSonar ? Infinity : (performance.now() - inicioCampanada) / 1000;
+    const durRepique = golpesFiesta ? golpesFiesta + 1.5 : 2.6;
     // En la fiesta cada segundo es una campanada nueva; un toque suelto brilla una sola vez.
-    const campanada = repique >= durRepique ? 1 : campanaDeFiesta ? repique % 1 : Math.min(.999, repique / 1.6);
-    const vaiven = repique < durRepique && !preferencia.matches ? Math.min(1, repique * 3) * (1 - suavizar(repique, durRepique * .45, durRepique)) : 0;
+    const campanada = repique >= (golpesFiesta || durRepique) ? 1 : golpesFiesta ? repique % 1 : Math.min(.999, repique / 1.6);
+    const vaiven = repique < durRepique && !preferencia.matches ? Math.min(1, repique * 3) * (1 - suavizar(repique, golpesFiesta || durRepique * .45, durRepique)) : 0;
     campana.rotation.z = Math.sin(repique < durRepique ? repique * Math.PI : 0) * .6 * vaiven;
-    luzTorre.intensity = 7 * encendidasTorre / 24 * Math.max(.15, nivelFaroles) + (1 - campanada) * (campanaDeFiesta ? 45 : 18);
+    luzTorre.intensity = 7 * encendidasTorre / 24 * Math.max(.15, nivelFaroles) + (1 - campanada) * (golpesFiesta ? 45 : 18);
     matHaloAdviento.opacity = .26 + .07 * Math.sin(a * 1.7);
     if (campanada < 1) {
       matDestelloReloj.opacity = (1 - campanada) * .9;
@@ -2157,7 +2159,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       });
     } else if (matDestelloReloj.opacity !== 0) {
       matDestelloReloj.opacity = 0;
-      inicioCampanada = -1;
+      if (!golpesFiesta) inicioCampanada = -1;
       chispasReloj.forEach((c) => c.scale.setScalar(.001));
     }
     destellosTrineo.forEach((d, i) => d.scale.setScalar(.12 * Math.max(0, Math.sin(a * 1.8 + i * 2.1))));
@@ -2582,7 +2584,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // Reacción de un elemento de la aldea al tocarlo (animación + evento para el sonido y la burbuja de la página).
   function reaccionar(tipo: string, o: T.Object3D) {
     if (tipo === "reloj") {
-      repicar(false);
+      repicar();
       avisarTorre("toca");
     }
     if (tipo === "cascanueces") inicioSaludo = performance.now();
@@ -3066,7 +3068,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       const wide=camara.aspect>1;
       anchors[1].copy(mensajero.raiz.position).y += 2.7;
       const guide = Number(game?.dataset.guide ?? -1);
-      const enTorre = view === "inicio" && guide < 0 && torreEnfocada();
+      // Con movimiento reducido, la medianoche no mueve la cámara.
+      const enTorre = view === "inicio" && guide < 0 && torreEnfocada() && !(alternar && game?.dataset.torre === "fiesta");
+      const cerrando = game?.dataset.telon === "cierra";
       const reading = !!entregada && view==="buzon" || enViaje && entrega>0;
       const move = lectura || view==="mesa" ? 1 : reading ? entrega : enViaje ? 1 - suavizar(t, 0, .65) : 0;
       const desdeMesa = view === "mesa" || (enViaje && t < .65);
@@ -3083,8 +3087,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       }else if(enTorre){
         // El reloj, la campana y los tres niveles de luces en un mismo encuadre.
         cameraTarget.copy(anchors[6]).y = 5.1;
-        cameraPosition.copy(cameraTarget).addScaledVector(frenteTorre,12.5);
-        cameraPosition.y += .9;
+        cameraPosition.copy(cameraTarget).addScaledVector(frenteTorre,cerrando ? 9 : 12.5);
+        cameraPosition.y += cerrando ? .4 : .9;
       }else if(guide >= 0 && guide < 3){
         cameraTarget.copy(anchors[[0,1,3][guide]]);
         cameraTarget.y = 1.3;
@@ -3163,6 +3167,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
           marker.style.top = (50-projected.y*50)+"%";
         }
       });
+      if (cerrando) {
+        // El iris se cierra sobre la esfera del reloj aunque la cámara siga acercándose.
+        torre.localToWorld(projected.set(0,5.4,1.02)).project(camara);
+        const velo = document.querySelector<HTMLElement>(".telon-navidad");
+        velo?.style.setProperty("--iris-x", (50 + projected.x * 50) + "%");
+        velo?.style.setProperty("--iris-y", (50 - projected.y * 50) + "%");
+      }
       const cartel=game?.querySelector<HTMLElement>(".cartel-torre");
       if(cartel){
         // A la derecha de la esfera si cabe; en pantallas estrechas, centrado bajo ella.
@@ -3254,7 +3265,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const relojAmbiente = setInterval(ambientar, 15000);
   // Con movimiento reducido la escena no se anima, pero el reloj debe seguir en hora.
   const tictac = setInterval(() => { if (preferencia.matches && visible) programar(); }, 1000);
-  const alMedianoche = () => { repicar(true); encenderTorre(); programar(); };
+  const alMedianoche = (e: Event) => { repicar((e as CustomEvent<Repique>).detail); encenderTorre(); programar(); };
   window.addEventListener("medianoche-aldea", alMedianoche);
 
   return {

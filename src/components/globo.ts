@@ -1,3 +1,4 @@
+import { cieloNavidad } from "./cielo-navidad";
 import { modeloSobre } from "./sobre-voxel";
 import * as T from "three";
 import { punto, texturaHalo, tierraVoxel } from "./tierra-voxel";
@@ -7,51 +8,16 @@ import { ajustarRenderVoxel } from "./materiales-voxel";
 
 const rad = Math.PI / 180;
 
-// La cortina de luz queda al fondo, independiente del giro de la Tierra.
-function cielo() {
-  const fondo = document.createElement("canvas");
-  fondo.width = 2048; fondo.height = 1024;
-  const ctx = fondo.getContext("2d")!;
-  const noche = ctx.createLinearGradient(0, 0, 0, 850);
-  noche.addColorStop(0, "#02091e"); noche.addColorStop(.44, "#0a2548"); noche.addColorStop(1, "#22587b");
-  ctx.fillStyle = noche; ctx.fillRect(0, 0, 2048, 1024);
-  ctx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 3; i++) {
-    for (let x = 0; x < 2048; x += 2) {
-      const u = x / 2048;
-      const y = 340 + i * 47 + Math.sin(u * 8 + i * .5) * 96 + Math.sin(u * 18 + i) * 38;
-      const color = ["28,255,146", "19,162,146", "96,78,182"][i];
-      const brillo = .24 + .09 * Math.sin(u * 47) + .05 * Math.cos(u * 127) + .04 * Math.sin(x * 2);
-      const luz = ctx.createLinearGradient(0, y - 315, 0, y + 74);
-      luz.addColorStop(0, `rgba(${color},0)`);
-      luz.addColorStop(.77, `rgba(${color},${brillo})`);
-      luz.addColorStop(1, `rgba(${color},0)`);
-      ctx.fillStyle = luz; ctx.fillRect(x, y - 315, 2, 390);
-    }
-  }
-  for (let i = 0; i < 1750; i++) {
-    const x = Math.random() * 2048, y = Math.random() * 830;
-    const s = 1 + Math.random() ** 6 * 3;
-    ctx.fillStyle = i % 5 ? "#c5efffa6" : "#ffdf9a";
-    ctx.fillRect(x, y, s, s);
-    if (i % 39 === 0) {
-      ctx.fillRect(x - 4, y, 10, 1); ctx.fillRect(x, y - 5, 1, 12);
-    }
-  }
-  const mapa = new T.CanvasTexture(fondo);
-  mapa.colorSpace = T.SRGBColorSpace;
-  return mapa;
-}
+type Estado = { actual: Luz; pausa: boolean; oculta: boolean; destello: () => void };
 
-type Estado = { actual: Luz; pausa: boolean; destello: () => void };
-
-export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => Estado) {
+export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => Estado, alListo: () => void) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, stencil: true });
   renderer.autoClear = false;
   const fondo = new T.Scene(), escena = new T.Scene();
   const cam = new T.OrthographicCamera(-5, 5, 5, -5, .1, 120);
   cam.position.z = 50;
-  const aurora = cielo();
+  const aurora = new T.CanvasTexture(cieloNavidad());
+  aurora.colorSpace = T.SRGBColorSpace;
   fondo.background = aurora;
   const unidad = new T.BoxGeometry();
   const pivote = new T.Group(), niebla = nieblaPolar();
@@ -93,19 +59,21 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     mundo.add(sprite);
     return sprite;
   }
-  const grupos = new Map<string, Luz[]>();
-  for (const c of cartas) {
-    const k = c.lat + "," + c.lng;
-    grupos.set(k, [...(grupos.get(k) ?? []), c]);
+  // Las piezas del globo solo se pintan donde la Tierra no las tapa.
+  function trasLaTierra(raiz: T.Object3D) {
+    raiz.traverse(objeto => {
+      if (objeto === voxels) return;
+      if (objeto instanceof T.Mesh || objeto instanceof T.Sprite || objeto instanceof T.Points) {
+        objeto.material.stencilWrite = true;
+        objeto.material.stencilFunc = T.EqualStencilFunc;
+        objeto.material.stencilRef = 0;
+        objeto.material.stencilWriteMask = 0;
+      }
+    });
   }
-  // Rutas ambientales del correo polar. Solo los grupos reales activan la tarjeta.
-  const rutas = [...grupos.values()].map(grupo => ({ lat: grupo[0].lat, lng: grupo[0].lng, grupo }));
-  for (const [lat, lng] of [[19,-99],[41,-74],[49,-123],[51,0],[31,31],[28,77],[35,140],[-34,151],[-23,-46],[61,25],[1,104],[6,3]]) {
-    if (rutas.length >= 15) break;
-    rutas.push({ lat, lng, grupo: [] });
-  }
-  let escala = 1;
-  const viajes = rutas.map(({ lat, lng, grupo }, i) => {
+  let escala = 1, creados = 0;
+  function crearViaje(lat: number, lng: number, grupo: Luz[]) {
+    const i = creados++;
     const curva = new T.CatmullRomCurve3(Array.from({ length: 41 }, (_, k) => {
       const f = k / 40, elevacion = Math.sin(Math.PI * f);
       return punto(lat + (90 - lat) * f, lng + (i % 2 ? 1 : -1) * 20 * elevacion,
@@ -119,8 +87,9 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     const carta = sobre.clone();
     mundo.add(carta);
     const chispas = Array.from({ length: 8 }, brillo);
+    [arco, foco, carta, ...chispas].forEach(trasLaTierra);
     let vuelta = -1, anterior = "";
-    return (t: number, { actual, pausa, destello }: Estado) => {
+    function animar(t: number, { actual, pausa, destello }: Estado) {
       const activo = grupo.some(c => c.id === actual.id);
       const progreso = t / (6 + i % 5) + i * .381 + .12;
       const f = progreso % 1;
@@ -156,20 +125,51 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
         m.material.opacity = (activo ? .86 : .54) * Math.max(0, 1 - j / 9) * Math.min(1, f / retraso);
         m.scale.setScalar(escala * (.56 - .05 * j));
       });
+    }
+    return {
+      animar,
+      agrupar(cartasRuta: Luz[]) { grupo = cartasRuta; },
+      quitar() {
+        // El sobre comparte geometría y materiales con los demás viajes: solo se retira.
+        mundo.remove(arco, foco, carta, ...chispas);
+        arco.geometry.dispose();
+        for (const pieza of [arco, foco, ...chispas]) pieza.material.dispose();
+      },
     };
-  });
+  }
+  // Rutas ambientales del correo polar. Solo los grupos reales activan la tarjeta.
+  const ambientales = [[19,-99],[41,-74],[49,-123],[51,0],[31,31],[28,77],[35,140],[-34,151],[-23,-46],[61,25],[1,104],[6,3]];
+  const viajes = new Map<string, ReturnType<typeof crearViaje>>();
+  /** Añade o retira solo las rutas que cambian: el resto del globo sigue girando sin cortes. */
+  function repartir(lista: Luz[]) {
+    const grupos = new Map<string, Luz[]>();
+    for (const c of lista) {
+      const k = c.lat + "," + c.lng;
+      grupos.set(k, [...(grupos.get(k) ?? []), c]);
+    }
+    const relleno = Math.max(0, 15 - grupos.size);
+    ambientales.slice(0, relleno).forEach(([lat, lng], i) => {
+      if (!viajes.has("ambiente" + i)) viajes.set("ambiente" + i, crearViaje(lat, lng, []));
+    });
+    for (const [k, grupo] of grupos) {
+      const viaje = viajes.get(k);
+      if (viaje) viaje.agrupar(grupo);
+      else viajes.set(k, crearViaje(grupo[0].lat, grupo[0].lng, grupo));
+    }
+    for (const [k, viaje] of viajes) {
+      if (k.startsWith("ambiente") ? Number(k.slice(8)) < relleno : grupos.has(k)) continue;
+      viaje.quitar();
+      viajes.delete(k);
+    }
+  }
+  repartir(cartas);
   const polo = brillo();
   polo.position.set(0, 2.095, 0);
-  mundo.traverse(objeto => {
-    if (objeto === voxels) return;
-    if (objeto instanceof T.Mesh || objeto instanceof T.Sprite || objeto instanceof T.Points) {
-      objeto.material.stencilWrite = true;
-      objeto.material.stencilFunc = T.EqualStencilFunc;
-      objeto.material.stencilRef = 0;
-      objeto.material.stencilWriteMask = 0;
-    }
-  });
+  trasLaTierra(mundo);
   let alturaOrigen = .8;
+  // Entrada: el globo sube al encuadre y Santa asoma tras el horizonte.
+  let entrada = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0, fotogramas = 0;
+  let alturaGlobo = 0, alturaSanta = 0;
   function ajustar() {
     const w = canvas.clientWidth, h = Math.max(1, canvas.clientHeight), ratio = w / h;
     ajustarRenderVoxel(renderer, canvas, Math.min(devicePixelRatio, 2));
@@ -181,10 +181,10 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     // Reservar espacio bajo el punto para la tarjeta vertical y el pulso.
     alturaOrigen = Math.max(.69, 1 - (vertical ? 1.65 : 2.4) / radio);
     globo.scale.setScalar(radio / 2.065);
-    globo.position.y = cima - radio;
+    alturaGlobo = cima - radio;
     const tam = Math.min((4.48 - cima) / 1.235, ratio * (vertical ? 7.1 : 2.52));
     pivote.scale.setScalar(tam);
-    pivote.position.y = cima + .546 * tam;
+    alturaSanta = cima + .546 * tam;
     niebla.position.set(0, cima - .005 * tam, tam);
     niebla.scale.set(tam * 2.65, tam * .63, 1);
     oro.position.set(-tam * .48, cima - .3, tam * .99);
@@ -204,6 +204,8 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
   renderer.setAnimationLoop(now => {
     const carta = estado();
     const dt = Math.min(.1, Math.max(0, (now - prev) / 1000)); prev = now;
+    // Tras el telón basta con tenerla lista: no compite por la GPU con el trineo.
+    if (carta.oculta && fotogramas > 2) return;
     if (!carta.pausa) t += dt;
     niebla.material.uniforms.tiempo.value = t;
     const cambio = activa !== carta.actual.id;
@@ -219,17 +221,22 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     globo.rotation.x += (inclinacion(carta.actual.lat) - globo.rotation.x) * avance;
     mundo.rotation.y = giro;
     mundo.getWorldQuaternion(inversa).invert();
+    if (!carta.oculta) entrada = Math.min(1, entrada + dt / 1.6);
+    const salida = (1 - T.MathUtils.smootherstep(entrada, .15, 1)) * pivote.scale.x;
+    globo.position.y = alturaGlobo - 2.2 * (1 - T.MathUtils.smootherstep(entrada, 0, .7));
+    pivote.position.y = alturaSanta - 1.5 * salida;
     santa.animar(t, pivote.scale.x);
     pivote.position.x = .013 * pivote.scale.x * Math.sin(t * .69);
     pivote.rotation.set(.07 + .045 * Math.sin(t * 1.65), .13 * Math.sin(t * .53 + .8), .025 * Math.sin(t * .77));
     polo.scale.setScalar(.21 + .03 * Math.sin(t * 3));
-    viajes.forEach(v => v(t, carta));
+    viajes.forEach(v => v.animar(t, carta));
     renderer.clear();
     renderer.render(fondo, cam);
     renderer.clearDepth();
     renderer.render(escena, cam);
+    if (++fotogramas === 2) alListo();
   });
-  return () => {
+  return { repartir, limpiar() {
     observer.disconnect(); renderer.setAnimationLoop(null);
     for (const scene of [escena, fondo]) scene.traverse(m => {
       if (m instanceof T.Mesh || m instanceof T.Sprite || m instanceof T.Points) {
@@ -237,5 +244,5 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
       }
     });
     voxels.dispose(); halo.dispose(); aurora.dispose(); renderer.dispose();
-  };
+  } };
 }

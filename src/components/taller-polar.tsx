@@ -1,4 +1,5 @@
 import { useLanguage } from "@/components/language";
+import { soltarReloj } from "@/lib/hora-polar";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 
 // Solicitar la aldea junto con la interfaz, sin esperar al montaje de React.
@@ -33,7 +34,7 @@ export function TallerPolar({ ref }: { ref: Ref<TallerPolarHandle> }) {
     const node = host.current;
     if (!node) return;
     let activo = true;
-    const marcarLista = () => { if (activo) setLista(true); };
+    const marcarLista = () => { if (activo) { setLista(true); soltarReloj(); } };
     // Respaldo: si algo tarda demasiado, no dejamos la pantalla de carga para siempre.
     const respaldo = setTimeout(marcarLista, 15000);
     moduloTaller?.then(({ montarTaller, crearRecursosTaller }) => {

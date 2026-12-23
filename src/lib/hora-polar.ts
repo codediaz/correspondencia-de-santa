@@ -7,18 +7,46 @@ export function franjaDeHora(hora: number): Franja {
   return "noche";
 }
 
-/** Diferencia con el reloj real que pide `?ahora=2026-12-24T23:59:50` (hora local), o 0 si no es válida. */
+const esPruebaMedianoche = (busqueda: string) => new URLSearchParams(busqueda).get("medianoche") === "1";
+
+/**
+ * Diferencia con el reloj real que piden `?ahora=2026-12-24T23:59:50` (hora local) o `?medianoche=1`
+ * (23:59:55 de Nochebuena). Vale 0 si no hay prueba o no es válida.
+ */
 export function desfaseDePrueba(busqueda: string, real: number): number {
+  if (esPruebaMedianoche(busqueda)) return new Date(new Date(real).getFullYear(), 11, 24, 23, 59, 55).getTime() - real;
   const prueba = new URLSearchParams(busqueda).get("ahora") ?? "";
   const fecha = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(prueba) ? new Date(prueba).getTime() : NaN;
   return Number.isNaN(fecha) ? 0 : fecha - real;
 }
 
+/**
+ * Modo foto: segundos de telón cerrado que pide `?medianoche=1&duracion=60`, entre 8 (lo que tarda el trineo en
+ * entrar y salir) y 60. `undefined` sin la prueba de medianoche o con un valor no válido: rige la duración normal.
+ */
+export function duracionDePrueba(busqueda: string): number | undefined {
+  const pedida = new URLSearchParams(busqueda).get("duracion") ?? "";
+  if (!esPruebaMedianoche(busqueda) || !/^\d{1,4}$/.test(pedida)) return undefined;
+  return Math.min(60, Math.max(8, Number(pedida)));
+}
+
 let desfase: number | undefined;
+/** Instante en que quedó detenido el reloj de `?medianoche=1`, a la espera de que la aldea esté dibujada. */
+let retenido: number | undefined;
+export const relojRetenido = () => retenido !== undefined;
+/** Pone en marcha el reloj retenido: los cinco segundos cuentan desde que hay algo que ver. */
+export function soltarReloj() {
+  if (retenido === undefined || desfase === undefined) return;
+  desfase -= Date.now() - retenido;
+  retenido = undefined;
+}
 /** Reloj del visitante. Con `?ahora=` arranca en ese instante al cargar la página y sigue corriendo. */
 export function ahoraLocal(): Date {
-  desfase ??= desfaseDePrueba(window.location.search, Date.now());
-  return new Date(Date.now() + desfase);
+  if (desfase === undefined) {
+    desfase = desfaseDePrueba(window.location.search, Date.now());
+    if (esPruebaMedianoche(window.location.search)) retenido = Date.now();
+  }
+  return new Date((retenido ?? Date.now()) + desfase);
 }
 
 export const LUCES_POR_NIVEL = 8;
@@ -37,12 +65,17 @@ export function franjaLocal(busqueda = window.location.search, ahora = ahoraLoca
 
 export type Cuenta = { dias: number; horas: number; minutos: number; segundos: number };
 
+/** Milisegundos hasta las próximas 00:00 locales del 25 de diciembre. */
+export function msHastaNavidad(ahora: Date): number {
+  let meta = new Date(ahora.getFullYear(), 11, 25);
+  if (meta <= ahora) meta = new Date(ahora.getFullYear() + 1, 11, 25);
+  return meta.getTime() - ahora.getTime();
+}
+
 /** Tiempo hasta las 00:00 locales del próximo 25 de diciembre, o `null` durante ese mismo día. */
 export function cuentaNavidad(ahora: Date): Cuenta | null {
   if (ahora.getMonth() === 11 && ahora.getDate() === 25) return null;
-  let meta = new Date(ahora.getFullYear(), 11, 25);
-  if (meta <= ahora) meta = new Date(ahora.getFullYear() + 1, 11, 25);
-  const total = Math.ceil((meta.getTime() - ahora.getTime()) / 1000);
+  const total = Math.ceil(msHastaNavidad(ahora) / 1000);
   return {
     dias: Math.floor(total / 86400),
     horas: Math.floor(total / 3600) % 24,

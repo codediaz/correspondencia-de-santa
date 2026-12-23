@@ -388,6 +388,8 @@ export function cascabeles(ctx: AudioContext, sacudidas = 6) {
 }
 
 /** Campana tubular navideña de la Torre del Reloj: acorde de Re mayor (D4 + A4 + F#5) con resonancia larga. */
+/** Segundos hasta la primera campanada y número de campanadas. */
+export type Repique = { espera: number; golpes: number };
 export function campanadaReloj(ctx: AudioContext, espera = 0) {
   const t0 = ctx.currentTime + .01 + espera;
   const suave = ctx.createBiquadFilter();
@@ -416,9 +418,9 @@ export function campanadaReloj(ctx: AudioContext, espera = 0) {
   });
 }
 
-/** Doce campanadas de medianoche, una por segundo, al compás de la campana de la torre. */
-export function repiqueMedianoche(ctx: AudioContext) {
-  for (let i = 0; i < 12; i++) campanadaReloj(ctx, i);
+/** Campanadas de medianoche, una por segundo tras `espera`, al compás de la campana de la torre. */
+export function repiqueMedianoche(ctx: AudioContext, { espera, golpes }: Repique) {
+  for (let i = 0; i < golpes; i++) campanadaReloj(ctx, espera + i);
 }
 
 // ---- Pasos -----------------------------------------------------------------
