@@ -64,7 +64,7 @@ jobs:
           service: correspondencia-de-santa
           region: us-central1
           source: .
-          flags: "--allow-unauthenticated"
+          flags: "--allow-unauthenticated --service-account=santa-app@correspondencia-de-santa.iam.gserviceaccount.com"
           env_vars: |
             SANTA_STORAGE=firestore
             GOOGLE_CLOUD_PROJECT=correspondencia-de-santa
