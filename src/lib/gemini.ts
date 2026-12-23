@@ -3,8 +3,8 @@ import type { Locale } from "./locale";
 
 import { z } from "zod";
 import { esCorreccionFiel, pulirCarta, pulirNombre, sinGritos } from "./redaccion";
-import { generarRespuesta, respuestaModeradaSanta, type CartaInput, type MotivoRechazo } from "./santa";
-import { sanitizar, vetar } from "./seguridad";
+import { generarRespuesta, respuestaDatosPersonales, respuestaModeradaSanta, type CartaInput, type MotivoRechazo } from "./santa";
+import { contenidoSexual, datosPersonales, impublicable, sanitizar, vetar } from "./seguridad";
 
 /** Máximo de caracteres de la respuesta de Santa. */
 export const MAX_RESPUESTA = 300;
@@ -117,7 +117,14 @@ export async function atenderCarta(input: CartaInput, locale: Locale = "es", abo
     if (!motivo && vetar(final.nombre, final.ciudad, final.carta)) {
       motivo = "cruel";
       respuesta = respuestaModeradaSanta(locale, motivo);
-    } else if (!respuesta || vetar(respuesta)) {
+    } else if (datosPersonales(final.nombre, final.ciudad, final.carta)) {
+      motivo = "cruel";
+      respuesta = respuestaDatosPersonales(locale);
+    } else if (!motivo && contenidoSexual(final.nombre, final.ciudad, final.carta)) {
+      // Puede ser alguien pidiendo ayuda: no se publica, pero recibe la respuesta de Gemini.
+      motivo = "cruel";
+      if (!respuesta || vetar(respuesta) || datosPersonales(respuesta)) respuesta = respuestaModeradaSanta(locale, motivo);
+    } else if (!respuesta || impublicable(respuesta)) {
       respuesta = motivo ? respuestaModeradaSanta(locale, motivo) : generarRespuesta(final, locale);
     }
     return { ...final, motivo, respuesta };
