@@ -1,3 +1,4 @@
+import estilos from "./blacky.module.css";
 import { useLanguage } from "@/components/language";
 import { soltarReloj } from "@/lib/hora-polar";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
@@ -16,8 +17,10 @@ function reservaDeRecursos() {
   };
 }
 
-export function TallerPolar({ ref }: { ref: Ref<TallerPolarHandle> }) {
+export function TallerPolar({ ref, puedeRecordar }: { ref: Ref<TallerPolarHandle>; puedeRecordar: boolean }) {
   const { locale, t } = useLanguage();
+  const postal = useRef<HTMLDialogElement>(null);
+  const [foto, setFoto] = useState<"pendiente" | "lista" | "ausente">("pendiente");
   const host = useRef<HTMLDivElement>(null);
   const taller = useRef<ReturnType<typeof import("./taller-voxel").montarTaller>>(null);
   // Carga diferida de Three.js. La geometría y la paleta sobreviven al cambio de idioma.
@@ -38,7 +41,9 @@ export function TallerPolar({ ref }: { ref: Ref<TallerPolarHandle> }) {
     // Respaldo: si algo tarda demasiado, no dejamos la pantalla de carga para siempre.
     const respaldo = setTimeout(marcarLista, 15000);
     moduloTaller?.then(({ montarTaller, crearRecursosTaller }) => {
-      if (activo) taller.current = montarTaller(node, recursos.obtener(crearRecursosTaller), marcarLista, locale);
+      if (activo) taller.current = montarTaller(node, recursos.obtener(crearRecursosTaller), marcarLista, locale, () => {
+        postal.current?.showModal();
+      });
     }).catch(() => {
       // La carta y la postal siguen disponibles si WebGL no se puede iniciar.
       marcarLista();
@@ -61,6 +66,24 @@ export function TallerPolar({ ref }: { ref: Ref<TallerPolarHandle> }) {
         <span className="carga-texto">{lista ? t("El Polo Norte está listo") : t("Encendiendo el Polo Norte…")}</span>
       </div>
       <figcaption><span aria-hidden="true">✦</span> {t("Taller de Santa Claus")}</figcaption>
+      {puedeRecordar && <dialog ref={postal} className={estilos.postal} aria-labelledby="titulo-blacky"
+        onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+        <article>
+          <button type="button" aria-label={t("Cerrar panel")} onClick={() => postal.current?.close()}>✕</button>
+          <div className={estilos.retrato}>
+            {foto !== "lista" && <svg aria-hidden="true" viewBox="0 0 100 100" width="84" fill="currentColor">
+              <ellipse cx="18" cy="40" rx="9" ry="13" /><ellipse cx="38" cy="24" rx="9" ry="14" />
+              <ellipse cx="62" cy="24" rx="9" ry="14" /><ellipse cx="82" cy="40" rx="9" ry="13" />
+              <path d="M50 43 C32 43 10 79 27 86 Q33 89 50 83 Q67 89 73 86 C90 79 68 43 50 43" />
+            </svg>}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {foto !== "ausente" && <img loading="lazy" src={process.env.NEXT_PUBLIC_BLACKY_PHOTO || "/images/blacky.jpg"}
+              alt="Blacky" style={{ opacity: foto === "lista" ? 1 : 0 }} onLoad={() => setFoto("lista")} onError={() => setFoto("ausente")} />}
+          </div>
+          <h2 id="titulo-blacky">{t("En honor a Blacky")}</h2>
+          <p>{t("15 años · Siempre en nuestro corazón")}</p>
+        </article>
+      </dialog>}
     </figure>
   );
 }

@@ -1,8 +1,10 @@
+import { crearBlacky } from "./blacky";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { rostroTaller } from "./rostro-taller";
 import { pantallaMovil, tabletVertical } from "@/lib/pantalla";
 import * as T from "three";
 import { ambientes, bovedaPolar } from "./cielo-polar";
-import { ahoraLocal, franjaLocal, lucesDeAdviento, LUCES_POR_NIVEL, type Franja } from "@/lib/hora-polar";
+import { ahoraLocal, duermeBlacky, franjaDeHora, horaAldea, lucesDeAdviento, LUCES_POR_NIVEL, type Franja } from "@/lib/hora-polar";
 import { ajustarRenderVoxel, crearFlama, crearRenderVoxel, superficiesVoxel, texturaPixel } from "./materiales-voxel";
 
 const crema = "#ffe5b6";
@@ -40,7 +42,7 @@ export function crearRecursosTaller() {
 }
 
 /** `alListo` se llama una sola vez, tras dibujar el primer fotograma (equivalente al onCreated de un Canvas 3D). */
-export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crearRecursosTaller>, alListo?: () => void, locale: Locale = "es") {
+export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crearRecursosTaller>, alListo?: () => void, locale: Locale = "es", recordarBlacky?: () => void) {
   const renderer = crearRenderVoxel(false, false);
   const escena = new T.Scene();
   const fondo = new T.Color(), niebla = new T.Fog(0, 38, 115);
@@ -116,7 +118,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       if (!padre || pieza.children.length) continue;
       const material = pieza.material;
       const farol = brillantes.has(material);
-      const clave = [material.type, material.map?.id, pieza.castShadow, farol].join("/");
+      const clave = [pieza.geometry.id, material.type, material.map?.id, pieza.castShadow, farol].join("/");
       let lotes = grupos.get(padre);
       if (!lotes) grupos.set(padre, lotes = new Map());
       const piezas = lotes.get(clave);
@@ -138,7 +140,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
           // En los lotes el color va en cada pieza; el del material solo atenúa el conjunto.
           if (brillantes.has(modelo.material)) vidrios.set("lote/" + clave, { material: material as T.MeshBasicMaterial, encendido: new T.Color(0xffffff) });
         }
-        const lote = new T.InstancedMesh(cubo, material, piezas.length);
+        const lote = new T.InstancedMesh(modelo.geometry, material, piezas.length);
         lote.castShadow = modelo.castShadow;
         piezas.forEach((pieza, i) => {
           pieza.updateMatrix();
@@ -1696,6 +1698,30 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return { g, cuerpo, cola, x, z, fase };
   });
 
+  // Circuito cerrado por los claros de la aldea. Dejar el paso libre al plantar pinos.
+  const paradasBlacky = [
+    [4.07,14.65], [3.65,16.5], [5.2,18.25], [7.9,17.6], // oso
+    [7.55,13.6], [7.65,11.55], [8.83,10.25], [8.85,7.2], [11.7,5.8], // chocolate
+    [13.9,4.1], [15.15,1.8], [15.5,-2.5], [14,-6.45], // establo e iglú
+    [9,-7.8], [0,-7.4], [-9,-7.5], [-12,-6], // detrás del taller
+    [-12,-2], [-15,-.9], [-17,3], [-16.5,8], // cabañas y estación
+    [-14,9], [-11.3,10], [-10.6,11.9], [-9,12.27], [-7.12,11.55], // torre y estanque
+    [-6,14.2], [-4.5,16.8], [-2.9,15.4], [-2.3,13], // buzón
+    [0,12.3], [2.8,12.25], [4.1,13],
+  ].map(([x,z]) => new T.Vector3(x, 0, z));
+  // En escritorio sale junto al estanque, fuera del texto de portada.
+  // El encuadre estrecho muestra mejor el tramo junto al oso.
+  if (!matchMedia(pantallaMovil).matches && host.clientWidth > host.clientHeight) {
+    const inicioEstanque = paradasBlacky.findIndex(p => p.x === -6 && p.z === 14.2);
+    paradasBlacky.push(...paradasBlacky.splice(0, inicioEstanque));
+  }
+  const rutaBlacky = new T.CatmullRomCurve3(paradasBlacky, true);
+  rutaBlacky.arcLengthDivisions = 1024;
+  const largoRutaBlacky = rutaBlacky.getLength();
+  for (const punto of rutaBlacky.getSpacedPoints(Math.ceil(largoRutaBlacky))) {
+    claros.push([punto.x, punto.z, .65]);
+  }
+
   // Pinos nevados agrupados en el borde, con alturas variadas
   claros.push([-15, -4, 3.4], [-9.8, 13.6, 3], [-12.2, 17.2, 1.8], [-11.6, 9.4, 1.8], [-7.2, 18.2, 2.2], [-9.5, 19.7, 1.4],
     [16.2, 3.2, 3], [10.6, 9.2, 2.2], [11.2, 24.6, 1.6]);
@@ -2457,9 +2483,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   extras.push(boveda.malla.geometry, boveda.malla.material);
   const vidrioApagado = new T.Color("#5c7196"), blanco = new T.Color(0xffffff), tinte = new T.Color();
   let franja: Franja | undefined;
+  let nocheBlacky = false;
   function ambientar() {
     encenderTorre();
-    const actual = franjaLocal();
+    const hora = horaAldea();
+    nocheBlacky = duermeBlacky(hora);
+    const actual = franjaDeHora(hora);
     if (actual === franja) return;
     franja = actual;
     const ambiente = ambientes[franja];
@@ -2518,6 +2547,140 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   arbol.userData.point = 2;
   santa.raiz.userData.point = 3;
   chimenea.userData.point = 4;
+  // Blacky sale desde la cerca del mensajero.
+  const blacky = grupo(fuera, 0, .02, 0);
+  const perro = grupo(blacky, 0, 0, 0);
+  perro.userData.toque = "blacky";
+  // Bordes suaves sobre la misma cuadrícula voxel, con reflejos fríos en el pelo negro.
+  const formaBlacky = new RoundedBoxGeometry(1, 1, 1, 1, .32);
+  extras.push(formaBlacky);
+  function rasgo(...args: Parameters<typeof bloque>) {
+    const pieza = bloque(...args);
+    pieza.geometry = formaBlacky;
+    return pieza;
+  }
+  const {patas, torso, cuelloBlacky, cabeza, ojos, brilloOjos, barbilla, lengua, orejas, cola, punta} = crearBlacky(perro, extras);
+  rasgo(cuelloBlacky, 0, .23, .135, .58, .165, .54, "#ce2033").rotation.x = .42;
+  rasgo(cuelloBlacky, 0, .24, .139, .59, .038, .55, crema).rotation.x = .42;
+  rasgo(torso, .19, .04, .695, .17, .4, .095, "#ce2033").rotation.z = .24;
+  rasgo(torso, .23, -.107, .7, .176, .045, .1, crema).rotation.z = .24;
+  const aro = new T.Mesh(new T.RingGeometry(.87, .91, 48),
+    new T.MeshBasicMaterial({ color: "#ffdf93", transparent: true, opacity: .65, depthWrite: false }));
+  extras.push(aro.geometry, aro.material);
+  aro.rotation.x = -Math.PI / 2;
+  aro.position.y = .035;
+  aro.visible = false;
+  blacky.add(aro);
+  const direccionBlacky = new T.Vector3();
+  // Cada patada lanza una pequeña tanda de nieve hacia atrás.
+  const nievePatas = new T.InstancedMesh(cubo, materialDe("#eef7ff"), 12);
+  mallasInstanciadas.push(nievePatas);
+  nievePatas.boundingSphere = new T.Sphere(new T.Vector3(0, .25, .35), 1);
+  nievePatas.raycast = () => {};
+  perro.add(nievePatas);
+  const copo = new T.Matrix4();
+  function escarbarNieve(fase: number, fuerza: number) {
+    nievePatas.visible = fuerza > .05;
+    if (!nievePatas.visible) return;
+    for (let i = 0; i < nievePatas.count; i++) {
+      const lado = i % 2 ? 1 : -1;
+      const vuelo = (fase + (lado > 0 ? .5 : 0) - .27 - i*.009 + 1) % 1;
+      const radio = (.036 + i%3*.012)*fuerza*(1-vuelo);
+      copo.makeScale(radio, radio, radio);
+      copo.setPosition(lado*(.17 + vuelo*(.25 + i*.04)), .04 + (1+i%4*.23)*vuelo*(1-vuelo), .72 - vuelo*(.85 + i*.05));
+      nievePatas.setMatrixAt(i, copo);
+    }
+    nievePatas.instanceMatrix.needsUpdate = true;
+  }
+
+  let tiempoBlacky = 0, distanciaBlacky = 0, cicloBlacky = 0;
+  let nocheAnterior = false;
+  function pasearBlacky(dt: number, quieto: boolean) {
+    if (quieto) tiempoBlacky = distanciaBlacky = cicloBlacky = 0;
+    // Al entrar de madrugada ya está dormido. Si cambia la hora con la página
+    // abierta, se tumba donde esté y se levanta al amanecer sin saltar de posición.
+    if (nocheBlacky && (!nocheAnterior || quieto)) {
+      const fase = tiempoBlacky % 46;
+      tiempoBlacky = !tiempoBlacky ? 12 : fase >= 6 && fase <= 15 ? Math.min(fase, 12) : 6;
+    } else if (!nocheBlacky && nocheAnterior && !quieto) {
+      tiempoBlacky = 15;
+    }
+    nocheAnterior = nocheBlacky;
+    tiempoBlacky += dt;
+    const t = tiempoBlacky;
+    const segundo = nocheBlacky ? Math.min(t, 12) : t % 46;
+    const tramo = (a: number, b: number, c: number, d: number) =>
+      T.MathUtils.smoothstep(segundo, a, b) - T.MathUtils.smoothstep(segundo, c, d);
+    const pausa = tramo(1, 2, 18, 19);
+    const cavar = tramo(2, 2.65, 5.25, 6);
+    const palada = t*2.25;
+    escarbarNieve(palada, cavar);
+    const reposo = tramo(6, 7, 17, 18);
+    const dormir = tramo(9, 10.5, 15, 16.5);
+    const sentado = reposo - dormir;
+    const correr = tramo(20, 21.2, 24, 25.2);
+    const marcha = 1 - pausa;
+    const recorrido = dt * marcha * (.83 + 1.65*correr);
+    distanciaBlacky += recorrido;
+    cicloBlacky += recorrido / (.55 + .44*correr);
+    const avance = (distanciaBlacky % largoRutaBlacky) / largoRutaBlacky;
+    rutaBlacky.getPointAt(avance, blacky.position);
+    const { x, z } = blacky.position;
+    const sobrePiedras = 1 - T.MathUtils.smoothstep(Math.abs(x - 1.2), .85, 1.25);
+    blacky.position.y = .015 + (z < 13.4 ? .12 * sobrePiedras : 0);
+    rutaBlacky.getTangentAt(avance, direccionBlacky);
+    perro.rotation.y = Math.atan2(direccionBlacky.x, direccionBlacky.z) - .63*reposo;
+
+    const ritmo = cicloBlacky * 2*Math.PI;
+    const impulso = correr * .067 * Math.max(0, Math.sin(2*ritmo));
+    for (const { pata, rodilla, pie, extremo, desfase } of patas) {
+      const delantera = extremo > 0;
+      const p = (cicloBlacky + desfase + (delantera ? .26*correr : 0)) % 1;
+      const apoyo = .62 - .18*correr;
+      const vuelo = Math.max(0, (p - apoyo) / (1 - apoyo));
+      const paso = (.17 + .05*correr) * (p < apoyo ? 1 - 2*p/apoyo : -Math.cos(Math.PI*vuelo));
+      const barrido = (palada + desfase) * 2*Math.PI;
+      const alcance = paso*marcha + (delantera
+        ? .08*sentado + .55*dormir + cavar*(.17 + .245*Math.cos(barrido))
+        : .19*reposo - .1*cavar);
+      const descenso = delantera ? .39*dormir + .21*cavar : .4*reposo;
+      pata.position.y = .665 - descenso + impulso;
+      const elevacion = delantera ? .16*cavar*Math.max(0, -Math.sin(barrido)) : 0;
+      const altura = .61 - descenso - elevacion - marcha*(.083 + .065*correr)*Math.sin(Math.PI*vuelo)**2;
+      // Al tumbarse estira las patas delanteras y recoge las traseras.
+      const flexion = extremo * Math.acos(Math.min(1, Math.hypot(altura, alcance) / .65));
+      pata.rotation.x = -Math.atan2(alcance, altura) + flexion;
+      rodilla.rotation.x = -2*flexion;
+      pie.rotation.x = -pata.rotation.x - rodilla.rotation.x;
+    }
+    const respiracion = .012*Math.sin(t*2.3);
+    torso.position.y = .74 - .19*sentado - .393*dormir - .105*cavar + impulso
+      + marcha*.014*Math.sin(2*ritmo) + reposo*respiracion;
+    torso.rotation.x = -.52*sentado + .25*cavar;
+    torso.rotation.z = marcha*.032*Math.sin(ritmo);
+    cuelloBlacky.rotation.x = 1.02*dormir + .45*cavar;
+    cabeza.position.set(0, .45 - .48*dormir - .22*cavar, .66 + .17*dormir + .1*cavar);
+    cabeza.rotation.x = .52*sentado + .045*dormir + .48*cavar
+      + (1-dormir)*(.04*marcha*Math.cos(2*ritmo) - .06 - .12*Math.sin(t*.7));
+    cabeza.rotation.y = .16*Math.sin(t*.85) + .21*dormir;
+    cabeza.rotation.z = .14*sentado*Math.sin(t*1.8) + .075*marcha*Math.cos(t*1.2);
+    const parpadeo = T.MathUtils.smoothstep(Math.abs(t % 4.3 - 3.6), 0, .14);
+    ojos.scale.y = .06 + .94*parpadeo*(1-dormir);
+    brilloOjos.visible = ojos.scale.y > .35;
+    barbilla.position.y = -.188 + .063*(dormir + cavar);
+    lengua.scale.setScalar(1 - dormir - cavar);
+    lengua.visible = dormir + cavar < .8;
+    lengua.rotation.x = .07*Math.sin(t*5);
+    orejas.forEach(oreja => { oreja.rotation.x = .13 + marcha*(.1 + .14*correr)*Math.sin(2*ritmo - .6); });
+    cola.rotation.x = -.52 + .67*cavar + .52*sentado - .17*reposo + .09*marcha*Math.cos(t*2);
+    cola.rotation.y = .31*(1-dormir)*Math.sin(t*3) + .72*reposo;
+    punta.rotation.x = .12 + .53*reposo;
+    punta.rotation.y = .26*(1-dormir)*Math.sin(t*3 - .65) + .48*reposo;
+  }
+
+  // El taller oculta parte del circuito. Un clic sobre su pared debe pasar de largo.
+  const volumenTaller = new T.Box3(new T.Vector3(-8, -.18, -5), new T.Vector3(8, 6.2, 10.5));
+  const cruceTaller = new T.Vector3();
   const objetivos: T.Object3D[] = [];
   escena.traverse(obj => {
     if (obj.userData.toque || obj.userData.point !== undefined) objetivos.push(obj);
@@ -2528,6 +2691,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   let sobreTorre = false;
   const avisarTorre = (detail: "entra" | "sale" | "toca" | "fuera") => window.dispatchEvent(new CustomEvent("torre-aldea", { detail }));
   function clearHover() {
+    aro.visible = false;
     if (sobreTorre) avisarTorre("sale");
     sobreTorre = false;
     hovered?.removeAttribute("data-hover");
@@ -2602,19 +2766,24 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     pointer.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
     ray.setFromCamera(pointer,camara);
     // La nieve, el humo y el bosque de fondo no son zonas interactivas.
-    let object: T.Object3D | null = ray.intersectObjects(objetivos, true)[0]?.object ?? null;
+    const impacto = ray.intersectObjects(objetivos, true)[0];
+    let object: T.Object3D | null = impacto?.object ?? null;
     // Elementos de la aldea que responden al clic: torre del reloj, trineo con renos y caseta de chocolate.
     for (let o: T.Object3D | null = object; o; o = o.parent) {
       const tipo = o.userData.toque as string | undefined;
       if (!tipo) continue;
+      if (tipo === "blacky" && ray.ray.intersectBox(volumenTaller, cruceTaller)
+        && cruceTaller.distanceTo(ray.ray.origin) < impacto.distance) return clearHover();
       if (torreEnfocada() && tipo !== "reloj") break;
       if (tipo !== "reloj" || !sobreTorre) clearHover();
       if (tipo === "reloj" && !sobreTorre && event.type !== "click") {
         sobreTorre = true;
         avisarTorre("entra");
       }
+      aro.visible = tipo === "blacky";
       host.style.cursor = "pointer";
       if (event.type === "click") {
+        if (tipo === "blacky") { clearHover(); recordarBlacky?.(); return; }
         reaccionar(tipo, o);
         programar();
       }
@@ -2722,6 +2891,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     ajustarCalidad(ahora);
     const alternar = preferencia.matches;
     const ambiente = alternar ? 0 : ahora / 1000;
+    const animarBlacky = !alternar && enInicio() && !torreEnfocada() && !aro.visible;
+    pasearBlacky(animarBlacky ? pasos60 / 60 : 0, alternar);
     if(view==="mesa" || (view==="inicio" && !enViaje)) entregada=false;
     if(mensajeroMostrado===undefined || alternar){mensajeroMostrado=messenger;inicioCambio=-1;}
     else if(messenger!==mensajeroMostrado && inicioCambio<0) inicioCambio=ahora;
@@ -3200,6 +3371,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         selector.style.left = T.MathUtils.clamp(x, margen, ancho - 2 * offsetX - margen) + "px";
         selector.style.top = Math.min(y + 18, alto - selector.offsetHeight - 8) + "px";
         if(fuera) delete selector.dataset.anclado; else selector.dataset.anclado="";
+      }
+      // Blacky puede alejarse aunque el puntero permanezca quieto.
+      if (aro.visible || pendiente) blacky.updateWorldMatrix(true, true);
+      if (aro.visible && !pendiente) {
+        ray.setFromCamera(pointer, camara);
+        if (!enInicio() || !ray.intersectObject(perro, true).length) clearHover();
       }
       if (pendiente) {
         interact(pendiente);

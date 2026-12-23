@@ -56,11 +56,19 @@ export function lucesDeAdviento(ahora: Date): number {
   return Math.min(ahora.getDate(), 3 * LUCES_POR_NIVEL);
 }
 
-/** Franja según el reloj del visitante. `?hora=0…23` la sobrescribe para probarla. */
-export function franjaLocal(busqueda = window.location.search, ahora = ahoraLocal()): Franja {
+/** Hora según el reloj del visitante. `?hora=0…23` la sobrescribe para probarla. */
+export function horaAldea(busqueda = window.location.search, ahora = ahoraLocal()): number {
   const prueba = new URLSearchParams(busqueda).get("hora") ?? "";
   const valida = /^\d{1,2}$/.test(prueba) && Number(prueba) < 24;
-  return franjaDeHora(valida ? Number(prueba) : ahora.getHours());
+  return valida ? Number(prueba) : ahora.getHours();
+}
+
+export function franjaLocal(busqueda = window.location.search, ahora = ahoraLocal()): Franja {
+  return franjaDeHora(horaAldea(busqueda, ahora));
+}
+
+export function duermeBlacky(hora: number): boolean {
+  return hora >= 1 && hora < 6;
 }
 
 export type Cuenta = { dias: number; horas: number; minutos: number; segundos: number };

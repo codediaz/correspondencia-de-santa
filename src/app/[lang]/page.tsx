@@ -96,6 +96,13 @@ const rincones = [
   ["Chimenea", "El fuego sigue encendido."], ["Regalos", "¿Qué habrá dentro?"],
 ];
 
+/** Idioma en que se envió la carta; las antiguas no lo guardaban y eran en español. */
+const idiomaDe = (carta: CartaRecord) => carta.locale ?? "es";
+
+/** Fecha de la carta más reciente que ya se vio en el buzón, para avisar solo de las que llegan después. */
+const CLAVE_VISTAS = "buzon-visto-v1";
+const masReciente = (cartas: CartaRecord[]) => cartas.reduce((ultima, c) => c.fecha > ultima ? c.fecha : ultima, "");
+
 type TabActiva = "postal" | "recientes";
 const CLAVE_BLOQUEO = "correo-bloqueo-v1";
 /** Reloj leído solo desde manejadores de eventos y efectos (nunca durante el render). */
@@ -563,6 +570,13 @@ export default function Home() {
   }, [bloqueoHasta]);
   const [postalActual, setPostalActual] = useState<CartaRecord | null>(null);
   const [cartasRecientes, setCartasRecientes] = useState<CartaRecord[]>([]);
+  const [vistoHasta, setVistoHasta] = useState<string>();
+  const cartasNuevas = vistoHasta === undefined ? [] : cartasRecientes.filter(c => c.fecha > vistoHasta);
+  function marcarVistas(cartas: CartaRecord[]) {
+    const fecha = masReciente(cartas);
+    setVistoHasta(previa => previa && previa > fecha ? previa : fecha);
+    try { localStorage.setItem(CLAVE_VISTAS, fecha); } catch {}
+  }
   const [busqueda, setBusqueda] = useState("");
   const terminos = paraBuscar(busqueda).split(/\s+/).filter(Boolean);
   // Solo se ofrecen los países que tienen cartas, con su cantidad.
@@ -571,7 +585,12 @@ export default function Home() {
     .map(p => ({ ...p, cantidad: cartasRecientes.filter(c => c.pais === p.id).length }))
     .filter(p => p.cantidad > 0);
   const paisActivo = paisesCartas.some(p => p.id === filtroPais) ? filtroPais : "todos";
+  // Mientras nadie elija otro, sigue el idioma de la página. Va sin banderas: en este panel una bandera siempre es un país.
+  const [idiomaElegido, setIdiomaElegido] = useState<string>();
+  const filtroIdioma = idiomaElegido ?? locale;
+  const soloFaltaIdioma = terminos.length === 0 && paisActivo === "todos";
   const cartasFiltradas = cartasRecientes.filter(c => {
+    if (filtroIdioma !== "todos" && idiomaDe(c) !== filtroIdioma) return false;
     if (paisActivo !== "todos" && c.pais !== paisActivo) return false;
     const fecha = new Date(c.fecha).toLocaleDateString(locale, { dateStyle: "long" });
     const contenido = paraBuscar([c.nombre, c.ciudad, opciones.find(p => p.id === c.pais)?.nombre, c.carta, c.respuesta, fecha].join(" "));
@@ -596,13 +615,16 @@ export default function Home() {
     // Cada vez que se abre el buzón se ven todas las cartas; al volver de una postal se conserva el filtro.
     setBusqueda("");
     setFiltroPais("todos");
+    // Si el aviso es por una carta en el otro idioma, se abre en «Todos» para que esté a la vista.
+    setIdiomaElegido(cartasNuevas.some(c => idiomaDe(c) !== locale) ? "todos" : undefined);
+    marcarVistas(cartasRecientes);
     setPaso(-1);
     leer();
     setTabActiva("recientes");
     const sentado = vista === "buzon" && lectura > 0;
     const animar = !sentado && document.querySelector(".taller-viewport canvas");
     setVista(animar ? "sentando" : "buzon");
-    void cargarCartasRecientes();
+    void cargarCartasRecientes(true);
   }
 
   // "Ver postal" desde Cartas recientes: llega el sobre y se abre con su animación.
@@ -627,17 +649,20 @@ export default function Home() {
     detenerVoz();
     setTabActiva("recientes");
     setAbriendo(false); setLlegando(false);
-    void cargarCartasRecientes();
+    marcarVistas(cartasRecientes);
+    void cargarCartasRecientes(true);
     requestAnimationFrame(() => document.querySelector(".buzon-scroll")?.scrollTo({ top: 0 }));
   }
 
-  async function cargarCartasRecientes() {
+  /** `aLaVista`: la lista está abierta, así que lo que llegue ya no necesita aviso. */
+  async function cargarCartasRecientes(aLaVista = false) {
     setCargandoRecientes(true);
     try {
       const res = await fetch("/api/carta");
       if (res.ok) {
         const data = (await res.json()) as { cartas: CartaRecord[] };
         setCartasRecientes(unicas(data.cartas ?? []));
+        if (aLaVista) marcarVistas(data.cartas ?? []);
       }
     } catch {
       // Silencioso en carga inicial; se reintenta al cambiar de pestaña o enviar
@@ -654,6 +679,11 @@ export default function Home() {
         if (activo) setVozActiva(Boolean(data?.voz));
         if (activo && data?.cartas) {
           setCartasRecientes(unicas(data.cartas));
+          // En la primera visita, lo que ya estaba en el buzón no cuenta como nuevo.
+          let vistas: string | null = null;
+          try { vistas = localStorage.getItem(CLAVE_VISTAS); } catch {}
+          if (vistas === null) marcarVistas(data.cartas);
+          else setVistoHasta(vistas);
         }
       })
       .catch(() => {
@@ -915,7 +945,7 @@ export default function Home() {
   return (<>
     {!nocheVisible && <div className="polar-game" data-telon={telon || undefined} data-torre={torreActiva || undefined} data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-consejo={consejo} data-sello={sello} data-origen={vista === "mesa" && etapa === 2 || undefined}>
       <main>
-        <TallerPolar ref={taller} />
+        <TallerPolar ref={taller} puedeRecordar={vista === "inicio" && paso === -1 && !telon && !torreActiva} />
         <div className="scene-points">{rincones.map(([name,line],i)=><button type="button" hidden key={name} data-point={i} aria-label={t(name)}
           onPointerEnter={()=>tono(784,0,.012)} onClick={e=>{
             tono(988); tono(1319,.08,.015); e.currentTarget.focus();
@@ -929,10 +959,14 @@ export default function Home() {
         {vista === "mesa" && etapa === 1 && !enviando && selectorMensajero("cambiar-mensajero")}
         <header className="game-hud"><span className="rotulo-polo"><strong>{t("✦　Polo Norte")}</strong>{!navidad && <CuentaRegresiva disabled={enviando || torre === "fiesta" || !["inicio","mesa","buzon"].includes(vista)}
           alTocar={() => { tono(988); setPaso(-1); setVista("inicio"); setTorre(actual => actual === "fiesta" ? actual : "foco"); }} />}</span><div>
-          <button type="button" disabled={enviando} onClick={switchLanguage} lang={locale === "es" ? "en" : "es"}>{locale === "es" ? "English" : "Español"}</button>
+          <button type="button" className="boton-idioma" disabled={enviando} onClick={() => { setIdiomaElegido(undefined); switchLanguage(); }} lang={locale === "es" ? "en" : "es"}><Bandera codigo={locale === "es" ? "US" : "ES"} />{locale === "es" ? "English" : "Español"}</button>
           {!navidad && !enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando || torre === "fiesta"} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setTorre("");setPaso(0);tono(784);}}>{t("？ Guía")}</button>}
           {controlMusica}
-          {!enEntrega && <button className={cx(pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || torre === "fiesta" || vista==="sentando"} onClick={() => { setTorre(""); void abrirRecientes(); }}>{t("📬 Cartas recientes (")}{cartasRecientes.length})</button>}
+          {!enEntrega && <button className={cx("boton-buzon", pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || torre === "fiesta" || vista==="sentando"} onClick={() => { setTorre(""); void abrirRecientes(); }}>{t("📬 Cartas recientes")}
+            {cartasNuevas.length > 0 && <span key={cartasNuevas.length} className="aviso-buzon">
+              <span aria-hidden="true">{cartasNuevas.length > 9 ? "9+" : cartasNuevas.length}</span>
+              <span className="sr-only">{", "}{cartasNuevas.length} {t(cartasNuevas.length === 1 ? "carta nueva" : "cartas nuevas")}</span>
+            </span>}</button>}
         </div></header>
         {paso >= 0 && (
           <aside className="polar-guide" aria-label={t("Guía del taller")} onKeyDown={e => { if (e.key === "Escape") setPaso(-1); }}>
@@ -1121,7 +1155,7 @@ export default function Home() {
               <button type="button" className="volver-recientes" onClick={volverARecientes}
                 title={t("Cartas recientes")} aria-label={t("Cartas recientes")}>
                 <span aria-hidden="true">←</span>
-                {!viendoPostal && !horizontal && <span>{t("Todas las cartas recientes (")}{cartasRecientes.length})</span>}
+                {!viendoPostal && !horizontal && <span>{t("Todas las cartas recientes")}</span>}
               </button>
             )}
             {!horizontal && accionesPostal}
@@ -1287,7 +1321,13 @@ export default function Home() {
                     ))}
                   </Select>
                 )}
-                <p role="status" className="sr-only">{(terminos.length > 0 || paisActivo !== "todos") && `${cartasFiltradas.length} / ${cartasRecientes.length}`}</p>
+                <Select label={t("Idioma")} selectedKey={filtroIdioma} onSelectionChange={id => setIdiomaElegido(String(id))}
+                  className="filtro-pais filtro-idioma" popoverClassName="lista-paises">
+                  <SelectItem id="todos" textValue={t("Todos")}>{t("Todos")}</SelectItem>
+                  <SelectItem id="es" textValue={t("Español")}>{t("Español")}</SelectItem>
+                  <SelectItem id="en-US" textValue={t("Inglés")}>{t("Inglés")}</SelectItem>
+                </Select>
+                <p role="status" className="sr-only">{(terminos.length > 0 || paisActivo !== "todos" || filtroIdioma !== "todos") && `${cartasFiltradas.length} / ${cartasRecientes.length}`}</p>
               </div>
             )}
             <div className="archivo-cartas grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1303,8 +1343,8 @@ export default function Home() {
                 </div>
               ) : cartasFiltradas.length === 0 ? (
                 <div className="py-8 text-center text-sm text-[#e9dcc0] md:col-span-2">
-                  <p>{t("Ninguna carta coincide con tu búsqueda.")}</p>
-                  <button type="button" className="limpiar-busqueda" onClick={() => { setBusqueda(""); setFiltroPais("todos"); }}>{t("Limpiar búsqueda")}</button>
+                  <p>{t(soloFaltaIdioma ? "Aún no tienes cartas en este idioma." : "Ninguna carta coincide con tu búsqueda.")}</p>
+                  <button type="button" className="limpiar-busqueda" onClick={() => { setBusqueda(""); setFiltroPais("todos"); setIdiomaElegido("todos"); }}>{t(soloFaltaIdioma ? "Ver todas las cartas" : "Limpiar búsqueda")}</button>
                 </div>
               ) : (
                 cartasFiltradas.map((item) => (

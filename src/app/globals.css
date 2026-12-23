@@ -342,6 +342,14 @@ main > section {background-color:#fffbef;}
 .game-hud {position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:clamp(.7rem,2vw,2rem);color:#fff3d3;background:linear-gradient(#191623bb,transparent);gap:.4rem}
 .game-hud strong,.game-title small {font: bold clamp(.66rem,1.3vw,.9rem) monospace;letter-spacing:.12em;text-transform:uppercase}
 .game-hud button,.game-title button,.close-panel {cursor:pointer;border:1px solid #f0c99988;border-radius:2rem;padding:.65rem 1rem;background:#251f23da;color:#fff0ce;backdrop-filter:blur(12px)}
+/* Aviso de cartas sin ver, como un sello de lacre en la esquina: no cambia el tamaño del botón */
+.game-hud .boton-buzon {position:relative}
+.aviso-buzon {position:absolute;top:-.65rem;right:-.3rem;min-width:1.35rem;height:1.35rem;padding:0 .3rem;display:grid;place-items:center;border-radius:1rem;
+  background:#b8202c;color:#fff8ea;border:1.5px solid #ffd98a;font:700 .75rem/1 system-ui;box-shadow:0 2px 8px #0007}
+@media(prefers-reduced-motion:no-preference){.aviso-buzon {animation:aviso-llega .55s cubic-bezier(.3,1.6,.5,1) both}}
+@keyframes aviso-llega {from {opacity:0;transform:scale(.2)}}
+.game-hud .boton-idioma {display:inline-flex;align-items:center;gap:.45rem}
+.game-hud .boton-idioma .bandera-iso {width:1.25rem}
 .game-hud > div {display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
 .game-title {position:absolute;bottom:0;width:100%;text-align:center;color:#fff1cb;padding:5rem 1rem min(7vh,5rem);background:linear-gradient(transparent,#18141bea 85%)}
 .game-title h1 {font:normal clamp(2.6rem,7vw,6rem)/1.18 Georgia;margin:.45rem 0 1.3rem;letter-spacing:-.025em;word-spacing:.04em;padding:0 .08em .1em;text-wrap:balance}
@@ -729,6 +737,11 @@ html {background:#162238}
 .buzon-scroll > .buscador-cartas {flex:none;padding:.25rem .25rem 1rem}
 .buscador-cartas {display:grid;grid-template-columns:minmax(0,1fr) minmax(9rem,34%);gap:.75rem;align-items:end}
 .buscador-cartas:not(:has(.filtro-pais)) {grid-template-columns:minmax(0,1fr)}
+.buscador-cartas:has(.filtro-pais:not(.filtro-idioma)) {grid-template-columns:minmax(0,1fr) minmax(8rem,24%) minmax(7.5rem,20%)}
+@media(max-width:700px){
+  .buscador-cartas:has(.filtro-pais:not(.filtro-idioma)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .buscador-cartas:has(.filtro-pais:not(.filtro-idioma)) > :first-child {grid-column:1/-1}
+}
 .buscador-cartas :is(label,.filtro-pais > span:first-child) {color:#f3e3c0}
 .buscador-cartas :is(.campo-busqueda,.filtro-pais button) {height:2.6rem;background:#fff8e5;border-color:#c59b27;color:#432e20}
 .campo-busqueda input {color:#432e20}

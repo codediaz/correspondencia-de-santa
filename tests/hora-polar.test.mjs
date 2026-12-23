@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 process.env.TZ = "America/Guayaquil";
-const { franjaDeHora, franjaLocal, cuentaNavidad, lucesDeAdviento, desfaseDePrueba, duracionDePrueba, msHastaNavidad } = createRequire(import.meta.url)("../src/lib/hora-polar.ts");
+const { duermeBlacky, horaAldea, franjaDeHora, franjaLocal, cuentaNavidad, lucesDeAdviento, desfaseDePrueba, duracionDePrueba, msHastaNavidad } = createRequire(import.meta.url)("../src/lib/hora-polar.ts");
 
 test("cada hora cae en su franja", () => {
   const horas = { noche: [0, 5, 19, 23], amanecer: [6, 7], dia: [8, 16], atardecer: [17, 18] };
@@ -48,4 +48,12 @@ test("?duracion alarga el telón solo en la prueba de medianoche", () => {
   assert.equal(duracionDePrueba("?medianoche=1&duracion=2"), 8);
   for (const sinEfecto of ["", "?duracion=60", "?medianoche=0&duracion=60", "?medianoche=1", "?medianoche=1&duracion=", "?medianoche=1&duracion=-5", "?medianoche=1&duracion=abc"])
     assert.equal(duracionDePrueba(sinEfecto), undefined, sinEfecto);
+});
+
+test("Blacky duerme cinco horas hasta el amanecer según el reloj de la aldea", () => {
+  const horas = Array.from({ length: 24 }, (_, h) => h);
+  assert.deepEqual(horas.filter(duermeBlacky), [1, 2, 3, 4, 5]);
+  const madrugada = new Date(2026, 11, 23, 5, 59, 59);
+  assert.equal(duermeBlacky(horaAldea("", madrugada)), true);
+  assert.equal(duermeBlacky(horaAldea("?hora=6", madrugada)), false);
 });
