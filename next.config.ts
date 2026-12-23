@@ -22,8 +22,19 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async rewrites() {
+    return {
+      beforeFiles: [],
+      // "/loquesea" encajaría en /[lang], cuyo layout raíz no puede mostrar la 404. Tras comprobar
+      // archivos y rutas reales, se envía a una ruta de dos segmentos que no existe.
+      afterFiles: [{ source: "/:ruta((?!es$|en-US$)[^/]+)", destination: "/no/existe" }],
+      fallback: [],
+    };
+  },
   cacheComponents: true,
   partialPrefetching: true,
+  // [lang] es el layout raíz: las rutas inexistentes usan src/app/global-not-found.tsx.
+  experimental: { globalNotFound: true },
   turbopack: {
     rules: {
       "*.css": {

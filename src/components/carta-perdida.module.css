@@ -1,0 +1,105 @@
+.pagina {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 5rem);
+  padding: 3rem max(1.5rem, calc((100vw - 68rem) / 2));
+  background: radial-gradient(ellipse at 25% 60%, #285249 0%, transparent 55%), #102f2c;
+  color: #fff6e4;
+}
+
+.sobre {
+  padding: clamp(.5rem, 1.4vw, .8rem);
+  background: repeating-linear-gradient(-45deg, #8b1e24 0 14px, #fdfbf7 14px 24px, #27553c 24px 38px, #fdfbf7 38px 48px);
+  box-shadow: 0 24px 40px -18px #04120f;
+  transform: rotate(-3deg);
+}
+
+.papel {
+  position: relative;
+  aspect-ratio: 1.6;
+  container-type: inline-size;
+  background: #fff3d9;
+  color: #542f25;
+}
+
+.direccion {
+  position: absolute;
+  left: 8%;
+  bottom: 11%;
+  width: 52%;
+  font: 4.4cqw/1.2 var(--font-handwriting);
+}
+
+.direccion span {
+  display: block;
+  padding-block: 1.6cqw .6cqw;
+  border-bottom: 1px solid #cfb28a;
+}
+
+.estampilla {
+  position: absolute;
+  top: 7%;
+  right: 5%;
+  width: 21%;
+  padding: 2cqw;
+  background: #cfe0d3;
+  outline: 1cqw dotted #fffdf8;
+  box-shadow: 0 0 0 1px #cfb28a;
+}
+
+.estampilla svg { display: block; width: 100%; }
+
+.devuelta {
+  position: absolute;
+  top: 13%;
+  left: 9%;
+  padding: 1.4cqw 3cqw 1.8cqw;
+  border: .8cqw double currentColor;
+  border-radius: 1cqw;
+  color: #a3242b;
+  font: 700 4cqw/1.2 var(--font-serif);
+  text-align: center;
+  transform: rotate(-7deg);
+}
+
+.devuelta b { display: block; font-size: 11cqw; line-height: 1; }
+
+.texto h1 {
+  font: normal clamp(2.3rem, 4.6vw, 3.8rem)/1.05 var(--font-serif);
+  letter-spacing: -.03em;
+  text-wrap: balance;
+}
+
+.texto p {
+  max-width: 30rem;
+  margin: 1.25rem 0 1.75rem;
+  color: #e2e9de;
+  line-height: 1.6;
+}
+
+.volver {
+  display: inline-block;
+  padding: .85rem 1.5rem;
+  border-radius: 2rem;
+  background: #ffe4b2;
+  color: #253b31;
+  font-weight: 650;
+}
+
+.volver:hover { background: #fff1d9; }
+.volver:focus-visible { outline: 2px solid #ffe4b2; outline-offset: 3px; }
+
+@media (max-width: 760px) {
+  .pagina { grid-template-columns: minmax(0, 1fr); align-content: center; padding-block: 2.5rem; }
+  .sobre { width: 100%; max-width: 26rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sobre { animation: llegar .6s cubic-bezier(.22, 1, .36, 1) both; }
+  .devuelta { animation: sellar .28s .55s ease-out both; }
+}
+
+@keyframes llegar { from { opacity: 0; transform: translateX(-3rem) rotate(-9deg); } }
+@keyframes sellar { from { opacity: 0; transform: rotate(-7deg) scale(1.5); } }

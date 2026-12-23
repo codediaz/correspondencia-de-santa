@@ -174,5 +174,13 @@
   "Inglés": "English",
   "Todos": "All",
   "Limpiar búsqueda": "Clear search",
-  "Ninguna carta coincide con tu búsqueda.": "No letters match your search."
+  "Ninguna carta coincide con tu búsqueda.": "No letters match your search.",
+  "Dirección no encontrada · Cartas a Santa": "Address not found · Letters to Santa",
+  "Casa sin número": "House with no number",
+  "Calle que no existe": "No Such Street",
+  "Cerca del Polo Norte": "Near the North Pole",
+  "Devuelta al remitente": "Return to sender",
+  "Rodolfo no encontró esta dirección": "Rudolph couldn’t find this address",
+  "La página que buscas no existe o cambió de lugar. El buzón de Santa sigue abierto y listo para recibir tu carta.": "The page you’re looking for doesn’t exist or has moved. Santa’s mailbox is still open and ready for your letter.",
+  "Volver al buzón de Santa": "Back to Santa’s mailbox"
 }
