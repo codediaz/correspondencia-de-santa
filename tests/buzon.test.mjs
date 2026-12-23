@@ -379,10 +379,10 @@ test("Firestore comparte el buzón, relee solo si cambia y exige la aprobación 
   assert.equal(luz.id, una.id);
   assert.equal((await buzon())[0].respuesta, "Hola Ana");
   await Promise.all([buzon(), buzon()]);
-  assert.deepEqual(lecturas, [40]); // las visitas simultáneas comparten la lectura
-  reloj += 5000;
+  assert.deepEqual(lecturas, [200]); // las visitas simultáneas comparten la lectura
+  reloj += 11_000;
   assert.deepEqual(await ids(), [una.id]);
-  assert.deepEqual(lecturas, [40, 1]); // sin novedades solo se lee la última
+  assert.deepEqual(lecturas, [200, 1]); // sin novedades solo se lee la última
 
   // Rechazada, o con Gemini caído: Santa responde, pero nada se publica
   tipo = "cruel";
@@ -395,15 +395,15 @@ test("Firestore comparte el buzón, relee solo si cambia y exige la aprobación 
   // Una carta de otra instancia aparece en la siguiente revisión
   const ajena = { ...una, id: crypto.randomUUID() };
   docs.unshift({ id: ajena.id, get: () => ajena });
-  reloj += 5000;
+  reloj += 11_000;
   assert.deepEqual(await ids(), [ajena.id, una.id]);
   // Un borrado que no es el último se nota en la relectura completa
   docs.pop();
-  reloj += 5 * 60_000 + 1;
+  reloj += 10 * 60_000 + 1;
   assert.deepEqual(await ids(), [ajena.id]);
   // Tras un fallo se vuelve a intentar enseguida
   caida = true;
-  reloj += 5000;
+  reloj += 11_000;
   assert.equal((await GET(req())).status, 503);
   caida = false;
   assert.deepEqual(await ids(), [ajena.id]);
@@ -574,4 +574,18 @@ test("un fallo de Gemini queda registrado con su código, sin la carta ni la cla
   responder = () => { throw new DOMException("Aborted", "AbortError"); };
   await enviar(AbortSignal.abort());
   assert.equal(lineas.length, 3);
+});
+
+test("el buzón no se vuelve a enviar si no cambió", async () => {
+  Object.assign(process.env, { SANTA_STORAGE: "memory", SANTA_TEXT: "local", SANTA_DAILY_LIMIT: "100" });
+  const pedir = etag => GET(new NextRequest("https://example.org/api/carta", { headers: etag ? { "if-none-match": etag } : {} }));
+  const etag = (await pedir()).headers.get("etag");
+  const igual = await pedir(etag);
+  assert.equal(igual.status, 304);
+  assert.equal(await igual.text(), "");
+  await POST(req(carta));
+  const nueva = await pedir(etag);
+  assert.equal(nueva.status, 200);
+  assert.notEqual(nueva.headers.get("etag"), etag);
+  assert.ok((await nueva.json()).cartas.length);
 });

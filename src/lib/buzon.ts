@@ -8,11 +8,11 @@ const VIDA = 30 * 86400;
 interface Cuota { dia: string; usadas: number; sal?: string; redes?: Record<string, number> }
 let cuotaLocal: Cuota | undefined;
 const memoria = new Map<string, CartaRecord>();
-const LIMITE = 40;
+const LIMITE = 200;
 // El buzón se comparte unos segundos entre todas las visitas. Al caducar solo se lee la carta más nueva;
-// la lista completa se relee si cambió o cada cinco minutos, para notar también los borrados.
-const VIGENCIA_MS = 4000;
-const RELECTURA_MS = 5 * 60_000;
+// la lista completa se relee si cambió o cada diez minutos, para notar también los borrados.
+const VIGENCIA_MS = 10_000;
+const RELECTURA_MS = 10 * 60_000;
 interface Lectura { revisar: number; releer: number; cartas: Promise<CartaRecord[]> }
 let lectura: Lectura | undefined;
 let firestore: Firestore | undefined;
