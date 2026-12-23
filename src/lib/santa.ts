@@ -27,11 +27,28 @@ export interface CartaRecord extends CartaInput {
   fecha: string;
 }
 
+const FEMENINOS = new Set("abigail araceli beatriz belen carmen caridad carol consuelo dolores elizabeth esther flor ines irene isabel jazmin judith karen leonor lourdes luz mabel maribel marisol mercedes milagros miriam monserrat montserrat nicole noemi paz pilar raquel rocio rosario ruth soledad sol yasmin".split(" "));
+const MASCULINOS = new Set("aaron abel adrian agustin alvaro andres angel axel benjamin borja bautista carlos cesar cristian cristobal daniel david diego edgar elias emmanuel enrique esteban fabian felipe felix fermin gabriel gael german gaspar hector hugo ian isaac ismael ivan jaime javier jesus joaquin joel jonas jorge jose josue juan julian kevin lucas luis manuel marcos martin mateo matias miguel moises nicolas oliver omar oscar rafael ramon raul ruben samuel santos sebastian simon thiago tomas victor vicente william xavier".split(" "));
+/** Terminan en -a u -o, pero se usan para cualquier género o contradicen la regla. */
+const AMBIGUOS = new Set("noa luca nicola sasha joshua akira amparo socorro".split(" "));
+
+/** Saludo según el primer nombre; si no es claro, uno neutro en vez de adivinar. */
+export function saludar(nombre: string): string {
+  const primero = nombre.trim().split(/[\s-]+/)[0].normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (FEMENINOS.has(primero)) return `Querida ${nombre}`;
+  if (MASCULINOS.has(primero)) return `Querido ${nombre}`;
+  if (primero.length > 2 && !AMBIGUOS.has(primero)) {
+    if (primero.endsWith("a")) return `Querida ${nombre}`;
+    if (primero.endsWith("o")) return `Querido ${nombre}`;
+  }
+  return `Hola, ${nombre}`;
+}
+
 type PlantillaSanta = (input: CartaInput) => string;
 
 const PLANTILLAS_SANTA: PlantillaSanta[] = [
   ({ nombre, ciudad }) =>
-    `¡Jo, jo, jo! Querido/a ${nombre} de ${ciudad}:\n\n` +
+    `¡Jo, jo, jo! ${saludar(nombre)} de ${ciudad}:\n\n` +
     `Muchas gracias por enviarme tu carta hasta el Polo Norte. Acabo de leerla junto a la chimenea.\n\n` +
     `Rodolfo ya está preparando su nariz brillante. Sigue compartiendo alegría esta Navidad.\n\n` +
     `Con todo mi cariño,\nSanta Claus`,
@@ -43,7 +60,7 @@ const PLANTILLAS_SANTA: PlantillaSanta[] = [
     `Un abrazo gigante,\nSanta Claus`,
 
   ({ nombre, ciudad }) =>
-    `Querido/a ${nombre} en ${ciudad}:\n\n` +
+    `${saludar(nombre)} de ${ciudad}:\n\n` +
     `¡Gracias por escribirme! Aquí en el Polo Norte los elfos celebraron tu carta con chocolate caliente.\n\n` +
     `Nunca dejes de creer en la magia de estas fiestas.\n\n` +
     `Con afecto navideño,\nSanta Claus`,

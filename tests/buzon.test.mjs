@@ -142,6 +142,14 @@ test("respuestas de Santa de 300 caracteres como máximo", () => {
   }
 });
 
+test("Santa saluda según el nombre y no usa formas dobles", () => {
+  const { saludar, generarRespuesta } = load("../src/lib/santa.ts");
+  for (const n of ["Lucía", "Ana de la Cruz", "María José", "Belén", "Rocío", "Carmen"]) assert.equal(saludar(n), `Querida ${n}`);
+  for (const n of ["Mateo", "José María", "Andrés", "Bautista", "Sebastián"]) assert.equal(saludar(n), `Querido ${n}`);
+  for (const n of ["Alex", "Noa", "Xyz", "J"]) assert.equal(saludar(n), `Hola, ${n}`);
+  for (let i = 0; i < 4; i++) assert.doesNotMatch(generarRespuesta({ nombre: "Ana", ciudad: "Quito", carta: "x".repeat(i) }), /o\/a/);
+});
+
 test("cartas no aptas: Santa responde y no se guardan; las demás se corrigen", async t => {
   const previo = { ...process.env };
   t.after(() => { for (const k in process.env) if (!(k in previo)) delete process.env[k]; Object.assign(process.env, previo); });
