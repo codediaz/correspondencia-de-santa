@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 process.env.TZ = "America/Guayaquil";
-const { franjaDeHora, franjaLocal, cuentaNavidad } = createRequire(import.meta.url)("../src/lib/hora-polar.ts");
+const { franjaDeHora, franjaLocal, cuentaNavidad, lucesDeAdviento, desfaseDePrueba } = createRequire(import.meta.url)("../src/lib/hora-polar.ts");
 
 test("cada hora cae en su franja", () => {
   const horas = { noche: [0, 5, 19, 23], amanecer: [6, 7], dia: [8, 16], atardecer: [17, 18] };
@@ -23,4 +23,15 @@ test("la cuenta apunta a la medianoche local del próximo 25", () => {
   assert.equal(cuentaNavidad(new Date(2026, 11, 25)), null);
   assert.equal(cuentaNavidad(new Date(2026, 11, 25, 23, 59, 59)), null);
   assert.deepEqual(cuentaNavidad(new Date(2026, 11, 26)), { dias: 364, horas: 0, minutos: 0, segundos: 0 });
+});
+
+test("la torre enciende una luz por día hasta las 24 de Nochebuena", () => {
+  const luces = (mes, dia) => lucesDeAdviento(new Date(2026, mes, dia, 12));
+  assert.deepEqual([luces(10, 30), luces(11, 1), luces(11, 22), luces(11, 24), luces(11, 25), luces(11, 26)], [0, 1, 22, 24, 24, 0]);
+});
+
+test("?ahora desplaza el reloj solo con una fecha válida", () => {
+  const real = new Date(2026, 11, 20).getTime();
+  assert.equal(desfaseDePrueba("?ahora=2026-12-24T23:59:50", real), new Date(2026, 11, 24, 23, 59, 50).getTime() - real);
+  for (const mala of ["", "?ahora=", "?ahora=ayer", "?ahora=2026-99-99T10:00"]) assert.equal(desfaseDePrueba(mala, real), 0, mala);
 });

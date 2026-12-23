@@ -2,7 +2,7 @@ import { rostroTaller } from "./rostro-taller";
 import { pantallaMovil, tabletVertical } from "@/lib/pantalla";
 import * as T from "three";
 import { ambientes, bovedaPolar } from "./cielo-polar";
-import { franjaLocal, type Franja } from "@/lib/hora-polar";
+import { ahoraLocal, franjaLocal, lucesDeAdviento, LUCES_POR_NIVEL, type Franja } from "@/lib/hora-polar";
 import { ajustarRenderVoxel, crearFlama, crearRenderVoxel, superficiesVoxel, texturaPixel } from "./materiales-voxel";
 
 const crema = "#ffe5b6";
@@ -1484,7 +1484,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   claros.push([12.2, -2.5, 4.6]);
   cerca(9.8, 0, 9.8, 2.4); cerca(9.8, 2.4, 11.2, 2.4); cerca(12.8, 2.4, 14.2, 2.4); cerca(14.2, 2.4, 14.2, 0);
 
-  // Torre del Reloj del Polo Norte (izquierda, detrás del cartel) marcando las 11:55
+  // Torre del Reloj del Polo Norte (izquierda, detrás del cartel) con la hora local del visitante
   const torre = grupo(fuera, -13.5, 0, 12.5);
   torre.userData.toque = "reloj";
   torre.rotation.y = Math.atan2(7 + 13.5, 36 - 12.5);
@@ -1503,11 +1503,20 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(reloj, Math.sin(ang) * .52, Math.cos(ang) * .52, .08, h % 3 ? .05 : .08, h % 3 ? .1 : .16, .02, "#2b2a2e").rotation.z = -ang;
   }
   const manecillaHora = grupo(reloj, 0, 0, .1);
-  manecillaHora.rotation.z = -((11 + 55 / 60) / 12) * Math.PI * 2;
   bloque(manecillaHora, 0, .19, 0, .07, .38, .02, "#2b2a2e");
   const manecillaMinuto = grupo(reloj, 0, 0, .12);
-  manecillaMinuto.rotation.z = -(55 / 60) * Math.PI * 2;
   bloque(manecillaMinuto, 0, .27, 0, .045, .54, .02, "#2b2a2e");
+  const segundero = grupo(reloj, 0, 0, .14);
+  bloque(segundero, 0, .2, 0, .022, .66, .015, "#c9323b");
+  function ponerEnHora() {
+    const ahora = ahoraLocal();
+    // El segundero avanza a saltos cortos, como el de un reloj mecánico.
+    const s = ahora.getSeconds() - 1 + T.MathUtils.smoothstep(ahora.getMilliseconds(), 0, 160);
+    const m = ahora.getMinutes() + ahora.getSeconds() / 60;
+    segundero.rotation.z = -s / 60 * Math.PI * 2;
+    manecillaMinuto.rotation.z = -m / 60 * Math.PI * 2;
+    manecillaHora.rotation.z = -(ahora.getHours() % 12 + m / 60) / 12 * Math.PI * 2;
+  }
   // Destello dorado de las agujas al tocar la torre
   const matDestelloReloj = traslucido("#ffd36b", 0);
   matDestelloReloj.blending = T.AdditiveBlending;
@@ -1524,10 +1533,53 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     reloj.add(m);
     return m;
   });
-  let inicioCampanada = -1;
-  bloque(reloj, 0, 0, .14, .1, .1, .03, oro);
+  let inicioCampanada = -1, campanaDeFiesta = false;
+  function repicar(fiesta: boolean) {
+    inicioCampanada = performance.now();
+    campanaDeFiesta = fiesta;
+  }
+  bloque(reloj, 0, 0, .16, .1, .1, .03, oro);
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) bloque(torre, dx * .95, 7.65, dz * .95, .25, 1.1, .25, "#5b3826");
-  bloque(torre, 0, 7.6, 0, .6, .55, .6, oro, true);
+  // Campana dorada colgada del tejado: gira sobre su yugo al repicar
+  const campana = grupo(torre, 0, 8.1, 0);
+  for (const [y, lado, alto] of [[-.08, .16, .16], [-.23, .36, .16], [-.42, .5, .24], [-.6, .72, .12]]) bloque(campana, 0, y, 0, lado, alto, lado, oro, true);
+  bloque(campana, 0, -.72, 0, .16, .14, .16, "#8a5a1e");
+  const brilloCampana = new T.Mesh(cubo, matDestelloReloj);
+  brilloCampana.position.y = -.4;
+  brilloCampana.scale.setScalar(.95);
+  campana.add(brilloCampana);
+  const luzTorre = new T.PointLight("#ffbe5c", 0, 12, 2);
+  luzTorre.position.set(0, 7.4, 2.4);
+  torre.add(luzTorre);
+
+  // Luces de adviento: tres cornisas de ocho, repetidas en el frente y los costados. Se enciende una por día.
+  const nivelesTorre = [2.74, 4.3, 6.62], carasTorre = 3;
+  const totalLuces = nivelesTorre.length * LUCES_POR_NIVEL * carasTorre;
+  const matAdviento = new T.MeshBasicMaterial(), matHaloAdviento = traslucido("#ffb84d", .3);
+  matHaloAdviento.blending = T.AdditiveBlending;
+  extras.push(matAdviento);
+  const bombillasTorre = new T.InstancedMesh(cubo, matAdviento, totalLuces);
+  const halosTorre = new T.InstancedMesh(cubo, matHaloAdviento, totalLuces);
+  mallasInstanciadas.push(bombillasTorre, halosTorre);
+  torre.add(bombillasTorre, halosTorre);
+  nivelesTorre.forEach((y) => bloque(torre, 0, y + .13, 0, 2.12, .06, 2.12, "#5b3826"));
+  let encendidasTorre = -1;
+  function encenderTorre() {
+    const encendidas = lucesDeAdviento(ahoraLocal());
+    if (encendidas === encendidasTorre) return;
+    encendidasTorre = encendidas;
+    const tono = new T.Color(), pos = new T.Vector3(), giro = new T.Quaternion(), escala = new T.Vector3();
+    for (let i = 0; i < totalLuces; i++) {
+      const cara = i % carasTorre - 1, orden = Math.floor(i / carasTorre), prendida = orden < encendidas;
+      const x = -.84 + orden % LUCES_POR_NIVEL * .24;
+      pos.set(cara ? cara * 1.05 : x, nivelesTorre[Math.floor(orden / LUCES_POR_NIVEL)], cara ? -cara * x : 1.05);
+      bombillasTorre.setMatrixAt(i, matrizParticula.compose(pos, giro, escala.setScalar(.12)));
+      bombillasTorre.setColorAt(i, tono.set(prendida ? "#ffdc82" : "#33292a"));
+      halosTorre.setMatrixAt(i, matrizParticula.compose(pos, giro, escala.setScalar(prendida ? .23 : 0)));
+    }
+    bombillasTorre.instanceMatrix.needsUpdate = halosTorre.instanceMatrix.needsUpdate = true;
+    if (bombillasTorre.instanceColor) bombillasTorre.instanceColor.needsUpdate = true;
+  }
   for (let k = 0; k < 5; k++) {
     const w = 2.6 - k * .5;
     bloque(torre, 0, 8.35 + k * .3, 0, w, .3, w, k % 2 ? "#9b2f35" : "#b8323d");
@@ -2087,7 +2139,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     lucesEstacion.forEach((l, i) => l.scale.setScalar(.115 * (.9 + .15 * Math.sin(a * 2.4 + i * 1.3))));
     llamaJefe.scale.set(.2, .24 * (.9 + .15 * Math.sin(a * 11)), .2);
     luzJefe.intensity = (3 + Math.sin(a * 9) * .4) * nivelFaroles;
-    const campanada = inicioCampanada < 0 ? 1 : (performance.now() - inicioCampanada) / 1600;
+    ponerEnHora();
+    const repique = inicioCampanada < 0 ? Infinity : (performance.now() - inicioCampanada) / 1000;
+    const durRepique = campanaDeFiesta ? 12 : 2.6;
+    // En la fiesta cada segundo es una campanada nueva; un toque suelto brilla una sola vez.
+    const campanada = repique >= durRepique ? 1 : campanaDeFiesta ? repique % 1 : Math.min(.999, repique / 1.6);
+    const vaiven = repique < durRepique && !preferencia.matches ? Math.min(1, repique * 3) * (1 - suavizar(repique, durRepique * .45, durRepique)) : 0;
+    campana.rotation.z = Math.sin(repique < durRepique ? repique * Math.PI : 0) * .6 * vaiven;
+    luzTorre.intensity = 7 * encendidasTorre / 24 * Math.max(.15, nivelFaroles) + (1 - campanada) * (campanaDeFiesta ? 45 : 18);
+    matHaloAdviento.opacity = .26 + .07 * Math.sin(a * 1.7);
     if (campanada < 1) {
       matDestelloReloj.opacity = (1 - campanada) * .9;
       chispasReloj.forEach((c) => {
@@ -2396,6 +2456,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const vidrioApagado = new T.Color("#5c7196"), blanco = new T.Color(0xffffff), tinte = new T.Color();
   let franja: Franja | undefined;
   function ambientar() {
+    encenderTorre();
     const actual = franjaLocal();
     if (actual === franja) return;
     franja = actual;
@@ -2462,7 +2523,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const ray = new T.Raycaster();
   const pointer = new T.Vector2();
   let hovered: HTMLButtonElement | undefined;
+  let sobreTorre = false;
+  const avisarTorre = (detail: "entra" | "sale" | "toca" | "fuera") => window.dispatchEvent(new CustomEvent("torre-aldea", { detail }));
   function clearHover() {
+    if (sobreTorre) avisarTorre("sale");
+    sobreTorre = false;
     hovered?.removeAttribute("data-hover");
     hovered = undefined;
     host.style.cursor = "";
@@ -2471,9 +2536,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const orbita = { yaw: 0, pitch: 0, zoom: 1, yawObj: 0, pitchObj: 0, zoomObj: 1, ultimoToque: 0 };
   let arrastre: { x: number; y: number; yaw: number; pitch: number; movido: boolean } | null = null;
   let ignorarClic = false;
+  const torreEnfocada = () => game?.dataset.torre === "foco" || game?.dataset.torre === "fiesta";
   const enInicio = () => game?.dataset.view === "inicio" && game.dataset.guide === "-1";
   function alPresionar(e: PointerEvent) {
-    if (!enInicio() || e.button !== 0) return;
+    if (!enInicio() || torreEnfocada() || e.button !== 0) return;
     arrastre = { x: e.clientX, y: e.clientY, yaw: orbita.yawObj, pitch: orbita.pitchObj, movido: false };
   }
   function alArrastrar(e: PointerEvent) {
@@ -2499,7 +2565,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     host.style.cursor = "";
   }
   function alRueda(e: WheelEvent) {
-    if (!enInicio()) return;
+    if (!enInicio() || torreEnfocada()) return;
     e.preventDefault();
     orbita.zoomObj = T.MathUtils.clamp(orbita.zoomObj * (1 + Math.sign(e.deltaY) * .06), .82, 1.12);
     orbita.ultimoToque = performance.now();
@@ -2515,7 +2581,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
 
   // Reacción de un elemento de la aldea al tocarlo (animación + evento para el sonido y la burbuja de la página).
   function reaccionar(tipo: string, o: T.Object3D) {
-    if (tipo === "reloj") inicioCampanada = performance.now();
+    if (tipo === "reloj") {
+      repicar(false);
+      avisarTorre("toca");
+    }
     if (tipo === "cascanueces") inicioSaludo = performance.now();
     if (tipo === "oso") inicioSaltoOso = performance.now();
     o.localToWorld(puntoToque.copy((o.userData.ancla as T.Vector3 | undefined) ?? new T.Vector3()));
@@ -2536,12 +2605,23 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     for (let o: T.Object3D | null = object; o; o = o.parent) {
       const tipo = o.userData.toque as string | undefined;
       if (!tipo) continue;
-      clearHover();
+      if (torreEnfocada() && tipo !== "reloj") break;
+      if (tipo !== "reloj" || !sobreTorre) clearHover();
+      if (tipo === "reloj" && !sobreTorre && event.type !== "click") {
+        sobreTorre = true;
+        avisarTorre("entra");
+      }
       host.style.cursor = "pointer";
       if (event.type === "click") {
         reaccionar(tipo, o);
         programar();
       }
+      return;
+    }
+    // Con la torre en primer plano, tocar cualquier otro punto devuelve la vista a la aldea.
+    if (torreEnfocada()) {
+      clearHover();
+      if (event.type === "click") avisarTorre("fuera");
       return;
     }
     while(object && object.userData.point === undefined) object = object.parent;
@@ -2986,6 +3066,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       const wide=camara.aspect>1;
       anchors[1].copy(mensajero.raiz.position).y += 2.7;
       const guide = Number(game?.dataset.guide ?? -1);
+      const enTorre = view === "inicio" && guide < 0 && torreEnfocada();
       const reading = !!entregada && view==="buzon" || enViaje && entrega>0;
       const move = lectura || view==="mesa" ? 1 : reading ? entrega : enViaje ? 1 - suavizar(t, 0, .65) : 0;
       const desdeMesa = view === "mesa" || (enViaje && t < .65);
@@ -2999,6 +3080,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         cameraTarget.copy(anchors[6]);
         cameraPosition.copy(cameraTarget).addScaledVector(frenteTorre,9.5);
         cameraPosition.y += 1.4;
+      }else if(enTorre){
+        // El reloj, la campana y los tres niveles de luces en un mismo encuadre.
+        cameraTarget.copy(anchors[6]).y = 5.1;
+        cameraPosition.copy(cameraTarget).addScaledVector(frenteTorre,12.5);
+        cameraPosition.y += .9;
       }else if(guide >= 0 && guide < 3){
         cameraTarget.copy(anchors[[0,1,3][guide]]);
         cameraTarget.y = 1.3;
@@ -3070,13 +3156,27 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       }
       markers.forEach((marker,i)=>{
         projected.copy(anchors[i]).project(camara);
-        const oculto = guide>=0 || view!=="inicio" || Math.abs(projected.x)>1 || Math.abs(projected.y)>1 || Math.abs(projected.z)>1;
+        const oculto = guide>=0 || enTorre || view!=="inicio" || Math.abs(projected.x)>1 || Math.abs(projected.y)>1 || Math.abs(projected.z)>1;
         if (marker.hidden !== oculto) marker.hidden = oculto;
         if(!oculto){
           marker.style.left = (50+projected.x*50)+"%";
           marker.style.top = (50-projected.y*50)+"%";
         }
       });
+      const cartel=game?.querySelector<HTMLElement>(".cartel-torre");
+      if(cartel){
+        // A la derecha de la esfera si cabe; en pantallas estrechas, centrado bajo ella.
+        torre.localToWorld(projected.set(1.35,5.4,1)).project(camara);
+        const medio=cartel.offsetWidth/2, alta=cartel.offsetHeight/2;
+        let x=(1+projected.x)*ancho/2+18+medio, y=(1-projected.y)*alto/2;
+        if(x+medio>ancho-12){
+          torre.localToWorld(projected.set(0,2.5,1)).project(camara);
+          x=(1+projected.x)*ancho/2;
+          y=(1-projected.y)*alto/2+alta+10;
+        }
+        cartel.style.left=T.MathUtils.clamp(x,medio+12,Math.max(medio+12,ancho-medio-12))+"px";
+        cartel.style.top=T.MathUtils.clamp(y,alta+96,Math.max(alta+96,alto-alta-12))+"px";
+      }
       const selector=game?.querySelector<HTMLElement>(".cambiar-mensajero");
       if(selector && !movil.matches){
         anclaSelector.copy(mensajero.raiz.position);
@@ -3152,6 +3252,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   ajustar();
   ambientar();
   const relojAmbiente = setInterval(ambientar, 15000);
+  // Con movimiento reducido la escena no se anima, pero el reloj debe seguir en hora.
+  const tictac = setInterval(() => { if (preferencia.matches && visible) programar(); }, 1000);
+  const alMedianoche = () => { repicar(true); encenderTorre(); programar(); };
+  window.addEventListener("medianoche-aldea", alMedianoche);
 
   return {
     finalizar() { omitirEntrega(); entregada = true; programar(); },
@@ -3173,6 +3277,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       host.removeEventListener("pointercancel", alSoltar);
       host.removeEventListener("wheel", alRueda);
       clearInterval(relojAmbiente);
+      clearInterval(tictac);
+      window.removeEventListener("medianoche-aldea", alMedianoche);
       delete game?.dataset.franja;
       cambios.disconnect();
       medidas.disconnect();

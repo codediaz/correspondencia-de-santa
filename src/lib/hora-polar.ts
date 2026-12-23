@@ -7,8 +7,29 @@ export function franjaDeHora(hora: number): Franja {
   return "noche";
 }
 
+/** Diferencia con el reloj real que pide `?ahora=2026-12-24T23:59:50` (hora local), o 0 si no es válida. */
+export function desfaseDePrueba(busqueda: string, real: number): number {
+  const prueba = new URLSearchParams(busqueda).get("ahora") ?? "";
+  const fecha = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(prueba) ? new Date(prueba).getTime() : NaN;
+  return Number.isNaN(fecha) ? 0 : fecha - real;
+}
+
+let desfase: number | undefined;
+/** Reloj del visitante. Con `?ahora=` arranca en ese instante al cargar la página y sigue corriendo. */
+export function ahoraLocal(): Date {
+  desfase ??= desfaseDePrueba(window.location.search, Date.now());
+  return new Date(Date.now() + desfase);
+}
+
+export const LUCES_POR_NIVEL = 8;
+/** Luces encendidas en la torre: una por cada día de diciembre, hasta las 24 (tres niveles) en Nochebuena. */
+export function lucesDeAdviento(ahora: Date): number {
+  if (ahora.getMonth() !== 11 || ahora.getDate() > 25) return 0;
+  return Math.min(ahora.getDate(), 3 * LUCES_POR_NIVEL);
+}
+
 /** Franja según el reloj del visitante. `?hora=0…23` la sobrescribe para probarla. */
-export function franjaLocal(busqueda = window.location.search, ahora = new Date()): Franja {
+export function franjaLocal(busqueda = window.location.search, ahora = ahoraLocal()): Franja {
   const prueba = new URLSearchParams(busqueda).get("hora") ?? "";
   const valida = /^\d{1,2}$/.test(prueba) && Number(prueba) < 24;
   return franjaDeHora(valida ? Number(prueba) : ahora.getHours());

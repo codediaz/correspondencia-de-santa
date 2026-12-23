@@ -18,15 +18,21 @@ import { prepararVoz, type EstadoVoz, type CacheVoz } from "@/lib/voz-postal";
 import { pulirCarta, pulirNombre } from "@/lib/redaccion";
 import { generarRespuesta, sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, plegarPapel, golpeTecla, iniciarFogata, iniciarMusica, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
+import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, repiqueMedianoche, campanillaRetorno, cascabeles, plegarPapel, golpeTecla, iniciarFogata, iniciarMusica, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
 
-import { CuentaRegresiva } from "@/components/cuenta-regresiva";
+import { CartelTorre, CuentaRegresiva, type EstadoTorre } from "@/components/cuenta-regresiva";
+import { ahoraLocal } from "@/lib/hora-polar";
 import { Autocompletar } from "@/components/autocompletar";
 const GloboOrigen = dynamic(() => import("@/components/globo-origen"), { ssr: false });
 const Navidad = dynamic(()=>import("@/components/navidad"),{ssr:false});
+function esDia25(){
+  const hoy = ahoraLocal();
+  return hoy.getMonth()===11 && hoy.getDate()===25;
+}
+/** Lo que duran las doce campanadas antes de pasar a la escena de Navidad. */
+const REPIQUE_MS = 12500;
 function esNavidad(){
-  const hoy = new Date();
-  return (hoy.getMonth()===11 && hoy.getDate()===25) || new URLSearchParams(location.search).get("navidad")==="1";
+  return esDia25() || new URLSearchParams(location.search).get("navidad")==="1";
 }
 
 const MAX_CARTA_LENGTH = 500;
@@ -104,19 +110,33 @@ export default function Home() {
     setSonido(on);
   }
   const [navidad,setNavidad]=useState(false);
+  const [torre,setTorre]=useState<EstadoTorre>("");
   const [nueva,setNueva]=useState<Luz>();
   useEffect(()=>{
+    let timer=0, repique=0, vispera=false;
     const actualizar=()=>{
+      if(repique) return;
+      // Si la medianoche llega con la página a la vista, primero repica la torre.
+      if(esDia25() && vispera && document.visibilityState==="visible"){
+        vispera=false;
+        setTorre("fiesta");
+        window.dispatchEvent(new Event("medianoche-aldea"));
+        repique=window.setTimeout(()=>{repique=0;setTorre("");actualizar();},REPIQUE_MS);
+        return;
+      }
+      vispera=!esDia25();
       const hoy=esNavidad();
       setNavidad(hoy);
       if(hoy && !audio.current && typeof AudioContext !== "undefined") activar(true);
     };
     const frame=requestAnimationFrame(actualizar);
-    const timer=setInterval(actualizar,1000);
+    const latir=()=>{actualizar();timer=window.setTimeout(latir,1005-ahoraLocal().getMilliseconds());};
+    timer=window.setTimeout(latir,1000);
     window.addEventListener("popstate", actualizar);
     return ()=>{
       cancelAnimationFrame(frame);
-      clearInterval(timer);
+      clearTimeout(timer);
+      clearTimeout(repique);
       window.removeEventListener("popstate", actualizar);
     };
   },[]);
@@ -194,6 +214,29 @@ export default function Home() {
     };
     window.addEventListener("toque-aldea", alTocar);
     return () => window.removeEventListener("toque-aldea", alTocar);
+  }, []);
+  // Torre del Reloj: el cartel aparece al pasar el cursor y la cámara se acerca al tocarla.
+  useEffect(() => {
+    const alInteractuar = (e: Event) => {
+      const gesto = (e as CustomEvent<"entra" | "sale" | "toca" | "fuera">).detail;
+      setTorre(actual => {
+        if (actual === "fiesta") return actual;
+        if (gesto === "toca") return "foco";
+        if (gesto === "fuera") return "";
+        if (actual === "foco") return actual;
+        return gesto === "entra" ? "hover" : "";
+      });
+    };
+    const alEscapar = (e: KeyboardEvent) => { if (e.key === "Escape") setTorre(actual => actual === "foco" ? "" : actual); };
+    const alRepicar = () => efectoRef.current(ctx => repiqueMedianoche(ctx));
+    window.addEventListener("torre-aldea", alInteractuar);
+    window.addEventListener("keydown", alEscapar);
+    window.addEventListener("medianoche-aldea", alRepicar);
+    return () => {
+      window.removeEventListener("torre-aldea", alInteractuar);
+      window.removeEventListener("keydown", alEscapar);
+      window.removeEventListener("medianoche-aldea", alRepicar);
+    };
   }, []);
   // Sonidos que dispara la escena 3D: pasos (nieve o madera) y la fogata mientras Santa está sentado.
   const [fogata, setFogata] = useState(false);
@@ -786,8 +829,10 @@ export default function Home() {
     <Navidad sonido={controlMusica} nueva={nueva} destello={() => efecto(ctx => destelloMagico(ctx, .22))}
       escribir={() => { setPaso(-1); setVista("mesa"); }} />
   );
+  const torreActiva = vista === "inicio" && paso < 0 ? torre : "";
+  const torreCerca = torreActiva === "foco" || torreActiva === "fiesta";
   return (
-    <div className="polar-game" data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-consejo={consejo} data-sello={sello} data-origen={vista === "mesa" && etapa === 2 || undefined}>
+    <div className="polar-game" data-torre={torreActiva || undefined} data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-consejo={consejo} data-sello={sello} data-origen={vista === "mesa" && etapa === 2 || undefined}>
       <main>
         <TallerPolar ref={taller} />
         <div className="scene-points">{rincones.map(([name,line],i)=><button type="button" hidden key={name} data-point={i} aria-label={t(name)}
@@ -801,11 +846,12 @@ export default function Home() {
           </div>
         )}
         {vista === "mesa" && etapa === 1 && !enviando && selectorMensajero("cambiar-mensajero")}
-        <header className="game-hud"><span className="rotulo-polo"><strong>{t("✦　Polo Norte")}</strong>{!navidad && <CuentaRegresiva />}</span><div>
+        <header className="game-hud"><span className="rotulo-polo"><strong>{t("✦　Polo Norte")}</strong>{!navidad && <CuentaRegresiva disabled={enviando || !["inicio","mesa","buzon"].includes(vista)}
+          alTocar={() => { tono(988); setPaso(-1); setVista("inicio"); setTorre(actual => actual === "fiesta" ? actual : "foco"); }} />}</span><div>
           <button type="button" disabled={enviando} onClick={switchLanguage} lang={locale === "es" ? "en" : "es"}>{locale === "es" ? "English" : "Español"}</button>
-          {!navidad && !enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setPaso(0);tono(784);}}>{t("？ Guía")}</button>}
+          {!navidad && !enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setTorre("");setPaso(0);tono(784);}}>{t("？ Guía")}</button>}
           {controlMusica}
-          {!enEntrega && <button className={cx(pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || vista==="sentando"} onClick={abrirRecientes}>{t("📬 Cartas recientes (")}{cartasRecientes.length})</button>}
+          {!enEntrega && <button className={cx(pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || vista==="sentando"} onClick={() => { setTorre(""); void abrirRecientes(); }}>{t("📬 Cartas recientes (")}{cartasRecientes.length})</button>}
         </div></header>
         {paso >= 0 && (
           <aside className="polar-guide" aria-label={t("Guía del taller")} onKeyDown={e => { if (e.key === "Escape") setPaso(-1); }}>
@@ -836,7 +882,8 @@ export default function Home() {
             </div>
           </aside>
         )}
-        {vista === "inicio" && paso < 0 && <div className="game-title"><small>{t("Oficina de Papá Noel")}</small><h1>{t("Correo de")} <em>{t("Medianoche")}</em></h1><button onClick={() => {if (!audio.current) activar(true); setVista("mesa");}}>{t("Escribir carta a Santa　→")}</button></div>}
+        {torreActiva && <CartelTorre estado={torreActiva} cerrar={() => setTorre("")} />}
+        {vista === "inicio" && paso < 0 && !torreCerca && <div className="game-title"><small>{t("Oficina de Papá Noel")}</small><h1>{t("Correo de")} <em>{t("Medianoche")}</em></h1><button onClick={() => {if (!audio.current) activar(true); setVista("mesa");}}>{t("Escribir carta a Santa　→")}</button></div>}
         <div className="game-panels">
         {["mesa","buzon"].includes(vista) && <button className="close-panel" disabled={enviando} onClick={() => { setVista("inicio"); }} aria-label={t("Cerrar panel")}>✕</button>}
         <section
