@@ -1177,24 +1177,146 @@ html {background:#162238}
 .noche {position:fixed;inset:0;background:#04142d;color:#ffedbe;font:500 1rem system-ui}
 .noche canvas {display:block;width:100%;height:100%}
 .noche::after {content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 43%,#01091a26 73%,#01071980 110%)}
-.noche section {position:absolute;z-index:1;top:9%;right:max(3.5%,env(safe-area-inset-right));width:min(29%,24rem);background:transparent;display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem;justify-items:center}
-.lectura-mapa {position:relative;width:100%;min-width:0;max-height:50dvh;overflow:auto;scrollbar-width:thin;scrollbar-color:#b28c53 transparent;padding:clamp(1.1rem,2.1vw,1.8rem);border:4px solid transparent;background:linear-gradient(112deg,#f6e5c1,#fff8e7 40%,#f9ebcd) padding-box,repeating-linear-gradient(135deg,#963d38 0 8px,#f4e1b8 8px 14px,#305368 14px 22px,#f4e1b8 22px 28px) border-box;box-shadow:0 16px 42px #0005,inset 0 0 0 4px #faebcb,inset 0 0 0 5px #bc9967;border-radius:.5rem;color:#452f20;overflow-wrap:anywhere;transform-origin:50% 0}
-.lectura-mapa small {display:flex;align-items:center;gap:.72em;font:700 .74rem/1.45 system-ui;color:#784327;letter-spacing:.075em;text-transform:uppercase;border-bottom:1px solid #af844d66;padding-bottom:.77em}
+.noche section {position:absolute;z-index:1;top:5%;right:max(3%,env(safe-area-inset-right));width:min(31%,42rem);background:transparent;display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem;justify-items:center}
+.lectura-mapa {position:relative;width:100%;min-width:0;--base:clamp(1.05rem,1.5vw,2.4rem);--ajuste:1;max-height:min(74dvh,95dvh - 9rem);display:flex;flex-direction:column;overflow:hidden;padding:clamp(1.1rem,1.9vw,2.4rem);border:4px solid transparent;background:linear-gradient(112deg,#f6e5c1,#fff8e7 40%,#f9ebcd) padding-box,repeating-linear-gradient(135deg,#963d38 0 8px,#f4e1b8 8px 14px,#305368 14px 22px,#f4e1b8 22px 28px) border-box;box-shadow:0 16px 42px #0005,inset 0 0 0 4px #faebcb,inset 0 0 0 5px #bc9967;border-radius:.5rem;color:#452f20;overflow-wrap:anywhere;transform-origin:50% 0}
+.lectura-mapa small {display:flex;align-items:center;gap:.72em;flex:none;font:700 clamp(.74rem,.85vw,1.2rem)/1.45 system-ui;color:#784327;letter-spacing:.075em;text-transform:uppercase;border-bottom:1px solid #af844d66;padding-bottom:.77em}
 .lectura-mapa small span {min-width:0}
 .bandera-iso {flex:none;display:inline-block;width:2em;aspect-ratio:4/3;background:center/cover no-repeat;border-radius:2px;box-shadow:0 0 0 1px #58331c26,0 1px 3px #5c3a1826}
-.lectura-mapa h2 {font:bold clamp(1.4rem,2.1vw,1.95rem)/1.16 Georgia,serif;color:#832d29;margin:.52em 0 .33em}
-.lectura-mapa p {white-space:pre-wrap;font:clamp(1rem,1.27vw,1.19rem)/1.55 Georgia,serif}
+.lectura-mapa h2 {font:bold clamp(1.4rem,2.1vw,3rem)/1.16 Georgia,serif;color:#832d29;margin:.52em 0 .33em}
+.lectura-mapa p {white-space:pre-wrap;font:calc(var(--base)*var(--ajuste))/1.5 Georgia,serif}
+.lectura-mapa[data-largo=corta] {--ajuste:1.2}
+.lectura-mapa[data-largo=media] {--ajuste:1.08}
+/* La letra se ajusta para que quepa todo (navidad.tsx); si no basta, esta hoja sube sola. */
+.hoja-mapa {flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:none}
+.lectura-mapa::after,.tiempo-mapa {content:"";position:absolute;inset:auto 5px 5px;height:max(3px,.4vh);background:#bc996740}
+.tiempo-mapa {z-index:1;background:linear-gradient(90deg,#b8741a,#eeb23a);transform:scaleX(0);transform-origin:0 50%}
+.noche[data-proyeccion] {cursor:none}
+.noche[data-proyeccion] .lectura-mapa {max-height:74dvh}
 .noche section>div {display:flex;align-items:center;gap:.25rem;max-width:100%;border-radius:.65rem;background:#091b30ed;border:1px solid #e9cb8a70;box-shadow:0 5px 16px #00122544}
 .noche button {cursor:pointer;padding:.68rem 1rem;border-radius:.55rem;font:600 .87rem system-ui;color:#fff3d7;transition:background-color .2s,box-shadow .2s}
 .noche section>div button+button {position:relative}
 .noche section>div button+button::before {content:"";position:absolute;left:-.125rem;top:25%;height:50%;border-left:1px solid #ffeab14d}
 .noche button:hover {background-color:#284159}
-.noche button:focus-visible,.lectura-mapa:focus-visible {outline:2px solid #ffeab1;outline-offset:3px}
+.noche button:focus-visible,.hoja-mapa:focus-visible {outline:2px solid #ffeab1;outline-offset:3px}
 .noche .escribir-noche {background-color:#832831;border:1px solid #dcb97c;font:bold 1.05rem Georgia,serif;padding:.84rem 1.42rem;box-shadow:0 5px 15px #0004,inset 0 1px #ffffff21}
 .noche .escribir-noche:hover {background-color:#9c333a;box-shadow:0 5px 16px #0005,inset 0 0 0 1px #e6c991}
+.recien-llegada {flex:none;align-self:flex-start;margin-top:.7rem;padding:.2rem .6rem;border-radius:.3rem;background:#832d29;color:#fff3d7;font:700 .78rem/1.4 system-ui}
+.noche[data-oculta] section,.noche:not([data-cartas]) section,.noche[data-oculta] .control-musica {opacity:0}
+
+.noche canvas {opacity:0;transition:opacity .4s}
+.noche[data-dibujada] canvas {opacity:1}
+/* Movimiento reducido: fundido cruzado de la aldea a la Navidad */
+.noche[data-fundido] {z-index:20;opacity:0;pointer-events:none;transition:opacity .6s ease}
+.noche[data-fundido=funde] {opacity:1}
+
+/* ---- Telón de medianoche. Última campanada = 0 s ----
+   0–1,4 s iris hacia el reloj · 1,2–4,5 s vuelo del trineo · 2,3 s título · espera a la escena · 1,4 s de apertura.
+   Lo que se mueve con el telón cerrado solo anima transform y opacity: no se corta mientras se prepara la escena. */
+@property --iris {syntax:"<percentage>";inherits:true;initial-value:0%}
+.telon-navidad {--trineo:clamp(23rem,62vw,72rem);position:fixed;inset:0;z-index:30;overflow:hidden;color:#fff1cb;animation:iris-cierra 1.4s cubic-bezier(.45,0,.35,1) both}
+.telon-navidad[data-fase=abre] {--iris-x:50%!important;--iris-y:46%!important;pointer-events:none;animation:iris-abre 1.4s .2s cubic-bezier(.45,0,.4,1) both}
+.telon-noche {position:absolute;inset:0;overflow:hidden;background:#04142d;
+  mask-image:radial-gradient(circle farthest-corner at var(--iris-x,50%) var(--iris-y,46%),transparent var(--iris),#000 calc(var(--iris) + .4%))}
+/* Aro dorado que recorre el filo del círculo */
+.telon-borde {position:absolute;inset:0;animation:aro-brilla .7s ease-in-out infinite alternate;background:radial-gradient(circle farthest-corner at var(--iris-x,50%) var(--iris-y,46%),
+  transparent calc(var(--iris) - 1.6%),#ffc05c4d calc(var(--iris) - .5%),#ffe9b0 var(--iris),#ffd27a calc(var(--iris) + .5%),#ffb84d40 calc(var(--iris) + 1.4%),transparent calc(var(--iris) + 5%))}
+.telon-cielo {position:absolute;inset:-3%;animation:cielo-deriva 14s ease-in-out infinite alternate}
+.telon-cielo canvas {display:block;width:100%;height:100%}
+.telon-aurora {position:absolute;inset:-12% -20% 34%;opacity:.3;filter:blur(38px);mix-blend-mode:screen;
+  background:linear-gradient(100deg,transparent 8%,#2dffa0 24%,transparent 38%,#2fd9e0 54%,transparent 68%,#a68bff 82%,transparent 94%);
+  mask-image:linear-gradient(transparent,#000 35%,transparent);animation:aurora-ondea 7s ease-in-out infinite alternate}
+.telon-aurora + .telon-aurora {animation-duration:9.5s;animation-direction:alternate-reverse;scale:-1 1;opacity:.22}
+.telon-fondo {position:absolute;inset:0;background:radial-gradient(ellipse 75% 70% at 50% 48%,#0b234700 0,#06163573 60%,#020a1ce0 100%),linear-gradient(transparent 55%,#04102ab3)}
+.telon-estrella {position:absolute;width:var(--lado);height:var(--lado);translate:-50% -50%;
+  background:linear-gradient(#fff6d8,#fff6d8) 50%/2px 100% no-repeat,linear-gradient(#fff6d8,#fff6d8) 50%/100% 2px no-repeat,radial-gradient(circle,#ffeab1aa,transparent 60%);
+  animation:estrella-parpadea var(--ritmo) var(--fase) ease-in-out infinite alternate}
+.telon-nieve {position:absolute;inset:calc(var(--paso)*-1) -2rem 0;background-size:var(--paso) var(--paso);animation:nieve-cae linear infinite,nieve-mece ease-in-out infinite alternate}
+.telon-trineo {position:absolute;top:0;left:0;width:var(--trineo);aspect-ratio:9.9/5.4;will-change:transform}
+.telon-trineo > div {position:absolute;inset:0}
+.telon-trineo > div::before {content:"";position:absolute;inset:-12% -6%;background:radial-gradient(closest-side,#ffc56a4d,#ffb84d1f 55%,transparent)}
+.telon-trineo canvas {position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.telon-trineo b {position:absolute;left:var(--nariz-x,-50%);top:var(--nariz-y,0);width:15%;aspect-ratio:1;translate:-50% -50%;
+  background:radial-gradient(closest-side,#ff5a3ccc,#ff3a2466 35%,transparent);animation:estrella-parpadea .7s ease-in-out infinite alternate}
+.telon-vuelo i {position:absolute;width:var(--lado);height:var(--lado);opacity:0;background:var(--tono);box-shadow:0 0 calc(var(--lado)*1.6) calc(var(--lado)*.45) #ffb03a80;
+  animation:chispa-queda 2.1s var(--espera) ease-out both}
+/* Mismo tratamiento que «Correo de Medianoche» en la portada */
+.telon-titulo {--fin:calc(var(--pluma) + var(--trazo));position:absolute;inset:auto 0 clamp(3%,7vh,14%);text-align:center;animation:titulo-entra .5s var(--pluma) ease-out both}
+.telon-titulo > div {padding:2.5rem 1rem;background:radial-gradient(closest-side,#ffb54d3d,#ffa63a17 55%,transparent)}
+.telon-titulo p {position:relative;display:inline-block;margin-inline:-.4em;white-space:nowrap;font:normal min(clamp(2.7rem,8vw,7rem),10.2vw)/1.18 Georgia,serif;letter-spacing:-.025em}
+.telon-letras {display:block;padding-inline:.4em;color:transparent;background:linear-gradient(#fff3d2 18%,#f6cf7a 58%,#dfa042 88%);background-clip:text;filter:drop-shadow(0 2px 10px #04102ae6) drop-shadow(0 0 22px #ffb84d73)}
+/* Escritura: la ventana recortada avanza y las letras retroceden lo mismo, así que quedan quietas mientras se descubren.
+   Solo se mueve con transform: no se entrecorta mientras se monta la escena. El reflejo usa el mismo recurso. */
+.telon-escrito {display:block;clip-path:inset(-50% 0);animation:ventana var(--trazo) var(--pluma) linear both}
+.telon-escrito .telon-letras {animation:letras-quietas var(--trazo) var(--pluma) linear both}
+.telon-reflejo {position:absolute;inset:0;mask-image:linear-gradient(105deg,transparent 41%,#000 49%,#000 51%,transparent 59%);animation:reflejo 4.2s var(--fin) ease-in-out infinite both}
+.telon-reflejo .telon-letras {color:#fffdf2;background:none;filter:none;text-shadow:0 0 7px #ffe6a0,0 0 18px #ffc04d;animation:reflejo-quieto 4.2s var(--fin) ease-in-out infinite both}
+.telon-pluma {position:absolute;inset:0;animation:pluma-avanza var(--trazo) var(--pluma) linear both}
+.telon-pluma b {position:absolute;left:0;top:52%;width:1.9em;aspect-ratio:1;margin:-.95em;
+  background:radial-gradient(closest-side,#fff 5%,#ffe9a8 11%,#ffb84d73 30%,transparent 72%),radial-gradient(50% 3.5% at 50% 50%,#fffbe8,#ffd97999 45%,transparent),radial-gradient(3.5% 50% at 50% 50%,#fffbe8,#ffd97999 45%,transparent);
+  animation:pluma-brilla calc(var(--trazo) + .5s) var(--pluma) both,pluma-traza .21s ease-in-out infinite alternate}
+.telon-polvo {position:absolute;width:var(--lado);height:var(--lado);background:var(--tono);box-shadow:0 0 calc(var(--lado)*1.8) calc(var(--lado)*.5) #ffb03a80;animation:chispa-queda var(--vida) var(--espera) ease-in both}
+.telon-titulo hr {position:relative;width:min(24rem,62vw);height:1px;margin:.5rem auto 0;border:0;overflow:visible;background:linear-gradient(90deg,transparent,#ffd98a 30%,#fff6d8 50%,#ffd98a 70%,transparent);animation:linea-abre .8s var(--fin) cubic-bezier(.2,.8,.3,1) both}
+.telon-titulo hr::after {content:"";position:absolute;inset:-7px 30%;background:radial-gradient(closest-side,#fff3c4,#ffc35c66 35%,transparent);animation:linea-destella 1.3s var(--fin) ease-out both}
+.telon-titulo small {display:block;margin-top:.8rem;animation:titulo-entra .8s calc(var(--fin) + .1s) ease-out both;font:600 clamp(.72rem,1.4vw,1.0625rem)/1.4 monospace;letter-spacing:.2em;text-transform:uppercase;color:#f7dfa6;text-shadow:0 1px 6px #04102a}
+.telon-navidad[data-fase=abre] .telon-titulo {animation:titulo-sale .45s ease-in both}
+.telon-navidad[data-fase=abre] .telon-vuelo {visibility:hidden}
+/* El telón no se monta con movimiento reducido; esto cubre a quien lo activa con el telón ya en pantalla. */
+@media(prefers-reduced-motion:reduce){
+  .telon-pluma,.telon-polvo,.telon-reflejo {display:none}
+  .telon-escrito,.telon-escrito .telon-letras,.telon-titulo hr {animation:none}
+}
+/* Modo foto (?medianoche=1&duracion=60): lo que mantiene viva la escena mientras el telón sigue cerrado. */
+.telon-navidad[data-foto] .telon-trineo > div {animation:trineo-x 6.5s 1.15s ease-in-out infinite,trineo-y 4.1s 1.15s ease-in-out infinite}
+.telon-navidad[data-foto] .telon-trineo b {width:19%;animation:nariz-late 1.5s ease-in-out infinite alternate}
+.telon-vuelo .telon-flotante {animation:chispa-vuela var(--vida) var(--espera) linear var(--veces) both}
+.telon-vuelo .telon-paquete {left:calc(50vw - var(--trineo)*.3);top:calc(36vh - var(--trineo)*.06);box-shadow:none;background-color:transparent;background-size:contain;
+  animation:paquete-cae var(--vida) var(--espera) both;animation-iteration-count:var(--veces)}
+.telon-paquete::before {content:"";position:absolute;inset:-65%;z-index:-1;background:radial-gradient(closest-side,#ffd98099,#ffb84d33 50%,transparent)}
+/* El aro del círculo queda en el cielo como un halo de luna tras el trineo */
+.telon-halo {position:absolute;left:50%;top:38%;width:min(78vw,74vh);aspect-ratio:1;translate:-50% -50%;opacity:0;
+  background:radial-gradient(closest-side,transparent 80%,#ffa93a40 91%,#ffcf6b 94%,#ffa93a59 96%,transparent);animation:halo-nace 2.4s 1.5s ease-out forwards,halo-late 4.5s 3.9s ease-in-out infinite alternate}
+.telon-titulo > [data-ciclo] {animation:titulo-ciclo var(--ciclo) var(--espera) ease-in-out both,titulo-respira 3.4s var(--espera) ease-in-out infinite alternate;animation-iteration-count:var(--veces),infinite}
+@keyframes aro-brilla {from {opacity:.72}}
+@keyframes nieve-mece {from {translate:calc(var(--vaiven)*-1)} to {translate:var(--vaiven)}}
+@keyframes trineo-x {25% {translate:1.6vw} 75% {translate:-1.6vw}}
+@keyframes trineo-y {25% {transform:translateY(-1.7vh) rotate(-1.3deg)} 75% {transform:translateY(1.7vh) rotate(1.3deg)}}
+@keyframes nariz-late {from {opacity:.45;transform:scale(.7)} to {opacity:1;transform:scale(1.15)}}
+@keyframes chispa-vuela {0% {opacity:0;transform:scale(.3)} 8% {opacity:1} 60% {opacity:.9} 100% {opacity:0;transform:translate(var(--deriva),var(--caida)) scale(.6) rotate(160deg)}}
+@keyframes paquete-cae {
+  0% {opacity:0;transform:scale(.2);animation-timing-function:ease-out}
+  4% {opacity:1}
+  9% {transform:translate(calc(var(--x)*.4),var(--salto)) rotate(calc(var(--giro)*.3));animation-timing-function:ease-in}
+  28% {opacity:1}
+  35%,100% {opacity:0;transform:translate(var(--x),var(--fondo)) scale(.8) rotate(var(--giro))}
+}
+@keyframes halo-nace {from {opacity:0;transform:scale(.3)} to {opacity:.32}}
+@keyframes halo-late {from {opacity:.32} to {opacity:.6;transform:scale(1.02)}}
+@keyframes titulo-ciclo {0%,48% {opacity:1} 58%,78% {opacity:0} 88%,100% {opacity:1}}
+@keyframes titulo-respira {to {scale:1.018}}
+@keyframes iris-cierra {from {--iris:100%} to {--iris:-6%}}
+@keyframes iris-abre {from {--iris:-6%} to {--iris:106%}}
+@keyframes cielo-deriva {to {transform:translate(1.4%,-1%)}}
+@keyframes aurora-ondea {from {transform:translateX(-7%) skewX(-8deg)} to {transform:translateX(7%) skewX(7deg)}}
+@keyframes estrella-parpadea {from {opacity:.25;transform:scale(.75)} to {opacity:1;transform:none}}
+@keyframes nieve-cae {to {transform:translateY(var(--paso))}}
+@keyframes chispa-queda {0% {opacity:0;transform:scale(.3)} 6% {opacity:1;transform:none} 45% {opacity:.85} 100% {opacity:0;transform:translate(var(--deriva),var(--caida)) scale(.25) rotate(80deg)}}
+@keyframes titulo-entra {from {opacity:0}}
+@keyframes ventana {from {transform:translateX(-100%)} to {transform:none}}
+@keyframes letras-quietas {from {transform:translateX(100%)} to {transform:none}}
+@keyframes reflejo {0% {transform:translateX(-64%)} 45%,100% {transform:translateX(64%)}}
+@keyframes reflejo-quieto {0% {transform:translateX(64%)} 45%,100% {transform:translateX(-64%)}}
+@keyframes pluma-avanza {from {transform:none} to {transform:translateX(100%)}}
+@keyframes pluma-brilla {0% {opacity:0;transform:scale(.2)} 9%,72% {opacity:1;transform:none} 82% {opacity:1;transform:scale(1.7) rotate(45deg)} 100% {opacity:0;transform:scale(.4) rotate(90deg)}}
+@keyframes pluma-traza {from {translate:0 -.24em} to {translate:0 .2em}}
+@keyframes linea-abre {from {opacity:0;transform:scaleX(0)}}
+@keyframes linea-destella {0% {opacity:0} 30% {opacity:1} 100% {opacity:.35}}
+@keyframes titulo-sale {to {opacity:0;transform:translateY(-.9rem)}}
+@media(prefers-reduced-motion:no-preference){.noche[data-cartas]:not([data-oculta]) section {animation:entra-correo .6s .45s ease-out both}}
+@keyframes entra-correo {from {opacity:0;scale:.95}}
+
 @media(prefers-reduced-motion:no-preference){
-  .noche .lectura-mapa {animation:abrir-pergamino .28s ease-out both}
-  .noche .lectura-mapa[data-saliendo] {animation:guardar-pergamino .17s ease-in both}
+  .noche .lectura-mapa {animation:abrir-pergamino .5s ease-out both}
+  .noche .lectura-mapa[data-saliendo] {animation:guardar-pergamino .32s ease-in both}
   @keyframes abrir-pergamino {from {opacity:0;transform:translateY(.65rem) rotate(.6deg)}}
   @keyframes guardar-pergamino {to {opacity:0;transform:translateY(-.45rem) rotate(-.5deg)}}
 }
@@ -1203,7 +1325,8 @@ html {background:#162238}
   .lectura-mapa {padding:1rem 1.15rem}
   .lectura-mapa small {font-size:.68rem;padding-bottom:.6em}
   .lectura-mapa h2 {font-size:1.25rem;margin:.35em 0 .22em}
-  .lectura-mapa p {font-size:1rem;line-height:1.4}
+  .lectura-mapa {--base:1rem}
+  .lectura-mapa p {line-height:1.4}
   .noche button {font-size:.79rem;padding:.6rem .8rem}
   .noche .escribir-noche {font-size:.96rem;padding:.7rem 1rem}
 }
@@ -1219,7 +1342,7 @@ html {background:#162238}
 }
 @media(max-height:480px) and (aspect-ratio > 23/20){
   .lectura-mapa {padding:.82rem .9rem;max-height:calc(90dvh - 6.6rem)}
-  .lectura-mapa p {font-size:.93rem}
+  .lectura-mapa {--base:.93rem}
   .lectura-mapa small {font-size:.62rem}
   .lectura-mapa h2 {font-size:1.1rem}
   .noche section {top:50%;transform:translateY(-50%)}
@@ -1228,7 +1351,7 @@ html {background:#162238}
   .noche section {gap:.32rem;bottom:max(.44rem,env(safe-area-inset-bottom))}
   .lectura-mapa {padding:.8rem .95rem;max-height:29dvh}
   .lectura-mapa h2 {font-size:1.12rem}
-  .lectura-mapa p {font-size:.94rem}
+  .lectura-mapa {--base:.94rem}
 }
 
 .folio-mapa {margin-left:auto;flex:none;font:600 .96em/1.4 system-ui;font-variant-numeric:tabular-nums;letter-spacing:.03em;color:#795536}
