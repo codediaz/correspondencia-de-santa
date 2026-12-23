@@ -1,9 +1,12 @@
+import { createHash, randomUUID } from "node:crypto";
 import { Firestore, Timestamp } from "@google-cloud/firestore";
 import { Storage } from "@google-cloud/storage";
 import type { CartaRecord } from "./santa";
 
 const VIDA = 30 * 86400;
-let cuotaLocal = { dia: "", usadas: 0 };
+/** Contador del día. Las redes se guardan como hash con una sal diaria, nunca como IP. */
+interface Cuota { dia: string; usadas: number; sal?: string; redes?: Record<string, number> }
+let cuotaLocal: Cuota | undefined;
 const memoria = new Map<string, CartaRecord>();
 const LIMITE = 40;
 // El buzón se comparte unos segundos entre todas las visitas. Al caducar solo se lee la carta más nueva;
@@ -67,24 +70,36 @@ export function limiteDiario() {
   return Number.isInteger(n) && n >= 0 && n <= 125 ? n : 0;
 }
 
+/** Cartas al día por conexión, para que una sola persona no agote el cupo de todos. */
+export function limitePorRed() {
+  const n = Number(process.env.SANTA_NETWORK_LIMIT ?? 10);
+  return Number.isInteger(n) && n >= 1 && n <= 125 ? n : 10;
+}
+
+/** Cupo tras una carta más de esa red, o null si ya no queda. */
+export function consumir(actual: Cuota | undefined, dia: string, red: string): Cuota | null {
+  if (actual && actual.dia > dia) return null;
+  const { usadas, sal = randomUUID(), redes = {} }: Partial<Cuota> & { usadas: number } = actual?.dia === dia ? actual : { usadas: 0 };
+  const clave = createHash("sha256").update(sal + red).digest("hex").slice(0, 24);
+  const propias = redes[clave] ?? 0;
+  if (usadas >= limiteDiario() || propias >= limitePorRed()) return null;
+  return { dia, usadas: usadas + 1, sal, redes: { ...redes, [clave]: propias + 1 } };
+}
+
 // La reserva se consume aunque falle el proveedor. Nunca reintentar con otro contador.
-export async function reservar() {
+export async function reservar(red: string) {
   const dia = new Date().toISOString().slice(0, 10);
   const db = nube();
   if (!db) {
-    if (cuotaLocal.dia !== dia) cuotaLocal = { dia, usadas: 0 };
-    if (cuotaLocal.usadas >= limiteDiario()) return false;
-    cuotaLocal.usadas++;
-    return true;
+    const nueva = consumir(cuotaLocal, dia, red);
+    if (nueva) cuotaLocal = nueva;
+    return Boolean(nueva);
   }
   const contador = db.doc("cuotasSanta/diaria");
   return db.runTransaction(async tx => {
-    const actual = (await tx.get(contador)).data();
-    if (actual && actual.dia > dia) return false;
-    const usadas = actual?.dia === dia ? actual.usadas : 0;
-    if (usadas >= limiteDiario()) return false;
-    tx.set(contador, { dia, usadas: usadas + 1 });
-    return true;
+    const nueva = consumir((await tx.get(contador)).data() as Cuota | undefined, dia, red);
+    if (nueva) tx.set(contador, nueva);
+    return Boolean(nueva);
   });
 }
 

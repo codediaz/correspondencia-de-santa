@@ -212,7 +212,7 @@ test("cartas no aptas: Santa responde y no se guardan; las demás se corrigen", 
 
 test("la ubicación se convierte en ciudad y país", async () => {
   const { POST: ubicar } = load("../src/app/api/ubicacion/route.ts");
-  const pedir = datos => ubicar(new Request("https://example.org", { method: "POST", body: JSON.stringify(datos) }));
+  const pedir = datos => ubicar(new Request("https://example.org", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(datos) }));
   for (const [lat, lon, ciudad, pais] of [[4.75, -74.09, "Bogotá", "CO"], [6.2, -75.57, "Medellín", "CO"], [19.36, -99.16, "Coyoacán", "MX"], [40.42, -3.68, "Madrid", "ES"], [-2.19, -79.89, "Guayaquil", "EC"]]) {
     assert.deepEqual(await (await pedir({ lat, lon })).json(), { ciudad, pais });
   }
@@ -470,4 +470,77 @@ test("la colección valida, deduplica y ordena postales y luces antiguas", () =>
   const lista = normalizarCartas([b, null, a, a, { ...b, id: "x", lat: null }]);
   assert.deepEqual(lista.map(paraGlobo).map(c => c.id), ["a", "b"]);
   assert.deepEqual(normalizarCartas(lista), lista);
+});
+
+test("filtro fijo: detecta datos personales y groserías disimuladas sin castigar cartas normales", () => {
+  const { impublicable } = load("../src/lib/seguridad.ts");
+  for (const t of ["Llámame al 0991234567", "Mi número es 099 123 4567", "+593 99-123-4567", "ana@correo.ec", "ana arroba gmail punto com", "ana (at) gmail.com",
+    "Vivo en Av. Amazonas 123", "Vivo en la calle Los Pinos # 45", "Carrera 7 # 12-30", "I live at 12 Green Street", "entra a sitio.bot",
+    "p u t a", "p.u.t.a", "pvta", "m1erda", "puuuta", "IDI0TA", "sexo"]) assert.ok(impublicable(t), t);
+  for (const t of ["Quiero un tren y una pelota", "Nací el 24/12/2018", "Hoy es 24-12-2026", "Te quiero 1000000 de veces", "Te quiero 1.000.000", "Tengo 7 años y mi hermana 10",
+    "En mi calle hay 3 perros", "Gané la carrera 3 veces", "Quiero un Nintendo Switch 2 y 3 juegos", "Quiero un arroba de dulces", "Vamos a Cuenca el 25", "Me gusta la computadora y el disputado balón",
+    "Soy Eva y vivo con mi abuelo", "Quiero 2 libros. Me gusta leer", "I want 3 cars and a road trip"]) assert.ok(!impublicable(t), t);
+});
+
+test("una carta con datos personales no se publica aunque Gemini la apruebe", async t => {
+  const previo = { ...process.env };
+  t.after(() => { for (const k in process.env) if (!(k in previo)) delete process.env[k]; Object.assign(process.env, previo); });
+  Object.assign(process.env, { SANTA_STORAGE: "memory", SANTA_VOICE: "off", SANTA_DAILY_LIMIT: "100", SANTA_TEXT: "local" });
+  const antes = (await buzon()).length;
+  const enviar = async mensaje => (await (await POST(req({ ...carta, mensaje }))).json()).carta;
+  const conDatos = "Quiero un tren. Llámame al 0991234567.";
+  let r = await enviar(conDatos);
+  assert.ok(r.rechazada && !r.guardada && /sin esos datos/.test(r.respuesta));
+  Object.assign(process.env, { SANTA_TEXT: "gemini", GEMINI_API_KEY: "prueba" });
+  let texto, respuesta = "Hola, Ana.";
+  t.mock.method(globalThis, "fetch", async () => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ tipo: "carta", carta: texto, ciudad: "Villa", respuesta }) }] }, finishReason: "STOP" }] }));
+  r = await enviar(texto = conDatos);
+  assert.ok(r.rechazada && !r.guardada && /sin esos datos/.test(r.respuesta));
+  // Quien pide ayuda conserva la respuesta de Gemini
+  respuesta = "Ana, cuéntaselo a una persona adulta de confianza.";
+  r = await enviar(texto = "Alguien me habla de sexo y me da miedo.");
+  assert.ok(r.rechazada && !r.guardada);
+  assert.equal(r.respuesta, respuesta);
+  // Santa tampoco repite un teléfono dictado por la carta
+  respuesta = "Ana, llama al 0991234567.";
+  r = await enviar(texto = "Me gusta pintar.");
+  assert.ok(r.guardada && !/099/.test(r.respuesta));
+  assert.equal((await buzon()).length, antes + 1);
+  const { respuestaDatosPersonales } = load("../src/lib/santa.ts");
+  for (const l of ["es", "en-US"]) assert.ok(respuestaDatosPersonales(l).length <= 300);
+});
+
+test("cupo por red: una conexión no agota el de todos y no se guarda su IP", () => {
+  const { consumir } = load("../src/lib/buzon.ts");
+  const { redCliente } = load("../src/lib/seguridad.ts");
+  const red = ip => redCliente(new Request("https://example.org", { headers: { "x-forwarded-for": `1.1.1.1, ${ip}` } }));
+  assert.equal(red("2001:db8:1:2::1"), red("2001:0db8:0001:0002:ffff:1:2:3"));
+  assert.notEqual(red("2001:db8:1:2::1"), red("2001:db8:1:3::1"));
+  assert.equal(red("::ffff:9.8.7.6"), "9.8.7.6");
+  assert.equal(red("9.8.7.6"), "9.8.7.6");
+  let cuota = { dia: "2026-12-23", usadas: 5 }; // documento anterior, sin redes
+  for (let i = 0; i < 10; i++) cuota = consumir(cuota, "2026-12-23", "9.8.7.6");
+  assert.equal(cuota.usadas, 15);
+  assert.equal(consumir(cuota, "2026-12-23", "9.8.7.6"), null);
+  assert.equal(consumir(cuota, "2026-12-23", "9.8.7.7").usadas, 16);
+  assert.ok(!JSON.stringify(cuota).includes("9.8.7.6"));
+  const manana = consumir(cuota, "2026-12-24", "9.8.7.6");
+  assert.equal(manana.usadas, 1);
+  assert.notEqual(manana.sal, cuota.sal);
+  assert.equal(consumir(manana, "2026-12-23", "x"), null);
+});
+
+test("las rutas rechazan envíos de otros sitios y cuerpos enormes sin leerlos enteros", async () => {
+  const { POST: ubicar } = load("../src/app/api/ubicacion/route.ts");
+  const pedir = headers => POST(new NextRequest("https://example.org/api/carta", { method: "POST", headers: { "x-real-ip": crypto.randomUUID(), ...headers }, body: JSON.stringify(carta) }));
+  assert.equal((await pedir({ "content-type": "text/plain; x=application/json" })).status, 415);
+  assert.equal((await pedir({ "content-type": "application/json", "sec-fetch-site": "cross-site" })).status, 415);
+  assert.equal((await pedir({ "content-type": "application/json; charset=utf-8", "sec-fetch-site": "same-origin" })).status, 201);
+  for (const ruta of [POST, ubicar]) {
+    let leidos = 0;
+    const body = new ReadableStream({ pull(c) { leidos += 1024; if (leidos > 50_000_000) c.close(); else c.enqueue(new Uint8Array(1024)); } });
+    const res = await ruta(new NextRequest("https://example.org", { method: "POST", headers: { "content-type": "application/json" }, body, duplex: "half" }));
+    assert.equal(res.status, 413);
+    assert.ok(leidos < 20_000, String(leidos));
+  }
 });

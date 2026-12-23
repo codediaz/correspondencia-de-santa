@@ -38,7 +38,7 @@ export const esquemaCarta = z.object({
 
 /* ---- Moderación del muro "Cartas recientes" ---- */
 
-const ENLACE = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|xyz|info|ru|cn|top|link|ly|me|co)\b)/i;
+const ENLACE = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|xyz|info|ru|cn|top|link|ly|me|co|bot|app|dev|ec|mx|ar|cl|pe|uk|us|tv|gg|shop|site|online|store|club|live)\b)/i;
 
 // Lista corta de groserías comunes en español e inglés (forma base, sin acentos).
 const OFENSIVAS = [
@@ -47,8 +47,39 @@ const OFENSIVAS = [
   "estupido", "estupida", "malparido", "hijueputa", "pinche", "mamon", "boludo", "pelotudo",
   "fuck", "shit", "bitch", "asshole", "cunt", "nigger", "faggot",
 ];
-const normalizar = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "").replace(/[0@4]/g, (c) => ({ "0": "o", "@": "a", "4": "a" })[c]!);
+const CIFRAS: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "@": "a", "$": "s" };
+const normalizar = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "").replace(/[01345@$]/g, c => CIFRAS[c]);
 const PALABRAS_OFENSIVAS = new RegExp(`\\b(${OFENSIVAS.map(normalizar).join("|")})\\b`, "i");
+
+/** Reconoce también las disimuladas: "m1erda", "p u t a", "pvta" o "puuuta". */
+function ofensivo(texto: string) {
+  const base = normalizar(texto);
+  const junto = base.replace(/\b(?:[a-z][\s.*_-]+){2,}[a-z]\b/g, m => m.replace(/[^a-z]/g, ""));
+  return [base, junto, junto.replace(/v/g, "u"), junto.replace(/([a-z])\1+/g, "$1")].some(t => PALABRAS_OFENSIVAS.test(t));
+}
+
+// Contenido sexual. No se publica, pero Santa conserva su respuesta: puede ser alguien pidiendo ayuda.
+const SEXUAL = /\b(sexo|sexual|sexuales|pene|vagina|porno|pornografia|follar|sex|porn|penis)\b/i;
+
+const CORREO = /[\p{L}\d._%+-]+\s*(?:@|\barroba\b|[([]\s*at\s*[)\]])\s*[\p{L}\d-]+\s*(?:\.|\bpunto\b|\bdot\b)\s*\p{L}{2,}/iu;
+// Siete cifras o más, una vez quitadas las fechas y las cantidades redondas ("1.000.000").
+const NO_TELEFONO = /\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b|\b\d{1,3}(?:[.,\s]?000)+\b/g;
+const TELEFONO = /(?:\d[\s().-]{0,2}){7,}/;
+const DIRECCION = new RegExp([
+  String.raw`(?<!\p{L})(?:avenida|av\.?|calle|pasaje|jiron)\s+(?:(?!hay\s|con\s|tiene|viven\s|somos\s|juegan\s)[\p{L}.]+\s+){0,3}(?:#|n[o°º]\.?|numero)?\s*\d{1,5}(?!\d)`,
+  String.raw`(?<!\p{L})(?:carrera|cra\.?|cl\.)\s*\d+\s*[a-z]?\s*(?:#|n[o°º]|con\s+calle|-)`,
+  String.raw`(?<!\d)\d{1,5}\s+(?:\p{L}+\s+){1,2}(?:street|avenue|road|lane|boulevard)(?!\p{L})`,
+].join("|"), "iu");
+
+/** Correos, teléfonos y direcciones: el buzón es público y puede haber menores. */
+export function datosPersonales(...textos: string[]) {
+  return textos.some(texto => {
+    const plano = texto.normalize("NFD").replace(/\p{Mn}/gu, "");
+    return CORREO.test(plano) || TELEFONO.test(plano.replace(NO_TELEFONO, " ")) || DIRECCION.test(plano);
+  });
+}
+
+export const contenidoSexual = (...textos: string[]) => SEXUAL.test(normalizar(textos.join(" ")));
 
 const PETICIONES_INAPROPIADAS = /\b(robar|robo|asaltar|matar|asesinar|arma|armas|pistola|bomba|droga|drogas|hackear|estafar|secuestrar|violencia|suicidio|steal|rob|kill|murder|weapon|gun|bomb|drugs|hack|scam)\b/i;
 
@@ -56,14 +87,19 @@ const PETICIONES_INAPROPIADAS = /\b(robar|robo|asaltar|matar|asesinar|arma|armas
 export function vetar(...textos: string[]): string | null {
   const todo = textos.join(" ");
   if (ENLACE.test(todo)) return "Las cartas a Santa no pueden incluir enlaces ni direcciones web.";
-  if (PALABRAS_OFENSIVAS.test(normalizar(todo))) return "Tu carta tiene palabras que no son amables. ¡Santa prefiere los mensajes bonitos!";
+  if (ofensivo(todo)) return "Tu carta tiene palabras que no son amables. ¡Santa prefiere los mensajes bonitos!";
   return null;
 }
+
+/** Lo que nunca se publica, lo apruebe quien lo apruebe. */
+export const impublicable = (...textos: string[]) => Boolean(vetar(...textos)) || datosPersonales(...textos) || contenidoSexual(...textos);
 
 /** Filtro completo sin IA: motivo de rechazo o null si el texto es apto para guardar. */
 export function moderar(...textos: string[]): string | null {
   const veto = vetar(...textos);
   if (veto) return veto;
+  if (datosPersonales(...textos)) return "Tu carta incluye datos personales y el buzón es público.";
+  if (contenidoSexual(...textos)) return "Santa no puede publicar esta carta.";
   if (PETICIONES_INAPROPIADAS.test(normalizar(textos.join(" ")))) return "Santa solo puede responder deseos amables y positivos.";
   return null;
 }
@@ -110,4 +146,45 @@ export function ipCliente(request: Request): string {
   const xff = request.headers.get("x-forwarded-for");
   const ultima = xff?.split(",").map((s) => s.trim()).filter(Boolean).at(-1);
   return ultima || request.headers.get("x-real-ip") || "desconocida";
+}
+
+/** Red del cliente: la IPv4 completa o el /64 de IPv6, porque una sola conexión dispone de todo ese bloque. */
+export function redCliente(request: Request) {
+  const ip = ipCliente(request).toLowerCase();
+  const v4 = ip.match(/^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/)?.[1];
+  if (v4) return v4;
+  if (!/^[0-9a-f:]+$/.test(ip) || !ip.includes(":")) return ip;
+  const [antes, despues] = ip.split("::");
+  const inicio = antes ? antes.split(":") : [];
+  const fin = despues ? despues.split(":") : [];
+  const grupos = despues === undefined ? inicio : [...inicio, ...Array<string>(Math.max(0, 8 - inicio.length - fin.length)).fill("0"), ...fin];
+  return grupos.slice(0, 4).map(g => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
+/* ---- Entrada de las rutas POST ---- */
+
+/** JSON estricto y enviado desde esta web. Un formulario de otra página no puede cumplirlo. */
+export function esPeticionPropia(request: Request) {
+  const tipo = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  const sitio = request.headers.get("sec-fetch-site");
+  return tipo === "application/json" && (!sitio || sitio === "same-origin");
+}
+
+/** Lee el cuerpo sin guardar nunca más de `max` bytes. Devuelve null si los supera. */
+export async function leerCuerpo(request: Request, max: number): Promise<string | null> {
+  if (Number(request.headers.get("content-length")) > max) return null;
+  if (!request.body) return "";
+  const lector = request.body.getReader();
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) return Buffer.concat(partes).toString("utf8");
+    total += value.byteLength;
+    if (total > max) {
+      void lector.cancel().catch(() => {});
+      return null;
+    }
+    partes.push(value);
+  }
 }

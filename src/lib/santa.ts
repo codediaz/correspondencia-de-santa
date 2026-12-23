@@ -44,6 +44,13 @@ export function saludar(nombre: string): string {
   return `Hola, ${nombre}`;
 }
 
+/** La carta llevaba un teléfono, un correo o una dirección. */
+export function respuestaDatosPersonales(locale: Locale = "es") {
+  return locale === "en-US"
+    ? "Thank you for writing to me! Your letter has a phone number, email or address, and anyone can read this mailbox. I set it aside to keep you safe. Will you write it again without those details?\n\nWith love,\nSanta Claus"
+    : "¡Gracias por escribirme! Tu carta lleva un teléfono, un correo o una dirección, y este buzón lo puede leer cualquiera. La dejé a un lado para cuidarte. ¿Me la escribes de nuevo sin esos datos?\n\nCon cariño,\nSanta Claus";
+}
+
 type PlantillaSanta = (input: CartaInput) => string;
 
 const PLANTILLAS_SANTA: PlantillaSanta[] = [
