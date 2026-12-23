@@ -23,7 +23,7 @@ const melodia = [
 ];
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
-export function iniciarTeclado(ctx: AudioContext) {
+function iniciarTeclado(ctx: AudioContext, salida: AudioNode) {
   // Pad y punteo pasan por un lowpass a 1800 Hz para que nunca saturen.
   const filtro = ctx.createBiquadFilter();
   filtro.type = "lowpass";
@@ -31,10 +31,6 @@ export function iniciarTeclado(ctx: AudioContext) {
   filtro.Q.value = .6;
   const maestro = ctx.createGain();
   maestro.gain.value = .08;
-  const volumen = ctx.createGain();
-  const entrada = ctx.createGain();
-  entrada.gain.setValueAtTime(0, ctx.currentTime);
-  entrada.gain.linearRampToValueAtTime(1, ctx.currentTime + 2);
   filtro.connect(maestro);
   // Los cascabeles del pulso van aparte (muy bajos) para conservar su brillo.
   const brillo = ctx.createBiquadFilter();
@@ -42,9 +38,8 @@ export function iniciarTeclado(ctx: AudioContext) {
   brillo.frequency.value = 7000;
   const nivelCascabel = ctx.createGain();
   nivelCascabel.gain.value = .012;
-  brillo.connect(nivelCascabel).connect(volumen);
-  const fondo = ctx.createGain();
-  maestro.connect(volumen).connect(entrada).connect(fondo).connect(ctx.destination);
+  brillo.connect(nivelCascabel).connect(salida);
+  maestro.connect(salida);
 
   // Pad de piano eléctrico: triángulo + seno levemente desafinados (chorus) y ataque suave.
   function acorde(notas: number[], inicio: number, pulsos: number) {
@@ -119,13 +114,103 @@ export function iniciarTeclado(ctx: AudioContext) {
   }
   programar();
   const timer = setInterval(programar, 100);
+  return () => {
+    clearInterval(timer);
+    nivelCascabel.disconnect();
+    maestro.disconnect();
+  };
+}
+
+// Compases de 6/8. El bajo y las quintas quedan suspendidos bajo la celesta.
+function iniciarCelesta(ctx: AudioContext, destino: AudioNode) {
+  const salida = ctx.createGain();
+  salida.connect(destino);
+  const compases = [
+    [38, 45, 52, 57], [35, 42, 50, 57], [31, 38, 45, 50], [33, 40, 50, 52],
+  ];
+  const caja = [
+    [81, 0, 76, 78, 0, 74], [0, 73, 74, 78, 0, 0],
+    [79, 0, 74, 69, 0, 76], [74, 0, 0, 73, 0, 0],
+    [76, 78, 0, 81, 0, 86], [85, 0, 81, 78, 0, 0],
+    [74, 0, 79, 81, 0, 76], [74, 0, 0, 69, 0, 0],
+  ];
+  const paso = 60 / 58 / 3;
+  function nota(midi: number, razon: number, inicio: number, ataque: number, nivel: number, duracion: number) {
+    const voz = ctx.createOscillator(), env = ctx.createGain();
+    voz.frequency.value = hz(midi) * razon;
+    env.gain.setValueAtTime(0, inicio);
+    env.gain.linearRampToValueAtTime(nivel, inicio + ataque);
+    if (ataque > .1) env.gain.linearRampToValueAtTime(nivel * .75, inicio + 6 * paso);
+    env.gain.exponentialRampToValueAtTime(.000001, inicio + duracion);
+    voz.connect(env).connect(salida);
+    voz.start(inicio);
+    voz.stop(inicio + duracion);
+  }
+  let compas = 0, siguiente = ctx.currentTime + .04;
+  function programar() {
+    if (siguiente > ctx.currentTime + .3) return;
+    siguiente = Math.max(siguiente, ctx.currentTime + .02);
+    for (const midi of compases[compas % 4]) {
+      nota(midi, 1, siguiente, .82, .004, 4.8);
+      nota(midi, 1.003, siguiente, 1.1, .002, 4.4);
+    }
+    caja[compas].forEach((midi, i) => {
+      if (!midi) return;
+      const inicio = siguiente + i * paso;
+      nota(midi, 1, inicio, .009, .013, 2.8);
+      nota(midi, 2.01, inicio, .006, .003, 1.25);
+      nota(midi, 3.98, inicio, .004, .001, .54);
+      if (i === 3) nota(midi + 12, 1.001, inicio + .17, .02, .0014, 2.3);
+    });
+    siguiente += 6 * paso;
+    compas = (compas + 1) % caja.length;
+  }
+  programar();
+  const timer = setInterval(programar, 100);
+  return () => { clearInterval(timer); salida.disconnect(); };
+}
+
+// Un único volumen después de la mezcla. Si se invierte el fundido, continuar
+// desde el nivel instantáneo de cada pista y cancelar su retirada pendiente.
+export function iniciarMusica(ctx: AudioContext) {
+  const volumen = ctx.createGain();
+  volumen.gain.value = 0;
+  volumen.connect(ctx.destination);
+  const duracion = 1.5;
+  function pista(iniciar: (ctx: AudioContext, salida: AudioNode) => () => void) {
+    const canal = ctx.createGain();
+    canal.gain.value = 0;
+    canal.connect(volumen);
+    let parar: (() => void) | undefined;
+    let retiro: ReturnType<typeof setTimeout> | undefined;
+    let desde = 0, hasta = 0, inicio = 0;
+    function retirar() {
+      clearTimeout(retiro);
+      parar?.();
+      parar = undefined;
+    }
+    return {
+      mostrar(activa: boolean) {
+        if (Boolean(hasta) === activa) return;
+        clearTimeout(retiro);
+        if (activa) parar ??= iniciar(ctx, canal);
+        const ahora = ctx.currentTime;
+        desde += (hasta - desde) * Math.min(1, (ahora - inicio) / duracion);
+        inicio = ahora;
+        hasta = Number(activa);
+        canal.gain.cancelScheduledValues(ahora);
+        canal.gain.setValueAtTime(desde, ahora);
+        canal.gain.linearRampToValueAtTime(hasta, ahora + duracion);
+        if (!activa) retiro = setTimeout(retirar, duracion * 1000 + 50);
+      },
+      detener() { retirar(); canal.disconnect(); },
+    };
+  }
+  const taller = pista(iniciarTeclado), cielo = pista(iniciarCelesta);
   return {
+    escena(noche: boolean) { taller.mostrar(!noche); cielo.mostrar(noche); },
     ajustar(nivel: number) { volumen.gain.setTargetAtTime(nivel, ctx.currentTime, .045); },
-    detener() {
-      clearInterval(timer);
-      entrada.disconnect();
-      fondo.disconnect();
-    },
+    detener() { taller.detener(); cielo.detener(); volumen.disconnect(); },
   };
 }
 
@@ -223,13 +308,13 @@ export function campanillaRetorno(ctx: AudioContext) {
 }
 
 /** Destello mágico cristalino al cambiar de mensajero: arpegio ascendente suave y brillante. */
-export function destelloMagico(ctx: AudioContext) {
+export function destelloMagico(ctx: AudioContext, intensidad = 1) {
   const t = ctx.currentTime + .01;
   const suave = ctx.createBiquadFilter();
   suave.type = "lowpass";
   suave.frequency.value = 5200;
   const salida = ctx.createGain();
-  salida.gain.value = .035;
+  salida.gain.value = .035 * intensidad;
   suave.connect(salida).connect(salidaEfectos(ctx));
   [1568, 1976, 2349, 3136, 3951].forEach((hz, i) => {
     const inicio = t + i * .055;

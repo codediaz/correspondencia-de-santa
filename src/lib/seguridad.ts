@@ -1,3 +1,4 @@
+import { paises } from "./origen";
 import { z } from "zod";
 import { sellosNavidenos } from "@/lib/santa";
 
@@ -24,10 +25,13 @@ const texto = (min: number, max: number, campo: string, minimo: string) =>
     .pipe(z.string().min(1, `* Ingresa ${campo}`).min(min, minimo).max(max, `* Máximo ${max} caracteres`));
 
 export const esquemaCarta = z.object({
-  nombre: texto(2, 20, "tu nombre", "* Tu nombre necesita al menos 2 letras"),
+  nombre: texto(2, 40, "tu nombre", "* Tu nombre necesita al menos 2 letras"),
   ciudad: texto(2, 30, "tu ciudad", "* Tu ciudad necesita al menos 2 letras"),
-  carta: texto(5, 500, "tu mensaje para Santa", "* Escribe un poquito más para Santa"),
-  sello: z.enum(sellosNavidenos, { error: "Elige uno de los mensajeros del Polo Norte." }),
+  pais: z.string().length(2).refine(c=>Object.hasOwn(paises,c)),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  mensaje: texto(5, 500, "tu mensaje para Santa", "* Escribe un poquito más para Santa"),
+  mensajero: z.enum(sellosNavidenos, { error: "Elige uno de los mensajeros del Polo Norte." }),
   // Honeypot: un humano nunca lo ve ni lo rellena.
   sitio_web: z.string().max(200).optional(),
 });

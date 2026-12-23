@@ -12,7 +12,7 @@ const { GET, POST } = load("../src/app/api/carta/route.ts");
 const { POST: voz } = load("../src/app/api/carta/voz/route.ts");
 const { parametrosVoz } = load("../src/lib/voz-cloud.ts");
 const { limiteDiario } = load("../src/lib/buzon.ts");
-const carta = { nombre: "Ana", ciudad: "Villa", carta: "Me gusta pintar", sello: "Rodolfo" };
+const carta = { nombre: "Ana", ciudad: "Villa", pais:"EC", lat:-1.831, lng:-78.183, mensaje: "Me gusta pintar", mensajero: "Rodolfo" };
 
 process.env.SANTA_STORAGE = "memory";
 process.env.SANTA_TEXT = "local";
@@ -39,7 +39,9 @@ test("historial privado por navegador y flujo NDJSON", async () => {
   assert.ok(eventos[1].local.includes("Ana"));
   assert.equal(eventos.at(-1).guardada, true);
   const propio = await GET(req(undefined, cookieDe(res)));
-  assert.equal((await propio.json()).cartas.length, 1);
+  const historial = (await propio.json()).cartas;
+  assert.equal(historial.length, 1);
+  assert.equal(historial[0].pais, carta.pais);
   assert.deepEqual((await (await GET(req())).json()).cartas, []);
   const otro = await POST(req(carta));
   const lista = await (await GET(req(undefined, cookieDe(otro)))).json();
@@ -150,18 +152,18 @@ test("cartas no aptas: Santa responde y no se guardan; las demás se corrigen", 
     return { ...(await res.json()).carta, guardadas };
   };
   // Modo local
-  let r = await enviar({ carta: "Eres un idiota" });
+  let r = await enviar({ mensaje: "Eres un idiota" });
   assert.ok(r.rechazada && !r.guardada && r.guardadas.length === 0);
   assert.match(r.respuesta, /a un lado.*buenos deseos/s);
-  r = await enviar({ nombre: "ana de la cruz", ciudad: "QUITO", carta: "QUERIDO SANTA. QUIERO UN TREN" });
+  r = await enviar({ nombre: "ana de la cruz", ciudad: "QUITO", mensaje: "QUERIDO SANTA. QUIERO UN TREN" });
   assert.deepEqual([r.nombre, r.ciudad, r.carta], ["Ana de la Cruz", "Quito", "Querido Santa. Quiero un tren."]);
   assert.equal(r.guardadas[0].carta, r.carta);
   for (const texto of ["cuanto es 2 mas dos", "¿Cuánto es 5 x 3?", "2 + 2 ="]) {
-    r = await enviar({ carta: texto });
+    r = await enviar({ mensaje: texto });
     assert.ok(r.motivo === "ajena" && r.guardadas.length === 0, texto);
   }
   for (const texto of ["Quiero 2 muñecas y una pelota", "Tengo dos hermanos. ¿Cuántos renos tienes?", "Somos cuatro por mi casa: mamá, papá, mi hermano y yo"]) {
-    assert.ok((await enviar({ carta: texto })).guardada, texto);
+    assert.ok((await enviar({ mensaje: texto })).guardada, texto);
   }
   // Gemini simulado
   Object.assign(process.env, { SANTA_TEXT: "gemini", GEMINI_API_KEY: "prueba" });
@@ -169,12 +171,12 @@ test("cartas no aptas: Santa responde y no se guardan; las demás se corrigen", 
   t.mock.method(globalThis, "fetch", async () => Response.json(cuerpo));
   const dice = datos => { cuerpo = { candidates: [{ content: { parts: [{ text: JSON.stringify(datos) }] }, finishReason: "STOP" }] }; };
   dice({ tipo: "carta", carta: "Hola, Santa: quiero una bici.", ciudad: "Bogotá", respuesta: "¡Hola, Rob!" });
-  r = await enviar({ nombre: "rob", ciudad: "bogota", carta: "ola santa kiero una vici" });
+  r = await enviar({ nombre: "rob", ciudad: "bogota", mensaje: "ola santa kiero una vici" });
   assert.deepEqual([r.nombre, r.ciudad, r.carta, r.guardadas.length], ["Rob", "Bogotá", "Hola, Santa: quiero una bici.", 1]);
   dice({ tipo: "carta", carta: "Un texto inventado que no tiene nada que ver.", ciudad: "Villa", respuesta: "¡Hola!" });
   assert.equal((await enviar({})).carta, "Me gusta pintar.");
   dice({ tipo: "cruel", carta: "", ciudad: "Villa", respuesta: "Ana, te quiero igual." });
-  r = await enviar({ carta: "Una carta cruel" });
+  r = await enviar({ mensaje: "Una carta cruel" });
   assert.ok(r.rechazada && !r.guardada && r.guardadas.length === 0);
   assert.equal(r.respuesta, "Ana, te quiero igual.");
   assert.equal(r.motivo, "cruel");
@@ -184,14 +186,27 @@ test("cartas no aptas: Santa responde y no se guardan; las demás se corrigen", 
   for (const l of ["es", "en-US"]) for (const m of ["ajena", "cruel"]) assert.ok(load("../src/lib/santa.ts").respuestaModeradaSanta(l, m).length <= 300);
 });
 
-test("la ubicación se convierte en ciudad", async () => {
+test("la ubicación se convierte en ciudad y país", async () => {
   const { POST: ubicar } = load("../src/app/api/ubicacion/route.ts");
   const pedir = datos => ubicar(new Request("https://example.org", { method: "POST", body: JSON.stringify(datos) }));
-  for (const [lat, lon, ciudad] of [[4.75, -74.09, "Bogotá"], [6.2, -75.57, "Medellín"], [19.36, -99.16, "Coyoacán"], [40.42, -3.68, "Madrid"]]) {
-    assert.equal((await (await pedir({ lat, lon })).json()).ciudad, ciudad);
+  for (const [lat, lon, ciudad, pais] of [[4.75, -74.09, "Bogotá", "CO"], [6.2, -75.57, "Medellín", "CO"], [19.36, -99.16, "Coyoacán", "MX"], [40.42, -3.68, "Madrid", "ES"], [-2.19, -79.89, "Guayaquil", "EC"]]) {
+    assert.deepEqual(await (await pedir({ lat, lon })).json(), { ciudad, pais });
   }
   assert.equal((await pedir({ lat: 0, lon: -140 })).status, 404);
   assert.equal((await pedir({ lat: 200, lon: 0 })).status, 400);
+});
+
+test("cada ciudad tiene un país del catálogo y se sugieren tres como máximo", () => {
+  const { paises, sugerir } = load("../src/lib/origen.ts");
+  const filas = load("../src/lib/ciudades.json").datos.split("\n");
+  assert.ok(filas.every(f => Object.hasOwn(paises, f.split("|")[4])));
+  const nombres = new Intl.DisplayNames("es", { type: "region" });
+  const opciones = Object.keys(paises).map(id => ({ id, nombre: nombres.of(id) }));
+  assert.deepEqual(sugerir(opciones, "  "), []);
+  assert.equal(sugerir(opciones, "a").length, 3);
+  assert.equal(sugerir(opciones, "ecu")[0].id, "EC");
+  assert.equal(sugerir(opciones, "mex")[0].id, "MX");
+  assert.equal(sugerir(opciones, "unidos")[0].nombre.includes("Unidos"), true);
 });
 
 test("limpieza por lotes limitada a cartas vencidas", async () => {
@@ -280,4 +295,106 @@ test("la bocina repite el PCM de la misma carta sin otra petición ni decodifica
   assert.notEqual(fuentes[3].buffer, fuentes[0].buffer);
   assert.equal(red.mock.callCount(), 2);
   otra.detener();
+});
+
+test("mapa acotado, coordenadas del catálogo y ausencia de campos privados", async () => {
+  const { GET: mapa } = load("../src/app/api/cartas/mapa/route.ts");
+  process.env.SANTA_STORAGE = "memory";
+  process.env.SANTA_TEXT = "local";
+  process.env.SANTA_DAILY_LIMIT = "100";
+  for (const invalida of [{ pais: "ZZ" }, { lat: 91 }, { lng: -181 }, { nombre: "x".repeat(41) }, { mensaje: "x".repeat(501) }]) {
+    assert.equal((await POST(req({ ...carta, ...invalida }))).status, 400);
+  }
+  const res = await POST(req({ ...carta, nombre:"A".repeat(40), ciudad:"Quito", lat:0, lng:0 }));
+  const { luz } = await res.json();
+  assert.deepEqual([luz.lat,luz.lng],[-0.23,-78.525]);
+  const propia = await (await POST(req({ ...carta, ciudad:"Mi rincón" }))).json();
+  assert.deepEqual([propia.luz.lat,propia.luz.lng],[-1.831,-78.183]);
+  await POST(req({ ...carta, sitio_web:"bot" }));
+  const lote = await mapa(req());
+  assert.equal(lote.headers.get("Cache-Control"),"public, s-maxage=60, stale-while-revalidate=300");
+  const { cartas } = await lote.json();
+  assert.ok(cartas.length <= 40);
+  assert.equal(cartas[0].id, propia.luz.id);
+  assert.ok(cartas.every(c=>!c.respuesta && !c.propietario && !c.sitio_web));
+});
+
+test("Storage publica solo tras aprobación de Gemini y recupera las últimas cartas", async t => {
+  const { Bucket } = load("@google-cloud/storage");
+  const { mapa, idMapa } = load("../src/lib/mapa.ts");
+  const previo = { ...process.env };
+  t.after(() => {
+    for (const k in process.env) if (!(k in previo)) delete process.env[k];
+    Object.assign(process.env, previo);
+  });
+  Object.assign(process.env, { SANTA_STORAGE:"firebase", FIREBASE_STORAGE_BUCKET:"prueba.firebasestorage.app",
+    SANTA_TEXT:"gemini", SANTA_VOICE:"off", GEMINI_API_KEY:"prueba" });
+  const archivos = new Map();
+  t.mock.method(File.prototype, "save", async function (data) { archivos.set(this.name, data); });
+  t.mock.method(File.prototype, "download", async function () { return [Buffer.from(archivos.get(this.name))]; });
+  t.mock.method(Bucket.prototype, "getFiles", async function (opts) {
+    assert.deepEqual(opts, {prefix:"cartas/",autoPaginate:false,maxResults:40});
+    return [[...archivos.keys()].sort().map(name=>this.file(name))];
+  });
+  let tipo = "carta";
+  t.mock.method(globalThis, "fetch", async () => Response.json({ candidates:[{ content:{ parts:[{
+    text: JSON.stringify({ tipo, ciudad:"Villa", carta:"Me gusta pintar.", respuesta:"Hola Ana" })
+  }] },finishReason:"STOP" }] }));
+  const { luz } = await (await POST(req(carta))).json();
+  assert.ok(archivos.has(`cartas/${luz.id}.json`));
+  assert.ok(idMapa(100) < idMapa(99));
+  tipo = "cruel";
+  await POST(req(carta));
+  tipo = "desconocido";
+  await POST(req(carta));
+  assert.deepEqual(await mapa(), [luz]);
+});
+
+test("cada país del mapa tiene una bandera SVG local", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const paises = load("../src/lib/paises.json");
+  for (const codigo of Object.keys(paises)) {
+    const ruta = new URL(`../public/banderas/${codigo.toLowerCase()}.svg`, import.meta.url);
+    assert.match(await readFile(ruta, "utf8"), /<svg\b/, codigo);
+  }
+});
+
+test("música polar: fundido de 1,5 s, inversión sin saltos y volumen compartido", t => {
+  const { iniciarMusica } = load("../src/lib/audio-polar.ts");
+  const ganancias = [];
+  function parametro() {
+    return { rampas: [], valores: [], cancelScheduledValues() {},
+      linearRampToValueAtTime(v, fin) { this.rampas.push([v, fin]); },
+      setValueAtTime(v) { this.valores.push(v); },
+      setTargetAtTime(v) { this.value = v; }, exponentialRampToValueAtTime() {} };
+  }
+  const nodo = { connect(destino) { return destino; }, disconnect() {} };
+  const contexto = {
+    currentTime: 0, destination: nodo,
+    createGain() {
+      const gain = parametro();
+      ganancias.push(gain);
+      return { ...nodo, gain };
+    },
+    createBiquadFilter: () => ({ ...nodo, frequency: {}, Q: {} }),
+    createOscillator: () => ({ ...nodo, frequency: {}, detune: {}, start() {}, stop() {} }),
+  };
+  const musica = iniciarMusica(contexto);
+  t.after(() => musica.detener());
+  const [volumen, taller, noche] = ganancias;
+  musica.ajustar(.27);
+  musica.escena(false);
+  contexto.currentTime = 2;
+  musica.escena(true);
+  assert.deepEqual(taller.rampas.at(-1), [0, 3.5]);
+  assert.deepEqual(noche.rampas.at(-1), [1, 3.5]);
+  contexto.currentTime = 2.75;
+  musica.escena(false);
+  assert.equal(taller.valores.at(-1), .5);
+  assert.equal(noche.valores.at(-1), .5);
+  assert.deepEqual(noche.rampas.at(-1), [0, 4.25]);
+  assert.deepEqual(taller.rampas.at(-1), [1, 4.25]);
+  assert.equal(volumen.value, .27);
+  musica.ajustar(0);
+  assert.equal(volumen.value, 0);
 });

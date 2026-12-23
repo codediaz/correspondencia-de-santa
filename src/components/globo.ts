@@ -1,0 +1,241 @@
+import { modeloSobre } from "./sobre-voxel";
+import * as T from "three";
+import { punto, texturaHalo, tierraVoxel } from "./tierra-voxel";
+import { paises, type Luz } from "@/lib/origen";
+import { santaHorizonte, nieblaPolar } from "./santa-horizonte";
+import { ajustarRenderVoxel } from "./materiales-voxel";
+
+const rad = Math.PI / 180;
+
+// La cortina de luz queda al fondo, independiente del giro de la Tierra.
+function cielo() {
+  const fondo = document.createElement("canvas");
+  fondo.width = 2048; fondo.height = 1024;
+  const ctx = fondo.getContext("2d")!;
+  const noche = ctx.createLinearGradient(0, 0, 0, 850);
+  noche.addColorStop(0, "#02091e"); noche.addColorStop(.44, "#0a2548"); noche.addColorStop(1, "#22587b");
+  ctx.fillStyle = noche; ctx.fillRect(0, 0, 2048, 1024);
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 3; i++) {
+    for (let x = 0; x < 2048; x += 2) {
+      const u = x / 2048;
+      const y = 340 + i * 47 + Math.sin(u * 8 + i * .5) * 96 + Math.sin(u * 18 + i) * 38;
+      const color = ["28,255,146", "19,162,146", "96,78,182"][i];
+      const brillo = .24 + .09 * Math.sin(u * 47) + .05 * Math.cos(u * 127) + .04 * Math.sin(x * 2);
+      const luz = ctx.createLinearGradient(0, y - 315, 0, y + 74);
+      luz.addColorStop(0, `rgba(${color},0)`);
+      luz.addColorStop(.77, `rgba(${color},${brillo})`);
+      luz.addColorStop(1, `rgba(${color},0)`);
+      ctx.fillStyle = luz; ctx.fillRect(x, y - 315, 2, 390);
+    }
+  }
+  for (let i = 0; i < 1750; i++) {
+    const x = Math.random() * 2048, y = Math.random() * 830;
+    const s = 1 + Math.random() ** 6 * 3;
+    ctx.fillStyle = i % 5 ? "#c5efffa6" : "#ffdf9a";
+    ctx.fillRect(x, y, s, s);
+    if (i % 39 === 0) {
+      ctx.fillRect(x - 4, y, 10, 1); ctx.fillRect(x, y - 5, 1, 12);
+    }
+  }
+  const mapa = new T.CanvasTexture(fondo);
+  mapa.colorSpace = T.SRGBColorSpace;
+  return mapa;
+}
+
+type Estado = { actual: Luz; pausa: boolean; destello: () => void };
+
+export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => Estado) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, stencil: true });
+  renderer.autoClear = false;
+  const fondo = new T.Scene(), escena = new T.Scene();
+  const cam = new T.OrthographicCamera(-5, 5, 5, -5, .1, 120);
+  cam.position.z = 50;
+  const aurora = cielo();
+  fondo.background = aurora;
+  const unidad = new T.BoxGeometry();
+  const pivote = new T.Group(), niebla = nieblaPolar();
+  const santa = santaHorizonte(unidad);
+  pivote.add(santa.cabeza);
+  const oro = new T.PointLight(0xffdb9e);
+  const filo = new T.DirectionalLight(0x96ffef, 2.1);
+  filo.position.set(4, 3, -1);
+  const principal = new T.DirectionalLight(0xffeee0, 1.45);
+  principal.position.set(-3, 4, 5);
+  fondo.add(pivote, niebla, oro, filo, principal, new T.HemisphereLight(0xe7f1ff, 0xb1c5ea, 1.54));
+
+  const globo = new T.Group(), mundo = new T.Group();
+  globo.add(mundo); escena.add(globo);
+  const boreal = new T.DirectionalLight(0x83ffda, 3.6);
+  boreal.position.set(5, 1.4, .35);
+  escena.add(boreal, new T.HemisphereLight(0x87b2ff, 0x283977, 1.25));
+  const voxels = tierraVoxel(unidad);
+  voxels.material.stencilWrite = true;
+  voxels.material.stencilRef = 0;
+  voxels.material.stencilZPass = T.ReplaceStencilOp;
+  mundo.add(voxels);
+  const halo = texturaHalo(), sobre = modeloSobre();
+  const anillo = new T.Mesh(new T.RingGeometry(.86, 1, 48),
+    new T.MeshBasicMaterial({ color: 0xffdc80, transparent: true, depthWrite: false, side: T.DoubleSide }));
+  mundo.add(anillo);
+  const normal = new T.Vector3(), frente = new T.Vector3(), arriba = new T.Vector3();
+  const matriz = new T.Matrix4(), inversa = new T.Quaternion();
+  const ciudades = Object.values(paises).flatMap(([, , lista]) => Object.values(lista));
+  const luces = new T.BufferGeometry().setFromPoints(ciudades.map(([lat, lng]) => punto(lat, lng, 2.077)));
+  const faros = new T.Points(luces, new T.PointsMaterial({
+    map: halo, transparent: true, depthWrite: false, sizeAttenuation: false, blending: T.AdditiveBlending,
+  }));
+  mundo.add(faros);
+  function brillo() {
+    const sprite = new T.Sprite(new T.SpriteMaterial({
+      map: halo, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    }));
+    mundo.add(sprite);
+    return sprite;
+  }
+  const grupos = new Map<string, Luz[]>();
+  for (const c of cartas) {
+    const k = c.lat + "," + c.lng;
+    grupos.set(k, [...(grupos.get(k) ?? []), c]);
+  }
+  // Rutas ambientales del correo polar. Solo los grupos reales activan la tarjeta.
+  const rutas = [...grupos.values()].map(grupo => ({ lat: grupo[0].lat, lng: grupo[0].lng, grupo }));
+  for (const [lat, lng] of [[19,-99],[41,-74],[49,-123],[51,0],[31,31],[28,77],[35,140],[-34,151],[-23,-46],[61,25],[1,104],[6,3]]) {
+    if (rutas.length >= 15) break;
+    rutas.push({ lat, lng, grupo: [] });
+  }
+  let escala = 1;
+  const viajes = rutas.map(({ lat, lng, grupo }, i) => {
+    const curva = new T.CatmullRomCurve3(Array.from({ length: 41 }, (_, k) => {
+      const f = k / 40, elevacion = Math.sin(Math.PI * f);
+      return punto(lat + (90 - lat) * f, lng + (i % 2 ? 1 : -1) * 20 * elevacion,
+        2.09 + (.36 + i % 4 * .085) * elevacion);
+    }));
+    const arco = new T.Mesh(new T.TubeGeometry(curva, 48, .0035, 4, false),
+      new T.MeshBasicMaterial({ color: 0xffce66, transparent: true, depthWrite: false }));
+    mundo.add(arco);
+    const foco = brillo();
+    curva.getPoint(0, foco.position);
+    const carta = sobre.clone();
+    mundo.add(carta);
+    const chispas = Array.from({ length: 8 }, brillo);
+    let vuelta = -1, anterior = "";
+    return (t: number, { actual, pausa, destello }: Estado) => {
+      const activo = grupo.some(c => c.id === actual.id);
+      const progreso = t / (6 + i % 5) + i * .381 + .12;
+      const f = progreso % 1;
+      if (vuelta !== Math.floor(progreso) || anterior !== actual.id) {
+        anterior = actual.id;
+        if (activo && !pausa) destello();
+        vuelta = Math.floor(progreso);
+      }
+      arco.material.opacity = activo ? .86 : grupo.length ? .61 : .32;
+      foco.scale.setScalar((grupo.length ? .18 + .05 * Math.log2(grupo.length) : .095) * (1 + .16 * Math.sin(t * 3 + i)));
+      if (activo) {
+        const fase = (t / 2) % 1;
+        anillo.position.copy(foco.position).multiplyScalar(1.004);
+        anillo.quaternion.setFromUnitVectors(normal.set(0, 0, 1), frente.copy(foco.position).normalize());
+        anillo.scale.setScalar(escala * (.65 + fase * 1.04));
+        anillo.material.opacity = .98 - .74 * fase * fase;
+      }
+      curva.getPointAt(f, carta.position);
+      // La tangente fija el rumbo. La normal de la cámara estabiliza la solapa.
+      curva.getTangentAt(f, frente);
+      arriba.crossVectors(normal.set(0, 0, 1).applyQuaternion(inversa), frente);
+      if (arriba.lengthSq() < .00001) arriba.crossVectors(normal.set(0, 1, 0), frente);
+      arriba.normalize();
+      normal.crossVectors(frente, arriba);
+      carta.quaternion.setFromRotationMatrix(matriz.makeBasis(frente, arriba, normal));
+      carta.rotateX(.22 + .18 * Math.sin(t * 1.5 + i));
+      carta.scale.setScalar(escala * (activo ? 1.18 : .79) * Math.min(1, (1 - f) * 14, f * 22));
+      chispas.forEach((m, j) => {
+        const retraso = (j + 1) * .011;
+        curva.getPointAt(Math.max(0, f - retraso), m.position);
+        m.position.x += j * .0023 * Math.sin(t * 4 + j);
+        m.position.y += j * .0018 * Math.cos(t * 3 + i);
+        m.material.opacity = (activo ? .86 : .54) * Math.max(0, 1 - j / 9) * Math.min(1, f / retraso);
+        m.scale.setScalar(escala * (.56 - .05 * j));
+      });
+    };
+  });
+  const polo = brillo();
+  polo.position.set(0, 2.095, 0);
+  mundo.traverse(objeto => {
+    if (objeto === voxels) return;
+    if (objeto instanceof T.Mesh || objeto instanceof T.Sprite || objeto instanceof T.Points) {
+      objeto.material.stencilWrite = true;
+      objeto.material.stencilFunc = T.EqualStencilFunc;
+      objeto.material.stencilRef = 0;
+      objeto.material.stencilWriteMask = 0;
+    }
+  });
+  let alturaOrigen = .8;
+  function ajustar() {
+    const w = canvas.clientWidth, h = Math.max(1, canvas.clientHeight), ratio = w / h;
+    ajustarRenderVoxel(renderer, canvas, Math.min(devicePixelRatio, 2));
+    cam.left = -5 * ratio; cam.right = 5 * ratio; cam.updateProjectionMatrix();
+    const vertical = ratio <= 1.15;
+    const cima = vertical ? 1.4 : -.18;
+
+    const radio = Math.max(vertical ? 3.55 : 5.3, ratio * 5.55);
+    // Reservar espacio bajo el punto para la tarjeta vertical y el pulso.
+    alturaOrigen = Math.max(.69, 1 - (vertical ? 1.65 : 2.4) / radio);
+    globo.scale.setScalar(radio / 2.065);
+    globo.position.y = cima - radio;
+    const tam = Math.min((4.48 - cima) / 1.235, ratio * (vertical ? 7.1 : 2.52));
+    pivote.scale.setScalar(tam);
+    pivote.position.y = cima + .546 * tam;
+    niebla.position.set(0, cima - .005 * tam, tam);
+    niebla.scale.set(tam * 2.65, tam * .63, 1);
+    oro.position.set(-tam * .48, cima - .3, tam * .99);
+    oro.intensity = tam * tam * 1.25;
+    faros.material.size = Math.max(3, Math.min(w, h) * .007);
+    escala = Math.max(13, Math.min(24, h * .028)) * 10 / (h * globo.scale.x);
+  }
+  const observer = new ResizeObserver(ajustar);
+  observer.observe(canvas); ajustar();
+  let t = 0, prev = performance.now();
+  // El eje Y de la cámara corta la esfera por encima del ecuador.
+  // Girar también en latitud para que la ciudad activa quede en la parte visible.
+  const inclinacion = (lat: number) => lat * rad - Math.asin(alturaOrigen);
+  let giro = -estado().actual.lng * rad - .3;
+  globo.rotation.x = inclinacion(estado().actual.lat);
+  let activa = estado().actual.id, inicio = 0;
+  renderer.setAnimationLoop(now => {
+    const carta = estado();
+    const dt = Math.min(.1, Math.max(0, (now - prev) / 1000)); prev = now;
+    if (!carta.pausa) t += dt;
+    niebla.material.uniforms.tiempo.value = t;
+    const cambio = activa !== carta.actual.id;
+    if (cambio) {
+      activa = carta.actual.id;
+      inicio = t;
+    }
+    // El arco activo pasa por el hemisferio visible sin saltar en el antimeridiano.
+    const objetivo = -carta.actual.lng * rad + .33 * Math.sin((t - inicio) * .26 - 1.1);
+    const diferencia = objetivo - giro;
+    const avance = carta.pausa ? (cambio ? 1 : 0) : 1 - Math.exp(-dt * 1.85);
+    giro += Math.atan2(Math.sin(diferencia), Math.cos(diferencia)) * avance;
+    globo.rotation.x += (inclinacion(carta.actual.lat) - globo.rotation.x) * avance;
+    mundo.rotation.y = giro;
+    mundo.getWorldQuaternion(inversa).invert();
+    santa.animar(t, pivote.scale.x);
+    pivote.position.x = .013 * pivote.scale.x * Math.sin(t * .69);
+    pivote.rotation.set(.07 + .045 * Math.sin(t * 1.65), .13 * Math.sin(t * .53 + .8), .025 * Math.sin(t * .77));
+    polo.scale.setScalar(.21 + .03 * Math.sin(t * 3));
+    viajes.forEach(v => v(t, carta));
+    renderer.clear();
+    renderer.render(fondo, cam);
+    renderer.clearDepth();
+    renderer.render(escena, cam);
+  });
+  return () => {
+    observer.disconnect(); renderer.setAnimationLoop(null);
+    for (const scene of [escena, fondo]) scene.traverse(m => {
+      if (m instanceof T.Mesh || m instanceof T.Sprite || m instanceof T.Points) {
+        m.geometry.dispose(); m.material.dispose();
+      }
+    });
+    voxels.dispose(); halo.dispose(); aurora.dispose(); renderer.dispose();
+  };
+}

@@ -1,3 +1,4 @@
+import { rostroTaller } from "./rostro-taller";
 import { pantallaMovil, tabletVertical } from "@/lib/pantalla";
 import * as T from "three";
 import { ajustarRenderVoxel, crearFlama, crearRenderVoxel, superficiesVoxel, texturaPixel } from "./materiales-voxel";
@@ -299,27 +300,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       bloque(cuerpo, 0, 1.29, .284, .14, .42, .04, crema);
     }
     const cabeza = grupo(cuerpo, 0, 1.51, 0);
-    bloque(cabeza, 0, .34, 0, .69, .68, .62, piel);
-    for (const lado of [-1, 1]) {
-      bloque(cabeza, lado * .16, .43, .321, .082, .097, .042, "#30283a");
-      bloque(cabeza, lado * .23, .28, .32, .112, .072, .035, "#e78c77");
-      if (!papaNoel) {
-        bloque(cabeza, lado * .39, .38, 0, .17, .18, .29, piel);
-        bloque(cabeza, lado * .48, .438, 0, .085, .095, .19, piel);
-      }
-    }
-    bloque(cabeza, 0, .33, .357, .13, .112, .11, "#f1a17e");
-    if (papaNoel) {
-      bloque(cabeza, 0, .12, .25, .71, .31, .29, crema);
-      bloque(cabeza, 0, -.05, .27, .49, .15, .26, crema);
-      bloque(cabeza, 0, .256, .415, .20, .052, .028, "#7f453e");
-    } else {
-      bloque(cabeza, 0, .2, .32, .15, .045, .035, "#8b5144");
-    }
-    bloque(cabeza, 0, .68, 0, .82, .16, .73, papaNoel ? crema : rojo);
-    bloque(cabeza, .045, .82, 0, .63, .22, .59, color);
-    bloque(cabeza, .16, .99, 0, .42, .19, .45, color);
-    bloque(cabeza, .36, 1.04, 0, .18, .18, .22, papaNoel ? crema : oro);
+    rostroTaller(cabeza, bloque, papaNoel, color);
 
     const brazos = [-1, 1].map((lado) => {
       const brazo = grupo(cuerpo, lado * .54, 1.46, 0);
@@ -2580,6 +2561,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     frame = 0;
     const view = game?.dataset.view;
     const messenger = game?.dataset.sello;
+    // Paso 2: el globo terráqueo ocupa el lugar del mensajero.
+    const enOrigen = game?.dataset.origen === "true";
+    mensajero.raiz.visible = !enOrigen;
     if (view !== "mesa") inicioMesa = 0;
     else if (!inicioMesa) inicioMesa = ahora;
     // Dejar tiempo al formulario tras el acercamiento. Los cambios de personaje,
@@ -3002,6 +2986,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
           : Math.max(wide ? 6.8 : 7, (2.65 + 3.55 * mesa) * alto / espacio);
         cameraTarget.set(pos.x - 1.08 * mesa, 1.38, pos.z + .53 * mesa);
         cameraPosition.set(cameraTarget.x + 1.65 - 1.35 * mesa, 2.65 + 1.15 * mesa, cameraTarget.z + distancia);
+        // Con el globo en pantalla la vista sube al cielo; al salir del paso 2 regresa al escritorio.
+        if (enOrigen) cameraTarget.y += 7;
       }
       const blend=alternar||camara.position.lengthSq()===0 ? 1 : 1 - .935 ** pasos60;
       camara.position.lerp(cameraPosition,blend);

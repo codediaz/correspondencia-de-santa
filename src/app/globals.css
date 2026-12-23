@@ -346,7 +346,7 @@ main > section {background-color:#fffbef;}
 .game-title h1 {font:normal clamp(2.6rem,7vw,6rem)/1.18 Georgia;margin:.45rem 0 1.3rem;letter-spacing:-.025em;word-spacing:.04em;padding:0 .08em .1em;text-wrap:balance}
 :lang(en-US) .game-title h1 {font-size:clamp(2.85rem,8vw,6.75rem);letter-spacing:0;word-spacing:.1em}
 .game-title button {background:#ffd99e;color:#452b26;font-weight:bold}
-.game-panels {position:absolute;right:clamp(.6rem,2vw,2rem);top:4.8rem;width:min(27rem,calc(100% - 1.2rem))}
+.game-panels {position:absolute;right:clamp(.6rem,2vw,2rem);top:calc(4.8rem + 5px);width:min(27rem,calc(100% - 1.2rem))}
 .game-panels section {max-height:calc(100dvh - 6rem);overflow:auto;background:#fff4dfee;border:1px solid #e0bd88;border-radius:1rem;padding:1.4rem;backdrop-filter:blur(14px);animation:polar-panel .35s ease-out}
 .game-panels h2 {padding-right:2rem}
 .game-panels .close-panel {position:absolute;right:.7rem;top:.7rem;z-index:6;width:2.4rem;height:2.4rem;padding:0;display:grid;place-items:center;font:700 1.15rem/1 Georgia,serif;color:#fff1d3;background:linear-gradient(145deg,#8f2323,#7f1d1d 60%,#5e1414);border:2px solid #d4af37;border-radius:4px;backdrop-filter:none;box-shadow:0 4px 0 #3b0d0d,inset 0 0 0 1px #d4af3755;transition:transform .08s,box-shadow .08s}
@@ -424,10 +424,22 @@ main > section {background-color:#fffbef;}
 .cabecera-respuesta + .respuesta-postal {margin-top:.25rem}
 .ficha-postal {position:relative;min-width:0;padding:.75rem 1rem;border:1px dashed #96754a;outline:2px solid #c2a478;box-shadow:2px 4px 0 #8c6b4140;overflow-wrap:anywhere}
 .cabecera-ficha {display:flex;flex:none;align-items:center;gap:.65rem;min-width:0;border-bottom:1px dotted #aa8857;padding-bottom:.5rem}
+.origen-ficha {display:flex;align-items:center;gap:.28rem;min-width:0;white-space:nowrap}
+.origen-ficha .desde-ficha,.origen-ficha .punto-ficha {flex:none}
+.origen-ficha .bandera-iso {width:16px;height:12px;border-radius:2px;box-shadow:0 0 0 1px #00000026}
+.extracto-ficha {max-height:4.5em;overflow:auto;scrollbar-width:thin;scrollbar-color:#b28c53 transparent}
 .estampilla-ficha {flex:none;display:grid;place-items:center;width:2rem;height:2.25rem;border:2px dashed #96734a;background:#ebd4a3;color:#84373b;font-size:1.4rem}
 .estampilla-ficha svg {width:90%;height:90%}
 .abrir-ficha {flex:none;white-space:nowrap;background:#873b40;color:#fff1d3;border:3px double #d0aa68;padding:.15rem .6rem;font:600 .8rem Georgia,serif;cursor:pointer}
 .abrir-ficha:active {transform:translateY(1px)}
+@media (max-width:370px) {
+  #buzon .archivo-cartas .ficha-postal {padding-inline:.25rem;gap:.25rem}
+  #buzon .cabecera-ficha {gap:.28rem}
+  #buzon .estampilla-ficha {width:1.65rem;height:1.95rem}
+  #buzon .origen-ficha {font-size:.78rem;gap:.16rem}
+  #buzon .origen-ficha span:first-child {max-width:48%;flex-shrink:0}
+  #buzon .ficha-postal .abrir-ficha {padding-inline:.27rem;font-size:.74rem}
+}
 
 .control-musica {position:relative;display:inline-flex}
 .volumen-musica {position:absolute;z-index:4;top:100%;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:.55rem;padding:.65rem .85rem;color:#ffeac5;background:#302922;border:1px solid #bc9866;border-radius:.6rem;font-size:.8rem}
@@ -466,7 +478,6 @@ main > section {background-color:#fffbef;}
 #buzon .buzon-scroll::-webkit-scrollbar-thumb {background:#c59b27}
 #escribir .hoja-carta [data-invalid] label {color:#8b1e24}
 .texto-hoja[aria-invalid=true] {box-shadow:inset 0 -2px 0 #991b1b}
-#escribir #titulo-formulario + p {color:#d6c19b;font-size:1rem}
 .maquina-escribir {display:flex;flex-direction:column}
 
 /* Hoja de papel */
@@ -481,15 +492,7 @@ main > section {background-color:#fffbef;}
 .texto-hoja {display:block;width:100%;min-height:9rem;margin-top:.3rem;padding:0 .2rem;resize:vertical;border:0;outline:0;border-radius:2px;background:repeating-linear-gradient(transparent 0 29px,#b9a27c66 29px 30px);background-attachment:local;font:1.125rem/30px "Courier New",monospace;color:#2e2016;caret-color:#8b1e24}
 .texto-hoja::placeholder {color:#8f7a5e}
 .texto-hoja:focus-visible {box-shadow:0 0 0 2px #8b1e2433}
-.contador-hoja {font:.85rem "Courier New",monospace;color:#7a6449}
-.contador-hoja.lleno {color:#8b1e24;font-weight:700}
 .sugerencias-hoja {display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.9rem;padding-top:.8rem;border-top:1px dashed #8b6b4366}
-.chip-sugerencia {display:inline-flex;align-items:center;gap:.35rem;padding:.35rem .8rem;border:1px solid #8b6b4366;border-radius:999px;background:#ebe0c7;color:#4a3524;font:600 .875rem Georgia,serif;cursor:pointer;transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .15s ease,box-shadow .2s ease}
-.chip-sugerencia:hover {background:#f3e3bd;border-color:#8b6b43;color:#8b1e24;transform:translateY(-1px);box-shadow:0 3px 8px #8b6b4333}
-.chip-sugerencia:active {transform:translateY(0)}
-.chip-sugerencia:focus-visible {outline:2px solid #8b1e24;outline-offset:2px}
-.chip-sugerencia[aria-pressed=true] {background:#8b1e24;border-color:#c59b27;color:#fff2cb;box-shadow:inset 0 1px 0 #ffffff26,0 2px 6px #8b1e2440}
-@media(prefers-reduced-motion:reduce){.chip-sugerencia{transition:none}.chip-sugerencia:hover{transform:none}}
 /* Autocompletado del navegador: sin fondo azul, mantiene el papel crema */
 #escribir .hoja-carta input:-webkit-autofill,#escribir .hoja-carta input:-webkit-autofill:hover,#escribir .hoja-carta input:-webkit-autofill:focus {-webkit-text-fill-color:#2e2016;caret-color:#8b1e24;-webkit-box-shadow:0 0 0 100px #fbf1d9 inset;box-shadow:0 0 0 100px #fbf1d9 inset;transition:background-color 9999s ease-out 0s}
 #escribir .hoja-carta input:autofill {background-color:transparent}
@@ -587,18 +590,16 @@ html {background:#162238}
   .game-panels .close-panel {top:.55rem;right:.55rem;width:2.2rem;height:2.2rem}
   #escribir #titulo-formulario,#buzon #titulo-buzon {font-size:clamp(1.15rem,5vw,1.45rem);gap:.5rem}
   #escribir #titulo-formulario::before,#buzon #titulo-buzon::before {width:1.7rem;height:1.7rem;font-size:.8rem}
-  #escribir #titulo-formulario + p {font-size:.88rem}
   #escribir > div:first-child {margin-bottom:.75rem}
   #buzon > div:first-child {margin-bottom:.75rem;padding-right:2.9rem}
   .hoja-carta {margin-inline:0;padding:1rem 1rem 1.2rem}
   .cabecera-hoja {position:relative}
-  .renglones-datos {gap:.75rem 1rem;padding-right:calc(3.6rem * 1.85)}
+  .renglones-datos {gap:.75rem 1rem}
   .hoja-carta .estampilla-hoja {--ancho:3.6rem;position:absolute;top:-.3rem;right:-.3rem;margin:0}
   #buzon .estampilla-postal {--ancho:3.2rem}
   #escribir .hoja-carta input {font-size:1rem}
   .texto-hoja {min-height:0;height:7.5rem;font-size:1rem}
   #escribir .mt-6 {margin-top:1rem}
-  .chip-sugerencia {font-size:.8rem;padding:.3rem .65rem}
   .teclas-vintage {display:none}
   .chasis {padding:.9rem .8rem .8rem}
   #escribir button[type=submit] {min-height:3rem;font-size:1rem}
@@ -688,7 +689,20 @@ html {background:#162238}
 @media (prefers-reduced-motion:reduce) {.boton-ubicacion[aria-busy=true] svg {animation:none;opacity:.5}}
 .boton-ubicacion:focus-visible {outline:2px solid #8b1e24;border-radius:4px}
 .buzon-scroll > .buscador-cartas {flex:none;padding:.25rem .25rem 1rem}
-.buscador-cartas label {color:#f3e3c0}
+.buscador-cartas {display:grid;grid-template-columns:minmax(0,1fr) minmax(9rem,34%);gap:.75rem;align-items:end}
+.buscador-cartas:not(:has(.filtro-pais)) {grid-template-columns:minmax(0,1fr)}
+.buscador-cartas :is(label,.filtro-pais > span:first-child) {color:#f3e3c0}
+.buscador-cartas :is(.campo-busqueda,.filtro-pais button) {height:2.6rem;background:#fff8e5;border-color:#c59b27;color:#432e20}
+.campo-busqueda input {color:#432e20}
+.campo-busqueda input::placeholder {color:#8f7a5e}
+.filtro-pais {min-width:0}
+.filtro-pais .cantidad-pais {display:none}
+.lista-paises [role=option]:is([data-focused],[data-hovered],[data-selected]) {background:#f2dfaf;color:#76222b}
+.lista-paises {background:#fff8e5;border-color:#b08852;color:#432e20}
+:is(.filtro-pais,.lista-paises) .bandera-iso {width:1.4rem;margin-right:.35rem}
+.cantidad-pais {margin-left:.4rem;padding-inline:.4rem;border-radius:1rem;background:#87412b1f;color:#87412b;font-size:.8em;font-weight:700}
+.limpiar-busqueda {margin-top:.6rem;padding:.5rem;color:#e5c17b;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.limpiar-busqueda:focus-visible {outline:2px solid #e5c17b;border-radius:4px}
 
 /* Volver de una postal a la lista de Cartas recientes */
 .volver-recientes {display:inline-flex;align-items:center;gap:.45rem;align-self:flex-start;padding:.45rem .9rem;border:1px solid #c59b27;border-radius:999px;background:#2b1d12;color:#f3e3c0;font:600 .9rem Georgia,serif;cursor:pointer;transition:background .2s,color .2s}
@@ -724,23 +738,14 @@ html {background:#162238}
 .puntos-guia {display:flex;justify-content:center;gap:.4rem;margin:0 0 .8rem;padding:0;list-style:none}
 .puntos-guia button {display:block;width:.55rem;height:.55rem;padding:0!important;border-radius:50%!important;border:1px solid #c29963!important;background:transparent;transition:background .2s,transform .2s}
 .puntos-guia button[aria-current=step] {background:#e5c17b;transform:scale(1.3)}
-/* Selector de mensajero dentro de la guía (mismo aspecto que el de la mesa) */
-.selector-guia {display:flex;align-items:center;justify-content:center;gap:.25rem;width:max-content;max-width:100%;margin:0 auto .9rem;padding:.25rem;background:linear-gradient(#3a271b,#241810);border:2px solid #c59b27;border-radius:999px;box-shadow:0 0 0 0 #e5c17b88;animation:selector-invita 1.6s ease-out 3}
-.selector-guia span {display:flex;align-items:center;justify-content:center;gap:.45rem;min-width:11rem;padding-inline:.4rem;font:700 1.05rem Georgia,serif;color:#faf3e0}
-.selector-guia .sello-ilustrado {width:1.7rem;height:1.7rem}
-.selector-guia button {display:grid;place-items:center;width:2.3rem;height:2.3rem;padding:0!important;border-radius:50%!important;color:#e5c17b;background:#ffffff0d;border:1px solid #c59b2766!important;font-size:.85rem;cursor:pointer;transition:background .15s,transform .08s}
-.selector-guia button:hover {background:#c59b2733;color:#fff2cb}
-.selector-guia button:active {transform:scale(.92)}
-@keyframes selector-invita {to {box-shadow:0 0 0 12px #e5c17b00}}
 /* Botón del HUD que la guía está señalando */
 .game-hud .resaltado-guia {position:relative;outline:2px solid #e5c17b;outline-offset:3px;border-radius:2rem;animation:resalta-hud 1.4s ease-in-out infinite}
 @keyframes resalta-hud {50% {outline-color:#e5c17b33;box-shadow:0 0 18px #e5c17b88}}
-@media (prefers-reduced-motion:reduce) {.selector-guia,.game-hud .resaltado-guia {animation:none}}
+@media (prefers-reduced-motion:reduce) {.game-hud .resaltado-guia {animation:none}}
 @media (max-width:600px) {
   .polar-guide {bottom:.75rem;padding:1rem 1.1rem}
   .polar-guide h2 {font-size:1.15rem}
   .polar-guide p {font-size:.95rem}
-  .selector-guia span {min-width:9.5rem;font-size:.95rem}
 }
 
 @media (prefers-reduced-motion:no-preference) {
@@ -841,7 +846,7 @@ html {background:#162238}
 
 /* Paneles del juego en teléfonos. El vuelo comparte el marco del panel,
    pero sigue visible cuando se retira la mesa. */
-.selector-hoja,.saludo-movil,.medalla-santa,.punto-ficha {display:none}
+.selector-hoja,.medalla-santa,.punto-ficha {display:none}
 @media screen and (width < 768px), screen and (orientation:landscape) and (max-height:520px) {
   .polar-game:is([data-view=mesa],[data-view=buzon]) .game-panels {
     position:fixed;inset:0;width:100%;height:100dvh;z-index:10;
@@ -855,29 +860,19 @@ html {background:#162238}
   .game-panels .close-panel {top:max(.5rem,env(safe-area-inset-top));right:.55rem;width:2.6rem;height:2.6rem}
   .cambiar-mensajero,.polar-game:is([data-view=mesa],[data-view=buzon],[data-view=viaje],[data-view=sentando]) .game-hud {display:none}
   .game-panels #escribir .chasis {bottom:calc(-1 * max(1.1rem,env(safe-area-inset-bottom)));padding-bottom:max(1.1rem,env(safe-area-inset-bottom))}
-  .hoja-carta .cabecera-hoja {min-height:8.4rem}
-  .hoja-carta .renglones-datos {padding-right:7rem;gap:.35rem;grid-template-columns:minmax(0,1fr)}
-  .hoja-carta .estampilla-hoja {right:.25rem}
   .texto-hoja {height:clamp(7.5rem,calc(100dvh - 39rem),18rem)}
-  .selector-hoja {
-    display:flex;align-items:center;position:absolute;right:-.65rem;top:5.95rem;
-    border:2px solid #b98a44;border-radius:2rem;color:#fff1cc;background:linear-gradient(#a92d32,#681420);
-    box-shadow:0 3px #491a1c,0 5px 7px #551f122e;
+  .hoja-carta .renglones-datos {padding-right:0}
+  /* El personaje flota sobre la hoja, con una flecha a cada lado. */
+  .selector-hoja {display:flex;align-items:center;justify-content:center;justify-self:center;gap:clamp(.5rem,4vw,1.4rem);order:1}
+  .selector-hoja button {
+    flex:none;display:grid;place-items:center;width:3rem;height:3rem;border-radius:50%;font-size:1rem;color:#fff1cc;
+    background:linear-gradient(#a92d32,#681420);border:2px solid #b98a44;box-shadow:0 3px #491a1c,0 6px 9px #551f1240;touch-action:manipulation;
   }
-  .selector-hoja button {width:2.45rem;height:2.6rem;font-size:.8rem;touch-action:manipulation}
-  .selector-hoja button:active {transform:scale(.8);color:#ffce62}
-  .selector-hoja > span {display:grid;place-items:center;width:2rem;height:2rem;background:#ffe6ae;border-radius:50%}
-  .selector-hoja svg {width:1.7rem;height:1.7rem}
-  .saludo-movil {
-    position:absolute;inset:0;z-index:7;display:grid;justify-items:center;align-content:center;pointer-events:none;
-    background:radial-gradient(circle closest-side,#fff2b9cc,transparent);
-    animation:saludo-polar 1.4s both;
-  }
-  .saludo-movil::before {content:"✦";position:absolute;top:50%;left:50%;translate:-50% -55%;
-    color:#fffbd8;font-size:min(78vw,17rem);text-shadow:0 0 22px #ffb01e;animation:flash-polar .65s both}
-  .saludo-movil svg {width:min(35vw,9rem,38dvh);filter:drop-shadow(0 5px 2px #39192766);animation:salto-polar .8s both}
-  .saludo-movil strong {position:relative;background:#73172a;color:#fff2c8;border:3px double #ffda86;
-    border-radius:2rem;padding:.4rem 1rem;font:bold 1.1rem Georgia,serif;box-shadow:0 3px #401522}
+  .selector-hoja button:active {transform:scale(.88);color:#ffce62}
+  .selector-hoja > span {display:grid;justify-items:center;gap:.5rem;min-width:9.5rem}
+  .selector-hoja b {background:#73172a;color:#fff2c8;border:3px double #ffda86;border-radius:2rem;padding:.25rem .9rem;font:bold 1rem Georgia,serif;white-space:nowrap}
+  .selector-hoja .figura-mensajero {position:relative;display:block}
+  .selector-hoja svg {position:relative;display:block;--alto:clamp(6.5rem,27dvh,14rem);height:var(--alto);width:calc(var(--alto)*.89);max-width:none;max-height:none;filter:drop-shadow(0 6px 3px #39192755)}
   #buzon .buzon-scroll {padding:.2rem .2rem .6rem}
   #buzon #titulo-buzon {padding-right:0}
   #buzon .cotton-paper > div:last-child p {font-size:1.15rem;line-height:1.35}
@@ -894,16 +889,17 @@ html {background:#162238}
   @media (prefers-reduced-motion:no-preference) {
     .polar-game[data-plegando] .game-panels #escribir,
     .polar-game[data-plegando] .close-panel {animation:salir-mesa .16s 1.59s both}
+    .selector-hoja .figura-mensajero {animation:salto-polar .8s both}
+    .selector-hoja svg {animation:flotar-mensajero 2.2s .8s ease-in-out infinite}
+    .figura-mensajero::before {content:"✦";position:absolute;inset:0;display:grid;place-items:center;color:#ffc94d;font-size:clamp(6rem,30dvh,12rem);line-height:0;pointer-events:none;animation:flash-polar .65s both}
     .medalla-santa[data-hablando] .cabeza-santa {transform-origin:16px 23px;animation:asentir 1.2s ease-in-out infinite}
     .medalla-santa[data-hablando] .barba-santa {animation:hablar .48s ease-in-out infinite}
   }
   @media (prefers-reduced-motion:reduce) {
-    .saludo-movil svg,.saludo-movil::before,.game-panels section {animation:none}
-    .saludo-movil::before {display:none}
+    .game-panels section {animation:none}
   }
 }
 @keyframes salir-mesa {to {opacity:0;visibility:hidden}}
-@keyframes saludo-polar {0%,100% {opacity:0} 10%,76% {opacity:1}}
 @keyframes flash-polar {from {transform:scale(.3)} to {transform:scale(1.2) rotate(30deg);opacity:0}}
 @keyframes salto-polar {
   0% {transform:translateY(2rem) scale(.45)}
@@ -911,11 +907,12 @@ html {background:#162238}
   70% {transform:translateY(.15rem) scaleY(.94)}
   86% {transform:translateY(-.4rem) rotate(4deg)}
 }
+@keyframes flotar-mensajero {50% {transform:translateY(-.55rem)}}
 @keyframes asentir {50% {transform:translateY(.7px) rotate(4deg)}}
 @keyframes hablar {0%,55%,100% {transform:translateY(-1px)} 28% {transform:translateY(1px)} 78% {transform:translateY(.4px)}}
 
 @media screen and (min-width:768px) and (max-width:930px) {
-  .polar-game[data-view=mesa] .game-panels {left:auto;right:2vw;top:4.8rem;bottom:auto;min-width:0;width:calc(100% - 304px)}
+  .polar-game[data-view=mesa] .game-panels {left:auto;right:2vw;top:calc(4.8rem + 5px);bottom:auto;min-width:0;width:calc(100% - 304px)}
   .polar-game[data-view=mesa] .game-panels #escribir {max-height:calc(100dvh - 5.5rem)}
 }
 /* En columnas estrechas el nombre va bajo el emblema. */
@@ -928,7 +925,6 @@ html {background:#162238}
   .cambiar-mensajero button:first-child {left:.35rem}
   .cambiar-mensajero button:last-child {right:.35rem}
 }
-.selector-guia .sello-ilustrado {width:1.9rem;height:2.14rem}
 /* Una sola fila para volver, escribir y guardar. La postal se exporta completa. */
 @media screen {
   #buzon[data-postal] > div:first-child {
@@ -1023,7 +1019,7 @@ html {background:#162238}
     position:static;width:auto;height:auto;clip-path:none;font-size:1.06rem;
     padding:0;white-space:nowrap;
   }
-  #escribir #titulo-formulario::before,#buzon #titulo-buzon::before,#titulo-formulario + p,
+  #escribir #titulo-formulario::before,#buzon #titulo-buzon::before,
   #escribir .rodillo,#escribir .teclas-vintage {display:none}
   #buzon .volver-recientes,#buzon[data-postal] .volver-recientes {order:-1;align-self:center;height:32px;width:36px;padding:0;display:grid;place-items:center}
   .maquina-escribir {flex:1;min-height:0;overflow:auto}
@@ -1039,10 +1035,6 @@ html {background:#162238}
     grid-area:1/1;position:relative;min-height:0;align-items:center;margin:.7rem .85rem;
     border-right:1px dashed #ad885a;
   }
-  .hoja-carta .renglones-datos {padding-right:7.5rem;gap:clamp(.25rem,4dvh,1.5rem)}
-  .hoja-carta .estampilla-hoja {position:absolute;right:1rem;top:calc(50% - 4rem);--ancho:2.75rem;margin:0}
-  .cabecera-hoja .selector-hoja {top:calc(50% + 1rem);right:.35rem}
-  .selector-hoja button {width:2.25rem;height:2.4rem}
   #escribir .hoja-carta label {font-size:.82rem}
   #escribir .hoja-carta input {font-size:1rem;line-height:1.2}
   #escribir .campo-hoja {padding-bottom:0}
@@ -1057,7 +1049,6 @@ html {background:#162238}
     grid-area:2/2;align-self:center;align-items:center;min-width:0;margin:0 .85rem 0 0;
     padding:.35rem 0;gap:.35rem;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;
   }
-  #escribir .chip-sugerencia {flex:none;font-size:.78rem;padding:.38rem .6rem}
   .game-panels #escribir .chasis {
     grid-area:2/1;position:relative;bottom:auto;margin:0 .85rem .55rem;padding:0;
     background:none;box-shadow:none;border:0;gap:.25rem;
@@ -1068,8 +1059,6 @@ html {background:#162238}
   @media (max-width:620px) {
     #escribir .icono-sellar {display:none}
     .hoja-carta .cabecera-hoja {margin-inline:.55rem}
-    .hoja-carta .renglones-datos {padding-right:6.7rem}
-    .selector-hoja button {width:2rem}
   }
   .polar-guide {max-height:90dvh;overflow-y:auto}
   #buzon .archivo-cartas {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1095,14 +1084,13 @@ html {background:#162238}
 /* Tablet vertical. El panel reserva un margen superior para la navegación. */
 @media screen and (orientation:portrait) and (min-width:768px) and (max-width:1024px) {
   .polar-game:is([data-view=mesa],[data-view=buzon],[data-view=sentando],[data-view=viaje]) .game-panels {
-    inset:4rem 2vw 1rem auto;width:60vw;min-width:0;max-width:none;height:calc(100dvh - 5rem);
+    inset:calc(4rem + 5px) 2vw 1rem auto;width:60vw;min-width:0;max-width:none;height:calc(100dvh - 5rem - 5px);
   }
   .polar-game[data-view=mesa] .game-panels #escribir,
   .polar-game[data-view=buzon] .game-panels #buzon {
     height:100%;min-height:0;max-height:100%;padding:1.1rem;
   }
   #escribir #titulo-formulario,#buzon #titulo-buzon {font-size:1.35rem}
-  #escribir #titulo-formulario + p {font-size:.9rem}
   #escribir .maquina-escribir,#escribir fieldset,#escribir .hoja-carta,#escribir .hoja-carta .mt-6 {
     display:flex;flex-direction:column;flex:1;
   }
@@ -1110,4 +1098,202 @@ html {background:#162238}
   #escribir .texto-hoja {flex:1;height:auto;min-height:7rem;resize:none}
   .game-panels #escribir .chasis {bottom:-1.1rem;margin-bottom:-1.1rem;padding-bottom:1.1rem}
   #buzon .buzon-scroll {flex:1}
+}
+
+#escribir .hoja-carta[data-etapa] .renglones-datos {grid-template-columns:minmax(0,1fr);gap:.65rem}
+.paso-papel small,.localizar,.paso-papel button {font:700 .78rem system-ui;color:#87412b}
+.paso-papel button {float:right}
+.paso-papel h3 {font:700 clamp(1rem,2.6vw,1.4rem)/1.12 Georgia;color:#822228;margin-top:.28rem}
+.nota-mapa {font: .85rem/1.4 system-ui;overflow-wrap:anywhere}
+.localizar {text-align:left}
+@media(prefers-reduced-motion:no-preference){
+  .renglones-datos {animation:subir-papel .45s both}
+  @keyframes subir-papel {from {opacity:0;transform:translateY(1rem)}}
+}
+@media screen and (width < 768px) and (orientation:portrait), screen and (width < 768px) and (height > 520px) {
+  #escribir > div:first-child {margin-bottom:.8rem}
+  .hoja-carta .cabecera-hoja {display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem}
+  #escribir .hoja-carta[data-etapa] .renglones-datos {display:contents}
+  .cabecera-hoja .paso-papel {order:-2}
+  [data-etapa="3"] .paso-papel {padding-right:6.25rem;min-height:4.7rem}
+  .hoja-carta .estampilla-hoja {position:absolute;--ancho:3.35rem;top:0;right:0;margin:0}
+  #escribir .hoja-carta .mt-6 {margin-top:.85rem}
+  @media (max-height:710px) {
+    .hoja-carta .cabecera-hoja {gap:.45rem}
+    #escribir .aviso-linea:empty {display:none}
+    #escribir .texto-hoja {height:clamp(5rem,calc(100dvh - 30rem),9rem)}
+    #escribir .sugerencias-hoja {flex-wrap:nowrap;overflow-x:auto;margin-top:.35rem;padding:.45rem 0 .2rem;scrollbar-width:thin}
+  }
+}
+@media screen and (orientation:landscape) and (max-height:520px) {
+  #escribir .maquina-escribir:not([data-step="3"]) .cabecera-hoja {grid-column:1/-1;border:0;gap:1rem;align-items:center}
+  #escribir .hoja-carta[data-etapa="1"] .renglones-datos {grid-template-columns:minmax(0,1fr) auto;column-gap:1.2rem;align-content:center}
+  [data-etapa="1"] .renglones-datos > :not(.selector-hoja) {grid-column:1}
+  [data-etapa="1"] .selector-hoja {grid-column:2;grid-row:1/span 3}
+  .selector-hoja svg {--alto:clamp(6rem,40dvh,11rem)}
+  #escribir .hoja-carta[data-etapa="2"] .renglones-datos {gap:.3rem}
+  #escribir .maquina-escribir:not([data-step="3"]) fieldset {min-height:15.5rem}
+  #escribir .hoja-carta .estampilla-hoja {position:relative;inset:auto;--ancho:clamp(2.9rem,15dvh,4rem);margin:0 .8rem 1rem 0}
+}
+
+.noche {position:fixed;inset:0;background:#04142d;color:#ffedbe;font:500 1rem system-ui}
+.noche canvas {display:block;width:100%;height:100%}
+.noche::after {content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 43%,#01091a26 73%,#01071980 110%)}
+.noche section {position:absolute;z-index:1;top:9%;right:max(3.5%,env(safe-area-inset-right));width:min(29%,24rem);background:transparent;display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem;justify-items:center}
+.lectura-mapa {position:relative;width:100%;min-width:0;max-height:50dvh;overflow:auto;scrollbar-width:thin;scrollbar-color:#b28c53 transparent;padding:clamp(1.1rem,2.1vw,1.8rem);border:4px solid transparent;background:linear-gradient(112deg,#f6e5c1,#fff8e7 40%,#f9ebcd) padding-box,repeating-linear-gradient(135deg,#963d38 0 8px,#f4e1b8 8px 14px,#305368 14px 22px,#f4e1b8 22px 28px) border-box;box-shadow:0 16px 42px #0005,inset 0 0 0 4px #faebcb,inset 0 0 0 5px #bc9967;border-radius:.5rem;color:#452f20;overflow-wrap:anywhere;transform-origin:50% 0}
+.lectura-mapa small {display:flex;align-items:center;gap:.72em;font:700 .74rem/1.45 system-ui;color:#784327;letter-spacing:.075em;text-transform:uppercase;border-bottom:1px solid #af844d66;padding-bottom:.77em}
+.lectura-mapa small span {min-width:0}
+.bandera-iso {flex:none;display:inline-block;width:2em;aspect-ratio:4/3;background:center/cover no-repeat;border-radius:2px;box-shadow:0 0 0 1px #58331c26,0 1px 3px #5c3a1826}
+.lectura-mapa h2 {font:bold clamp(1.4rem,2.1vw,1.95rem)/1.16 Georgia,serif;color:#832d29;margin:.52em 0 .33em}
+.lectura-mapa p {white-space:pre-wrap;font:clamp(1rem,1.27vw,1.19rem)/1.55 Georgia,serif}
+.noche section>div {display:flex;align-items:center;gap:.25rem;max-width:100%;border-radius:.65rem;background:#091b30ed;border:1px solid #e9cb8a70;box-shadow:0 5px 16px #00122544}
+.noche button {cursor:pointer;padding:.68rem 1rem;border-radius:.55rem;font:600 .87rem system-ui;color:#fff3d7;transition:background-color .2s,box-shadow .2s}
+.noche section>div button+button {position:relative}
+.noche section>div button+button::before {content:"";position:absolute;left:-.125rem;top:25%;height:50%;border-left:1px solid #ffeab14d}
+.noche button:hover {background-color:#284159}
+.noche button:focus-visible,.lectura-mapa:focus-visible {outline:2px solid #ffeab1;outline-offset:3px}
+.noche .escribir-noche {background-color:#832831;border:1px solid #dcb97c;font:bold 1.05rem Georgia,serif;padding:.84rem 1.42rem;box-shadow:0 5px 15px #0004,inset 0 1px #ffffff21}
+.noche .escribir-noche:hover {background-color:#9c333a;box-shadow:0 5px 16px #0005,inset 0 0 0 1px #e6c991}
+@media(prefers-reduced-motion:no-preference){
+  .noche .lectura-mapa {animation:abrir-pergamino .28s ease-out both}
+  .noche .lectura-mapa[data-saliendo] {animation:guardar-pergamino .17s ease-in both}
+  @keyframes abrir-pergamino {from {opacity:0;transform:translateY(.65rem) rotate(.6deg)}}
+  @keyframes guardar-pergamino {to {opacity:0;transform:translateY(-.45rem) rotate(-.5deg)}}
+}
+@media(max-aspect-ratio:23/20),(max-height:560px),(max-width:900px){
+  .noche section {gap:.5rem}
+  .lectura-mapa {padding:1rem 1.15rem}
+  .lectura-mapa small {font-size:.68rem;padding-bottom:.6em}
+  .lectura-mapa h2 {font-size:1.25rem;margin:.35em 0 .22em}
+  .lectura-mapa p {font-size:1rem;line-height:1.4}
+  .noche button {font-size:.79rem;padding:.6rem .8rem}
+  .noche .escribir-noche {font-size:.96rem;padding:.7rem 1rem}
+}
+@media(max-aspect-ratio:23/20){
+  .noche section {top:auto;bottom:max(.75rem,env(safe-area-inset-bottom));width:min(92%,31rem);right:50%;translate:50%}
+  .lectura-mapa {max-height:clamp(8rem,calc(40dvh - 7rem),16rem)}
+}
+@media(aspect-ratio > 23/20) and (max-width:900px){
+  .noche section {width:min(34%,calc(36% - env(safe-area-inset-right)));right:max(2%,env(safe-area-inset-right));top:6%}
+  .noche button {padding:.57rem .38rem;font-size:clamp(.68rem,1.85vw,.78rem)}
+  .noche section>div {width:100%;display:grid;grid-template-columns:1fr 1fr}
+  .noche .escribir-noche {font-size:clamp(.77rem,2.1vw,.93rem);padding:.7rem .28rem;width:100%}
+}
+@media(max-height:480px) and (aspect-ratio > 23/20){
+  .lectura-mapa {padding:.82rem .9rem;max-height:calc(90dvh - 6.6rem)}
+  .lectura-mapa p {font-size:.93rem}
+  .lectura-mapa small {font-size:.62rem}
+  .lectura-mapa h2 {font-size:1.1rem}
+  .noche section {top:50%;transform:translateY(-50%)}
+}
+@media(max-width:370px) and (orientation:portrait){
+  .noche section {gap:.32rem;bottom:max(.44rem,env(safe-area-inset-bottom))}
+  .lectura-mapa {padding:.8rem .95rem;max-height:29dvh}
+  .lectura-mapa h2 {font-size:1.12rem}
+  .lectura-mapa p {font-size:.94rem}
+}
+
+.folio-mapa {margin-left:auto;flex:none;font:600 .96em/1.4 system-ui;font-variant-numeric:tabular-nums;letter-spacing:.03em;color:#795536}
+.noche .control-musica {position:absolute;z-index:3;top:max(1rem,env(safe-area-inset-top));left:max(1rem,env(safe-area-inset-left))}
+.noche .control-musica button {background:#091b30cf;border:1px solid #e9cb8a70;font-size:.79rem;padding:.57rem .78rem}
+.noche .volumen-musica {left:0;transform:none;background:#0a2036;border-color:#e9cb8a70}
+@media(max-width:600px){
+  .noche .control-musica {top:max(.5rem,env(safe-area-inset-top));left:max(.5rem,env(safe-area-inset-left))}
+  .noche .control-musica button {font-size:.71rem;padding:.54rem .56rem}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .lectura-mapa small {gap:.43em;letter-spacing:.035em}
+}
+
+/* Mesa de correspondencia: origen y recorrido. */
+.estampilla-ilustracion .bandera-iso {width:90%;align-self:center}
+.campo-origen {min-width:0}
+.entrada-origen {display:flex;align-items:center;gap:.55rem;border-bottom:2px solid #936c448c}
+.entrada-origen:focus-within {border-color:#8b1e24;background:#8b6b4310}
+.entrada-origen input {flex:1;min-width:0;min-height:2.5rem;outline:none}
+.entrada-origen input::placeholder {color:#8f7a5e}
+.entrada-origen .bandera-iso,.lista-origen .bandera-iso {width:1.4rem}
+.lista-origen {width:var(--trigger-width);max-width:92vw;max-height:min(15rem,42dvh,var(--available-height));overflow:auto;overscroll-behavior:contain;z-index:100;border-radius:.5rem;border:1px solid #b08852;box-shadow:0 8px 24px #25130447;background:#fff8e5;color:#432e20;font:1rem/1.25 system-ui}
+.lista-origen [role=listbox] {outline:none;padding:.25rem}
+.lista-origen [role=option] {display:flex;align-items:center;gap:.65rem;min-height:2.65rem;padding:.48rem .7rem;border-radius:.3rem;cursor:pointer;outline:none;overflow-wrap:anywhere}
+.lista-origen [role=option]:is([data-focused],[data-hovered]) {background:#f2dfaf;color:#76222b}
+.lista-origen [role=option][data-selected] {font-weight:700}
+.globo-origen {aspect-ratio:1;touch-action:none;cursor:grab;outline-offset:-.55rem;filter:drop-shadow(0 10px 8px #32190038)}
+.globo-origen:active {cursor:grabbing}
+.globo-origen:focus-visible {outline:2px dashed #dfa54d;border-radius:50%}
+body>.globo-origen {
+  --espacio:calc(100vw - clamp(620px,55vw,780px) - 2vw);
+  position:fixed;z-index:2;width:min(var(--espacio),70dvh,38rem);height:auto;
+  left:calc(var(--espacio) / 2);top:48%;translate:-50% -50%;
+  background:radial-gradient(circle,#f6cc7361 46%,transparent 69%);
+}
+@media(max-width:930px){body>.globo-origen {--espacio:calc(304px - 2vw)}}
+@media(orientation:portrait) and (min-width:768px) and (max-width:1024px){body>.globo-origen {--espacio:38vw}}
+.cabecera-hoja .globo-origen {order:-1;justify-self:center;width:min(64%,26dvh);height:auto;margin:-.55rem auto}
+@media(orientation:landscape) and (max-height:520px) {
+  .cabecera-hoja .globo-origen {order:1;width:min(35%,51dvh);flex:none}
+  .entrada-origen {gap:.25rem}
+}
+
+/* Paso 3: la hoja ocupa todo el alto disponible y el texto se queda con el espacio libre. */
+@media screen and (min-width:768px) and (min-height:521px) {
+  .polar-game[data-view=mesa] .game-panels #escribir:has([data-step="3"]) {height:min(calc(100dvh - 6rem),60rem)}
+  #escribir .hoja-carta[data-etapa="3"] {margin-inline:0}
+  #escribir .hoja-carta .estampilla-hoja {--ancho:3.7rem}
+}
+/* Hasta 820 px la estampilla es absoluta: deja libre «← Atrás». */
+@media screen and (min-width:768px) and (max-width:820px) {[data-etapa="3"] .paso-papel {padding-right:7rem;min-height:5rem}}
+@media screen and (orientation:portrait) and (min-width:768px) and (max-width:1024px) {
+  .polar-game[data-view=mesa] .game-panels #escribir:has([data-step="3"]) {height:100%}
+}
+@media screen and (min-height:521px), screen and (orientation:portrait) {
+  #escribir:has([data-step="3"]),#escribir [data-step="3"],#escribir [data-step="3"] :is(fieldset,.hoja-carta,.mt-6) {display:flex;flex-direction:column}
+  #escribir [data-step="3"],#escribir [data-step="3"] :is(fieldset,.hoja-carta,.mt-6) {flex:1 0 auto}
+  #escribir [data-step="3"] .mt-6 {margin-top:.6rem}
+  #escribir [data-step="3"] .texto-hoja {flex:1 0 8rem;height:auto;min-height:8rem;resize:none}
+  #escribir [data-step="3"] .aviso-linea:empty {display:none}
+  #escribir [data-step="3"] .sugerencias-hoja {flex:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;margin-top:.5rem;padding:.6rem 0 .3rem}
+}
+@media screen and (orientation:landscape) and (max-height:520px) {
+  #escribir [data-step="3"] fieldset {grid-template-columns:minmax(12rem,38%) minmax(0,1fr);grid-template-rows:auto minmax(6rem,1fr) auto}
+  #escribir .hoja-carta[data-etapa="3"] {grid-area:1/1/4/3}
+  #escribir .hoja-carta[data-etapa="3"] .cabecera-hoja {grid-area:1/1/2/3;position:static;border:0;margin:.5rem .85rem 0}
+  #escribir .hoja-carta[data-etapa="3"] .renglones-datos {display:flex;align-items:baseline;gap:1rem;padding-right:6.6rem}
+  [data-etapa="3"] .paso-papel {display:flex;align-items:baseline;gap:.8rem;flex:1}
+  [data-etapa="3"] .paso-papel h3 {margin:0;font-size:1.05rem}
+  [data-etapa="3"] .paso-papel button {order:1;margin-left:auto}
+  #escribir .hoja-carta[data-etapa="3"] .estampilla-hoja {position:absolute;top:.55rem;right:.85rem;--ancho:3.1rem;margin:0}
+  #escribir .hoja-carta[data-etapa="3"] .mt-6 {grid-area:2/1/3/3;margin:.35rem 7.4rem 0 .85rem}
+  #escribir .hoja-carta[data-etapa="3"] .sugerencias-hoja {grid-area:3/2}
+  .game-panels #escribir [data-step="3"] .chasis {grid-area:3/1}
+}
+
+/* Paso 3: pie de la carta con el contador (o el aviso) y un solo botón de mensaje automático. */
+#escribir [data-step="3"] .sugerencias-hoja {justify-content:space-between;align-items:center;gap:.75rem;min-height:2.75rem;margin-top:0;padding:0;border-top:0;overflow:visible}
+#escribir .estado-carta {display:block;min-width:0;font:.85rem/1.2 "Courier New",monospace;color:#7a6449}
+#escribir .estado-carta :is([role=alert],.lleno) {color:#8b1e24;font-weight:700}
+#escribir .estado-carta [role=alert] {font-family:Georgia,serif}
+#escribir .sugerencias-hoja .generar-mensaje {
+  display:flex;align-items:center;gap:.35rem;flex:none;min-height:2.75rem;padding:0;
+  background:none;border:0;border-radius:0;box-shadow:none;color:#87412b;font:700 .82rem system-ui;
+}
+#escribir .generar-mensaje:active {opacity:.6}
+#escribir [data-step="3"] .texto-hoja {box-shadow:none}
+/* Móvil apaisado, paso 2: «← Atrás» centrado sobre el globo. */
+@media screen and (orientation:landscape) and (max-height:520px) {
+  #escribir [data-etapa="2"] .renglones-datos {animation:none}
+  #escribir [data-etapa="2"] .paso-papel button {position:absolute;z-index:1;top:0;right:0;width:min(35%,51dvh);min-height:2rem;text-align:center;float:none}
+  #escribir [data-etapa="2"] .globo-origen {margin:1.6rem 0 0}
+}
+@media screen and (orientation:landscape) and (max-height:520px) and (max-width:620px) {
+  #escribir .hoja-carta[data-etapa="3"] :is(.renglones-datos,.paso-papel) {gap:.5rem;white-space:nowrap}
+  #escribir [data-etapa="3"] .paso-papel h3 {font-size:.92rem}
+}
+/* Móvil apaisado, paso 3: el pie termina donde terminan los renglones y se centra con el botón de enviar. */
+@media screen and (orientation:landscape) and (max-height:520px) {
+  #escribir .hoja-carta[data-etapa="3"] .sugerencias-hoja {margin:0 7.4rem .55rem 0}
+  /* En los más estrechos, el aviso necesita el ancho completo. */
+  @media (max-width:620px) {
+    #escribir .hoja-carta[data-etapa="3"] .sugerencias-hoja:has([role=alert]:not(:empty)) {margin-right:.85rem}
+  }
 }

@@ -2,10 +2,14 @@
 
 import { movilHorizontal, pantallaMovil } from "@/lib/pantalla";
 import { useLanguage } from "@/components/language";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
+import { paises, coordenadas, normalizar, type Luz } from "@/lib/origen";
+import { useMemo, useEffect, useRef, useState, type FormEvent } from "react";
 import { TallerPolar, type TallerPolarHandle } from "@/components/taller-polar";
+import { Select, SelectItem } from "@/components/base/select/select";
+import { Bandera } from "@/components/bandera";
 import { Input } from "@/components/base/input/input";
-import { MedallaSanta, MensajeroVoxel } from "@/components/retratos-polares";
+import { MedallaSanta } from "@/components/retratos-polares";
 import { SelloPostal } from "@/components/sello-postal";
 import { EstampillaPostal } from "@/components/estampilla-postal";
 import { cx } from "@/utils/cx";
@@ -14,14 +18,22 @@ import { prepararVoz, type EstadoVoz, type CacheVoz } from "@/lib/voz-postal";
 import { pulirCarta, pulirNombre } from "@/lib/redaccion";
 import { generarRespuesta, sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, plegarPapel, golpeTecla, iniciarFogata, iniciarTeclado, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
+import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, plegarPapel, golpeTecla, iniciarFogata, iniciarMusica, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
+
+import { Autocompletar } from "@/components/autocompletar";
+const GloboOrigen = dynamic(() => import("@/components/globo-origen"), { ssr: false });
+const Navidad = dynamic(()=>import("@/components/navidad"),{ssr:false});
+function esNavidad(){
+  const hoy = new Date();
+  return (hoy.getMonth()===11 && hoy.getDate()===25) || new URLSearchParams(location.search).get("navidad")==="1";
+}
 
 const MAX_CARTA_LENGTH = 500;
 /** Espera máxima al servidor: cubre un arranque en frío y el plazo de Gemini (7 s) para no perder el guardado. */
 const PLAZO_ENVIO_MS = 15000;
 const paraBuscar = (texto: string) => texto.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();
 /** Máximo de caracteres por campo (el servidor aplica los mismos límites). */
-const LIMITES = { nombre: 20, ciudad: 30, carta: MAX_CARTA_LENGTH } as const;
+const LIMITES = { nombre: 40, ciudad: 30, carta: MAX_CARTA_LENGTH } as const;
 type Campo = keyof typeof LIMITES;
 const MENSAJES_CHOCOLATE = [
   "¡Chocolate calentito con malvaviscos! ☕",
@@ -51,11 +63,11 @@ const SUGERENCIAS_RAPIDAS = [
   },
 ];
 
-// Pasos de la guía. `resalta` ilumina un botón del HUD; el paso "mensajero" incluye su selector interactivo.
+// Pasos de la guía. `resalta` ilumina un botón del HUD.
 // El índice también mueve la cámara 3D (0 escritorio, 1 mensajero, 2 Santa, 3 Torre del Reloj, 4 giro de cámara).
-const pasos: { titulo: string; texto: string; resalta?: "recientes" | "sonido" | "guia"; mensajero?: boolean }[] = [
-  { titulo: "Tu escritorio", texto: "Aquí escribes tu carta a Santa: tu nombre, tu ciudad y tu deseo. ¿Sin ideas? Pulsa una de las sugerencias ✨." },
-  { titulo: "Elige tu mensajero", texto: "¡Pruébalo! Usa las flechas para cambiar de mensajero. Él llevará tu carta a Santa y su dibujo aparecerá en la estampilla.", mensajero: true },
+const pasos: { titulo: string; texto: string; resalta?: "recientes" | "sonido" | "guia" }[] = [
+  { titulo: "Tu escritorio", texto: "Aquí escribes tu carta a Santa: eliges quién la llevará y cuentas tu deseo. ¿Sin ideas? Pulsa «✨ Generar mensaje»." },
+  { titulo: "El viaje de tu carta", texto: "Elige tu país y escribe tu ciudad para ver la ruta al Polo Norte. Tu mensajero llevará la carta a Santa." },
   { titulo: "Sella y envía", texto: "Pulsa «Sellar y enviar carta»: tu mensajero viajará hasta Santa y recibirás su postal, que puedes guardar como PDF o imagen. Puedes enviar hasta 3 cartas cada 5 minutos." },
   { titulo: "Explora la aldea", texto: "La aldea está llena de sorpresas: la torre, el tren, los vecinos… Cuando termines la guía, toca lo que te llame la atención y descubre cómo reacciona cada uno. ¿Las encontrarás todas?" },
   { titulo: "Mueve la cámara", texto: "Arrastra con el ratón o el dedo para girar la vista y usa la rueda (o pellizca) para acercarte. Al soltar, vuelve sola al encuadre." },
@@ -83,17 +95,34 @@ export default function Home() {
   const [paso, setPaso] = useState(-1);
   const [sonido,setSonido] = useState(false);
   const [volumen,setVolumen] = useState(5);
-  const musica = useRef<ReturnType<typeof iniciarTeclado> | null>(null);
+  const musica = useRef<ReturnType<typeof iniciarMusica> | null>(null);
   const audio = useRef<AudioContext | null>(null);
   function activar(on:boolean) {
     if(on){ audio.current ??= new AudioContext(); void audio.current.resume(); }
     else {window.speechSynthesis?.cancel(); void audio.current?.suspend();}
     setSonido(on);
   }
+  const [navidad,setNavidad]=useState(false);
+  const [nueva,setNueva]=useState<Luz>();
+  useEffect(()=>{
+    const actualizar=()=>{
+      const hoy=esNavidad();
+      setNavidad(hoy);
+      if(hoy && !audio.current && typeof AudioContext !== "undefined") activar(true);
+    };
+    const frame=requestAnimationFrame(actualizar);
+    const timer=setInterval(actualizar,1000);
+    window.addEventListener("popstate", actualizar);
+    return ()=>{
+      cancelAnimationFrame(frame);
+      clearInterval(timer);
+      window.removeEventListener("popstate", actualizar);
+    };
+  },[]);
   // Primera visita: se abre la guía sola, con la música encendida.
   useEffect(() => {
     try {
-      if (!localStorage.getItem("guia-polar-v2")) {
+      if (!esNavidad() && !localStorage.getItem("guia-polar-v2")) {
         const frame = requestAnimationFrame(() => {
           setPaso(0);
           // La guía arranca con la música encendida (el navegador la deja sonar desde el primer toque).
@@ -138,21 +167,12 @@ export default function Home() {
     efecto(ctx => golpeTecla(ctx));
     pulsarTeclaDecorativa(e.key);
   }
-  const [saludo, setSaludo] = useState(0);
   function cambiarMensajero(direccion: 1 | -1) {
     const opciones: readonly Sello[] = sellosNavidenos;
     const actual = Math.max(0, opciones.indexOf(sello));
-    if (vista === "mesa" && window.matchMedia(pantallaMovil).matches) setSaludo(n => n + 1);
     setSello(opciones[(actual + direccion + opciones.length) % opciones.length]);
     efecto(ctx => cascabeles(ctx, 4));
   }
-  const selectorMensajero = (clase: string) => (
-    <div className={clase} role="group" aria-label={t("Mensajero")}>
-      <button type="button" onClick={() => cambiarMensajero(-1)} aria-label={t("Mensajero anterior")}>◀</button>
-      <span aria-live="polite"><SelloPostal sello={sello} />{clase === "selector-hoja" ? <span className="sr-only">{t(sello)}</span> : t(sello)}</span>
-      <button type="button" onClick={() => cambiarMensajero(1)} aria-label={t("Siguiente mensajero")}>▶</button>
-    </div>
-  );
   // La Torre del Reloj de la escena 3D avisa con un evento al tocarla.
   const efectoRef = useRef(efecto);
   useEffect(() => { efectoRef.current = efecto; });
@@ -248,9 +268,13 @@ export default function Home() {
   }
   useEffect(()=>{
     if (!sonido || !audio.current) return;
-    musica.current = iniciarTeclado(audio.current);
+    musica.current = iniciarMusica(audio.current);
     return () => { musica.current?.detener(); musica.current = null; };
   },[sonido]);
+  const nocheVisible = navidad && vista === "inicio";
+  useEffect(() => {
+    if (sonido) musica.current?.escena(nocheVisible);
+  }, [nocheVisible, sonido]);
   // Un solo control para todo: la música sigue el porcentaje y los efectos se escalan en la misma proporción
   // (con el 80 % original, efectos y música quedaban equilibrados; se conserva esa relación).
   const nivelEfectos = Math.min(1.25, volumen / 80);
@@ -293,13 +317,31 @@ export default function Home() {
     if(!audio.current) activar(true);
   }
   useEffect(() => () => { void audio.current?.close(); }, []);
-  const [sello, setSello] = useState<Sello>(sellosNavidenos[0]);
   const [abierta, setAbierta] = useState(false);
   const [abriendo, setAbriendo] = useState(false);
   // El sobre entra deslizándose antes de abrirse (al elegir "Ver postal" en Cartas recientes).
   const [llegando, setLlegando] = useState(false);
+  const [etapa,setEtapa]=useState(1);
+  useEffect(()=>{
+    if(vista!=="mesa") return;
+    const panel=document.getElementById("escribir");
+    panel?.scrollTo(0,0);
+    panel?.querySelector("form")?.scrollTo(0,0);
+    if(etapa>1 && !window.matchMedia(pantallaMovil).matches) panel?.querySelector<HTMLElement>(etapa===2?"[name=pais]":"textarea")?.focus({preventScroll:true});
+  },[etapa,vista]);
+  const [buscaPais,setBuscaPais]=useState("");
+  const [codigo,setCodigo]=useState("");
+  const opciones=useMemo(()=>{
+    const nombres=new Intl.DisplayNames(locale,{type:"region"});
+    return Object.keys(paises).map(id=>({id,nombre:nombres.of(id)!}))
+      .sort((a,b)=>a.nombre.localeCompare(b.nombre,locale));
+  },[locale]);
+  const origen=opciones.find(p=>p.id===codigo);
   const [nombre, setNombre] = useState("");
+  // Mensajero elegido en el paso 1: aparece en la escena 3D y entrega la carta.
+  const [sello, setSello] = useState<Sello>(sellosNavidenos[0]);
   const [ciudad, setCiudad] = useState("");
+  const ciudades = useMemo(() => codigo ? Object.keys(paises[codigo][2]).map(nombre => ({ id: nombre, nombre })) : [], [codigo]);
   const [carta, setCarta] = useState("");
   const [sugerenciaActiva, setSugerenciaActiva] = useState<string | null>(null);
   const [errores, setErrores] = useState<Partial<Record<"nombre" | "ciudad" | "carta", string>>>({});
@@ -324,7 +366,7 @@ export default function Home() {
     );
   }
 
-  // Completa la ciudad con la ubicación del navegador. Solo se envían coordenadas redondeadas (~1 km) y no se guardan.
+  // Completa el país y la ciudad con la ubicación del navegador. Solo se envían coordenadas redondeadas (~1 km) y no se guardan.
   const [ubicando, setUbicando] = useState(false);
   async function usarUbicacion() {
     if (ubicando) return;
@@ -342,8 +384,10 @@ export default function Home() {
         signal: AbortSignal.timeout(10000),
       });
       if (!res.ok) throw new Error("Ciudad no encontrada");
-      const datos = (await res.json()) as { ciudad: string };
-      escribirCampo("ciudad", datos.ciudad, setCiudad);
+      const datos = (await res.json()) as { ciudad: string; pais: string };
+      setBuscaPais("");
+      setCodigo(datos.pais);
+      setCiudad(datos.ciudad.slice(0, LIMITES.ciudad));
     } catch {
       setErrores(prev => ({ ...prev, ciudad: "* Sin ubicación. Escribe tu ciudad" }));
     } finally {
@@ -408,9 +452,16 @@ export default function Home() {
   const [cartasRecientes, setCartasRecientes] = useState<CartaRecord[]>([]);
   const [busqueda, setBusqueda] = useState("");
   const terminos = paraBuscar(busqueda).split(/\s+/).filter(Boolean);
+  // Solo se ofrecen los países que tienen cartas, con su cantidad.
+  const [filtroPais, setFiltroPais] = useState("todos");
+  const paisesCartas = opciones
+    .map(p => ({ ...p, cantidad: cartasRecientes.filter(c => c.pais === p.id).length }))
+    .filter(p => p.cantidad > 0);
+  const paisActivo = paisesCartas.some(p => p.id === filtroPais) ? filtroPais : "todos";
   const cartasFiltradas = cartasRecientes.filter(c => {
+    if (paisActivo !== "todos" && c.pais !== paisActivo) return false;
     const fecha = new Date(c.fecha).toLocaleDateString(locale, { dateStyle: "long" });
-    const contenido = paraBuscar([c.nombre, c.ciudad, c.carta, c.respuesta, fecha].join(" "));
+    const contenido = paraBuscar([c.nombre, c.ciudad, opciones.find(p => p.id === c.pais)?.nombre, c.carta, c.respuesta, fecha].join(" "));
     return terminos.every(termino => contenido.includes(termino));
   });
   const [cargandoRecientes, setCargandoRecientes] = useState(false);
@@ -429,6 +480,9 @@ export default function Home() {
 
   function abrirRecientes() {
     setModoEntrega(false);
+    // Cada vez que se abre el buzón se ven todas las cartas; al volver de una postal se conserva el filtro.
+    setBusqueda("");
+    setFiltroPais("todos");
     setPaso(-1);
     leer();
     setTabActiva("recientes");
@@ -506,29 +560,36 @@ export default function Home() {
     if (error) setError(null);
   }
 
+  // Un solo botón propone un mensaje distinto en cada pulsación.
+  function generarMensaje() {
+    const actual = SUGERENCIAS_RAPIDAS.findIndex(s => s.etiqueta === sugerenciaActiva);
+    aplicarSugerencia(SUGERENCIAS_RAPIDAS[(actual + 1) % SUGERENCIAS_RAPIDAS.length]);
+  }
+
   async function manejarEnvio(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (enviando || bloqueado) return;
     setError(null);
 
-    const faltan = {
-      nombre: nombre.trim() ? undefined : "* Ingresa tu nombre",
-      ciudad: ciudad.trim() ? undefined : "* Ingresa tu ciudad",
-      carta: carta.trim() ? undefined : "* Escribe tu mensaje para Santa",
-    };
-    setErrores(faltan);
-    const primero = (["nombre", "ciudad", "carta"] as const).find(campo => faltan[campo]);
-    if (primero) {
-      document.querySelector<HTMLElement>(`#escribir [name="${primero}"]`)?.focus();
+    if(nombre.trim().length<2){
+      setErrores({nombre:"* Tu nombre necesita al menos 2 letras"});
+      setEtapa(1);
       return;
     }
+    if(etapa===1){setEtapa(2);return;}
+    if(!origen || ciudad.trim().length<2){
+      setErrores({ciudad:!origen ? (locale==="es"?"* Selecciona un país":"* Select a country") : "* Tu ciudad necesita al menos 2 letras"});
+      setEtapa(2);
+      return;
+    }
+    if(etapa===2){setEtapa(3);return;}
+    if(carta.trim().length<5){setErrores({carta:"* Escribe un poquito más para Santa"});return;}
 
     const inicio = relojEnvio();
     const ctrl = new AbortController();
     envio.current = ctrl;
     detenerVoz();
     if (vozActiva) voz.current = prepararVoz(locale, setEstadoVoz, cacheVoz.current);
-    setSaludo(0);
     setConsejo(undefined);
     setEnviando(true);
     const limite = window.setTimeout(() => ctrl.abort("plazo"), inicio + PLAZO_ENVIO_MS - relojEnvio());
@@ -552,14 +613,24 @@ export default function Home() {
       respuesta: "", fecha: new Date().toISOString(), id: String(marcaDeTiempo()),
     };
     let abiertaAhora = false;
+    let luz:Luz|undefined;
     async function presentar(postal: CartaRecord) {
       clearTimeout(limite);
       // La escena lo sabe antes de la entrega: Santa no ríe y aparta la carta con calma.
       setConsejo(postal.motivo);
-      if (!postal.rechazada) void voz.current?.leer(postal);
+      if (!postal.rechazada && !(navidad && luz)) void voz.current?.leer(postal);
       await recepcion;
       if (envio.current !== ctrl) return;
       abiertaAhora = true;
+      if(!postal.rechazada) setEtapa(1);
+      if(luz){
+        setNueva(luz);
+        try{
+          const lista:Luz[]=JSON.parse(localStorage.getItem("luces-v1")||"[]");
+          localStorage.setItem("luces-v1",JSON.stringify([luz,...lista].slice(0,30)));
+        }catch{}
+        if(navidad){setVista("inicio");return;}
+      }
       setOriginalVisible(false);
       setErrorImagen(false);
       setPostalActual(postal);
@@ -579,10 +650,10 @@ export default function Home() {
         signal: ctrl.signal,
         headers: { "Content-Type": "application/json", "Accept-Language": locale, Accept: "application/x-ndjson" },
         body: JSON.stringify({
-          sello,
+          mensajero:sello, pais:codigo, ...coordenadas(codigo,ciudad),
           nombre: nombre.trim(),
           ciudad: ciudad.trim(),
-          carta: carta.trim(),
+          mensaje: carta.trim(),
           sitio_web: (e.currentTarget.elements.namedItem("sitio_web") as HTMLInputElement | null)?.value ?? "",
         }),
       });
@@ -595,10 +666,11 @@ export default function Home() {
       }
 
       if (!res.ok) {
-        const campo = data?.campo as "nombre" | "ciudad" | "carta" | undefined;
+        const campo = data?.campo==="mensaje"?"carta":data?.campo as "nombre" | "ciudad" | "carta" | undefined;
         const mensaje: string = data?.error ?? "Ocurrió un error al enviar tu carta.";
         // Los errores de un campo se muestran en su línea de aviso; el resto, en el chasis.
         if (campo && ["nombre", "ciudad", "carta"].includes(campo)) {
+          setEtapa(campo==="nombre"?1:campo==="ciudad"?2:3);
           setErrores({ [campo]: mensaje.startsWith("*") ? mensaje : `* ${mensaje}` });
           // El fieldset sigue deshabilitado hasta que termina el envío: enfocamos tras ese render.
           setTimeout(() => document.querySelector<HTMLElement>(`#escribir [name="${campo}"]`)?.focus(), 60);
@@ -623,6 +695,7 @@ export default function Home() {
             if (evento.espera > 0) bloquearFormulario(evento.espera);
           }
           if (evento.respuesta || evento.local) registro = { ...registro, respuesta: evento.respuesta ?? evento.local };
+          if (evento.fin) luz=evento.luz;
           if (evento.fin) registro = { ...registro, ...evento.textos, audio: evento.audio, guardada: evento.guardada, rechazada: evento.rechazada, motivo: evento.motivo };
           completo = Boolean(evento.fin || evento.carta);
         }
@@ -653,6 +726,13 @@ export default function Home() {
     }
   }
 
+  const selectorMensajero = (clase: string) => (
+    <div className={clase} role="group" aria-label={t("Mensajero")}>
+      <button type="button" disabled={bloqueado} onClick={() => cambiarMensajero(-1)} aria-label={t("Mensajero anterior")}>◀</button>
+      <span aria-live="polite"><i key={sello} className="figura-mensajero"><SelloPostal sello={sello} /></i><b>{t(sello)}</b></span>
+      <button type="button" disabled={bloqueado} onClick={() => cambiarMensajero(1)} aria-label={t("Siguiente mensajero")}>▶</button>
+    </div>
+  );
   const retrato = <MedallaSanta hablando={estadoVoz === "leyendo"} />;
   const bocina = vozActiva && postalActual && (
     <button type="button" className="bocina-postal no-print"
@@ -688,8 +768,25 @@ export default function Home() {
     </div>
   );
 
+  const controlMusica = (
+    <span className={cx("control-musica", pasos[paso]?.resalta === "sonido" && "resaltado-guia")}>
+      <button type="button" aria-pressed={sonido} onClick={e => {
+        if (sonido) detenerVoz();
+        activar(!sonido);
+        e.currentTarget.focus();
+      }}>{sonido ? t("♪ Sonido") : t("♪ Silencio")}</button>
+      <label className="volumen-musica">{t("Música")}
+        <input type="range" min="0" max="100" value={volumen} aria-label={t("Volumen de la música")}
+          aria-valuetext={volumen + " %"} onChange={e => setVolumen(Number(e.target.value))} />
+      </label>
+    </span>
+  );
+  if (nocheVisible) return (
+    <Navidad sonido={controlMusica} nueva={nueva} destello={() => efecto(ctx => destelloMagico(ctx, .22))}
+      escribir={() => { setPaso(-1); setVista("mesa"); }} />
+  );
   return (
-    <div className="polar-game" data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-consejo={consejo} data-sello={sello}>
+    <div className="polar-game" data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-consejo={consejo} data-sello={sello} data-origen={vista === "mesa" && etapa === 2 || undefined}>
       <main>
         <TallerPolar ref={taller} />
         <div className="scene-points">{rincones.map(([name,line],i)=><button type="button" hidden key={name} data-point={i} aria-label={t(name)}
@@ -702,16 +799,11 @@ export default function Home() {
             {t(burbuja.texto)}
           </div>
         )}
-        {vista === "mesa" && !enviando && (
-          selectorMensajero("cambiar-mensajero")
-        )}
+        {vista === "mesa" && etapa === 1 && !enviando && selectorMensajero("cambiar-mensajero")}
         <header className="game-hud"><strong>{t("✦　Polo Norte")}</strong><div>
           <button type="button" disabled={enviando} onClick={switchLanguage} lang={locale === "es" ? "en" : "es"}>{locale === "es" ? "English" : "Español"}</button>
-          {!enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setPaso(0);tono(784);}}>{t("？ Guía")}</button>}
-          <span className={cx("control-musica", pasos[paso]?.resalta === "sonido" && "resaltado-guia")}>
-          <button onClick={e => {if (sonido) detenerVoz(); activar(!sonido); e.currentTarget.focus();}} aria-pressed={sonido}>{sonido ? t("♪ Sonido") : t("♪ Silencio")}</button>
-          <label className="volumen-musica">{t("Música")} <input type="range" min="0" max="100" value={volumen} aria-label={t("Volumen de la música")} aria-valuetext={volumen+" %"} onChange={e=>setVolumen(Number(e.target.value))} /></label>
-          </span>
+          {!navidad && !enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setPaso(0);tono(784);}}>{t("？ Guía")}</button>}
+          {controlMusica}
           {!enEntrega && <button className={cx(pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || vista==="sentando"} onClick={abrirRecientes}>{t("📬 Cartas recientes (")}{cartasRecientes.length})</button>}
         </div></header>
         {paso >= 0 && (
@@ -719,7 +811,6 @@ export default function Home() {
             <small>{t("GUÍA DEL TALLER ·")} {paso + 1}/{pasos.length}</small>
             <h2 aria-live="polite">{t(pasos[paso].titulo)}</h2>
             <p>{t(pasos[paso].texto)}</p>
-            {pasos[paso].mensajero && selectorMensajero("selector-guia")}
             <ol className="puntos-guia" aria-label={t("Pasos de la guía")}>
               {pasos.map((p, i) => (
                 <li key={p.titulo}>
@@ -746,7 +837,7 @@ export default function Home() {
         )}
         {vista === "inicio" && paso < 0 && <div className="game-title"><small>{t("Oficina de Papá Noel")}</small><h1>{t("Correo de")} <em>{t("Medianoche")}</em></h1><button onClick={() => {if (!audio.current) activar(true); setVista("mesa");}}>{t("Escribir carta a Santa　→")}</button></div>}
         <div className="game-panels">
-        {["mesa","buzon"].includes(vista) && <button className="close-panel" disabled={enviando} onClick={() => { setSaludo(0); setVista("inicio"); }} aria-label={t("Cerrar panel")}>✕</button>}
+        {["mesa","buzon"].includes(vista) && <button className="close-panel" disabled={enviando} onClick={() => { setVista("inicio"); }} aria-label={t("Cerrar panel")}>✕</button>}
         <section
           id="escribir" tabIndex={-1} aria-labelledby="titulo-formulario"
           className="flex flex-col rounded-3xl border border-border-button-default bg-background-primary-default p-6 sm:p-8 lg:col-span-6"
@@ -758,44 +849,54 @@ export default function Home() {
             >
               {t("Mesa de correspondencia")}
             </h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#5c4b43]">
-              {t("¿Qué te gustaría contarle este año?")} {t("Usa un apodo y evita datos privados. Tus cartas quedan disponibles en este navegador hasta 30 días.")}
-            </p>
           </div>
 
-          <form onSubmit={manejarEnvio} noValidate className="maquina-escribir">
+          <form onSubmit={manejarEnvio} noValidate className="maquina-escribir" data-step={etapa}>
             <fieldset disabled={enviando || bloqueado} className={cx("min-w-0", bloqueado && "formulario-bloqueado")}>
               {/* Hoja de papel saliendo del rodillo */}
-              <div className="hoja-carta">
+              <input type="text" name="sitio_web" tabIndex={-1} autoComplete="off" aria-hidden="true" className="campo-trampa" defaultValue="" />
+              <div key={etapa} className="hoja-carta" data-etapa={etapa}>
                 <div className="cabecera-hoja">
                   <div className="renglones-datos">
-                    <Input label={t("Tu nombre")} name="nombre" value={nombre} onChange={v => escribirCampo("nombre", v, setNombre)} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre && t(errores.nombre)} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
-                    <Input label={t("Tu ciudad")} name="ciudad" placeholder={ubicando ? t("Buscando…") : undefined} trailingAddon={
-                      <button type="button" className="boton-ubicacion" onClick={usarUbicacion} disabled={ubicando} aria-busy={ubicando}
-                        title={t("Usar mi ubicación")} aria-label={t("Usar mi ubicación")}>
-                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
-                      </button>} value={ciudad} onChange={v => escribirCampo("ciudad", v, setCiudad)} onKeyDown={teclear} isInvalid={!!errores.ciudad} errorMessage={errores.ciudad && t(errores.ciudad)} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
+                    <div className="paso-papel" aria-live="polite">
+                      <small>{locale==="es"?`Paso ${etapa} de 3`:`Step ${etapa} of 3`}</small>
+                      {etapa>1 && <button type="button" onClick={()=>{setError(null);setEtapa(etapa-1)}}>{locale==="es"?"← Atrás":"← Back"}</button>}
+                      <h3>{(locale==="es"?["¿Quién escribe?","¿Desde dónde viaja?","Tu carta para Santa"]:["Who is writing?","Where is it traveling from?","Your letter to Santa"])[etapa-1]}</h3>
+                    </div>
+                    {etapa===1 && <>
+                    <Input label={t("Tu nombre")} name="nombre" maxLength={40} value={nombre} onChange={v => escribirCampo("nombre", v, setNombre)} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre && t(errores.nombre)} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
+                    {selectorMensajero("selector-hoja")}
+                    <p className="nota-mapa">{locale === "es" ? "El mapa podrá mostrar tu nombre, ciudad, país y carta." : "The public map may show your name, city, country and letter."}</p>
+                    </>}
+                    {etapa===2 && <>
+                      <Autocompletar campo="pais" etiqueta={locale === "es" ? "País" : "Country"}
+                        ayuda={locale === "es" ? "Escribe tu país" : "Type your country"}
+                        valor={origen?.nombre ?? buscaPais} opciones={opciones} codigo={codigo}
+                        cambiar={valor => {
+                          const id = opciones.find(p => normalizar(p.nombre) === normalizar(valor))?.id ?? "";
+                          setBuscaPais(valor);
+                          if (id !== codigo) { setCodigo(id); setCiudad(""); }
+                          limpiarError("ciudad");
+                        }} />
+                      <Autocompletar key={codigo} campo="ciudad" etiqueta={t("Tu ciudad")} valor={ciudad}
+                        ayuda={locale === "es" ? "Escribe tu ciudad" : "Type your city"}
+                        opciones={ciudades} cambiar={valor => escribirCampo("ciudad", valor, setCiudad)} />
+                      <button type="button" className="localizar" disabled={ubicando} onClick={usarUbicacion}>⌖ {ubicando?t("Buscando…"):t("Usar mi ubicación")}</button>
+                      {errores.ciudad && <p role="alert" className="aviso-linea">{t(errores.ciudad)}</p>}
+                    </>}
                   </div>
-                  {/* Estampilla postal: la ilustración sigue al mensajero elegido en la escena 3D */}
-                  <EstampillaPostal sello={sello} className="estampilla-hoja" />
-                  {selectorMensajero("selector-hoja")}
-                  {/* Trampa para bots: invisible para personas y lectores de pantalla */}
-                  <input type="text" name="sitio_web" tabIndex={-1} autoComplete="off" aria-hidden="true" className="campo-trampa" defaultValue="" />
+                  {etapa === 2 && vista === "mesa" && (
+                    <GloboOrigen destino={codigo ? coordenadas(codigo, ciudad) : null} />
+                  )}
+                  {etapa === 3 && <EstampillaPostal sello={sello} pais={codigo} className="estampilla-hoja" />}
                 </div>
-
+                {etapa===3 && <>
                 <div className="mt-6">
-                  <div className="flex items-baseline justify-between">
-                    <label htmlFor="carta" className="etiqueta-hoja">
-                      {t("Tu carta para Santa")}
-                    </label>
-                    <span className={`contador-hoja${carta.length >= MAX_CARTA_LENGTH ? " lleno" : ""}`}>
-                      {carta.length}/{MAX_CARTA_LENGTH}
-                    </span>
-                  </div>
+                  <label htmlFor="carta" className="sr-only">{t("Tu carta para Santa")}</label>
                   <textarea
                     id="carta"
                     name="carta"
-                    rows={8}
+                    rows={8} maxLength={500}
                     value={carta}
                     onChange={(e) => {
                       escribirCampo("carta", e.target.value, setCarta);
@@ -807,23 +908,20 @@ export default function Home() {
                     required
                     className="texto-hoja"
                   />
-                  <p id="carta-aviso" className="aviso-linea" aria-live="polite">{errores.carta && t(errores.carta)}</p>
                 </div>
 
                 <div className="sugerencias-hoja" role="group" aria-label={t("Sugerencias rápidas para tu carta")}>
-                  {SUGERENCIAS_RAPIDAS.map((sugerencia) => (
-                    <button
-                      key={sugerencia.etiqueta}
-                      type="button"
-                      aria-pressed={sugerenciaActiva === sugerencia.etiqueta}
-                      onClick={() => aplicarSugerencia(sugerencia)}
-                      className="chip-sugerencia"
-                    >
-                      <span aria-hidden="true">✨</span>
-                      {t(sugerencia.etiqueta)}
-                    </button>
-                  ))}
+                  {/* Contador o aviso, en la misma línea que el botón. */}
+                  <span className="estado-carta">
+                    <span id="carta-aviso" role="alert">{errores.carta && t(errores.carta)}</span>
+                    {!errores.carta && <span className={carta.length >= MAX_CARTA_LENGTH ? "lleno" : undefined}>{carta.length}/{MAX_CARTA_LENGTH}</span>}
+                  </span>
+                  <button type="button" onClick={generarMensaje} className="generar-mensaje">
+                    <span aria-hidden="true">✨</span>
+                    {t("Generar mensaje")}
+                  </button>
                 </div>
+                </>}
               </div>
 
               {/* Rodillo con barra sujetapapeles */}
@@ -853,7 +951,7 @@ export default function Home() {
                 <button type="submit" disabled={enviando} className="boton-sellar flex w-full cursor-pointer items-center justify-center">
                   <span className="contenido-sellar">
                     <svg className="icono-sellar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 14.3 9.7 22.5 12l-8.2 2.3L12 22.5l-2.3-8.2L1.5 12l8.2-2.3Z"/></svg>
-                    {entregando ? t("Entregando tu carta…") : enviando ? t("Sellando tu carta…") : bloqueado ? (locale === "en-US" ? `Ready in ${cuentaBloqueo}` : `Disponible en ${cuentaBloqueo}`) : t("Sellar y enviar carta")}
+                    {etapa===1?(locale==="es"?"Continuar →":"Continue →"):etapa===2?(locale==="es"?"Escribir carta →":"Write letter →"):entregando ? t("Entregando tu carta…") : enviando ? t("Sellando tu carta…") : bloqueado ? (locale === "en-US" ? `Ready in ${cuentaBloqueo}` : `Disponible en ${cuentaBloqueo}`) : t("Sellar y enviar carta")}
                   </span>
                 </button>
               </div>
@@ -864,20 +962,13 @@ export default function Home() {
           </form>
         </section>
 
-        {saludo > 0 && vista === "mesa" && !enviando && (
-          <div key={saludo} className="saludo-movil" aria-hidden="true"
-            onAnimationEnd={e => { if (e.animationName === "saludo-polar") setSaludo(0); }}>
-            <MensajeroVoxel sello={sello} />
-            <strong>{t(sello)}</strong>
-          </div>
-        )}
         {enviando && vista === "mesa" && (
           <div ref={vuelo} className="vuelo-carta" aria-hidden="true">
             <div className="sobre-salida">
               <div className="pliegue-inferior" />
               <div className="solapa-salida" />
               <span className="destino-salida">{t("Para: Santa Claus · Polo Norte")}</span>
-              <EstampillaPostal sello={sello} className="estampilla-salida" />
+              <EstampillaPostal sello={sello} pais={codigo} className="estampilla-salida" />
               <span className="lacre-salida">❄</span>
             </div>
           </div>
@@ -1026,6 +1117,11 @@ export default function Home() {
                       </span>
                     </div>
                   </article>
+                  {navidad && enEntrega && !postalActual.rechazada && postalActual.id!==nueva?.id && (
+                    <p role="status" className="no-print text-sm text-stone-700">
+                      {locale==="es"?"Esta carta no se publicó en el mapa.":"This letter wasn’t published on the map."}
+                    </p>
+                  )}
                   {!postalActual.guardada && (
                     <p role="status" className="no-print text-sm text-stone-700">
                       {t("Esta postal no se guardó en el buzón. Puedes descargarla ahora.")}
@@ -1048,8 +1144,21 @@ export default function Home() {
             <>
             {cartasRecientes.length > 0 && (
               <div className="buscador-cartas">
-                <Input type="search" label={t("Buscar entre mis cartas")} placeholder={t("Nombre, ciudad, fecha o mensaje")} value={busqueda} onChange={setBusqueda} />
-                <p role="status" className="sr-only">{terminos.length > 0 && `${cartasFiltradas.length} / ${cartasRecientes.length}`}</p>
+                <Input type="search" fieldClassName="campo-busqueda" label={t("Buscar entre mis cartas")} placeholder={t("Nombre, ciudad, fecha o mensaje")} value={busqueda} onChange={setBusqueda} />
+                {paisesCartas.length > 0 && (
+                  <Select label={t("País")} selectedKey={paisActivo} onSelectionChange={id => setFiltroPais(String(id))}
+                    className="filtro-pais" popoverClassName="lista-paises">
+                    <SelectItem id="todos" textValue={t("Todos")}>{t("Todos")}</SelectItem>
+                    {paisesCartas.map(p => (
+                      <SelectItem key={p.id} id={p.id} textValue={p.nombre}>
+                        <Bandera codigo={p.id} />
+                        <span className="truncate">{p.nombre}</span>
+                        <span className="cantidad-pais">{p.cantidad}</span>
+                      </SelectItem>
+                    ))}
+                  </Select>
+                )}
+                <p role="status" className="sr-only">{(terminos.length > 0 || paisActivo !== "todos") && `${cartasFiltradas.length} / ${cartasRecientes.length}`}</p>
               </div>
             )}
             <div className="archivo-cartas grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1064,7 +1173,10 @@ export default function Home() {
                   <button type="button" className="sello-boton" onClick={() => setVista("mesa")}>{t("Escribir mi carta")}</button>
                 </div>
               ) : cartasFiltradas.length === 0 ? (
-                <p className="py-8 text-center text-sm text-[#e9dcc0] md:col-span-2">{t("Ninguna carta coincide con tu búsqueda.")}</p>
+                <div className="py-8 text-center text-sm text-[#e9dcc0] md:col-span-2">
+                  <p>{t("Ninguna carta coincide con tu búsqueda.")}</p>
+                  <button type="button" className="limpiar-busqueda" onClick={() => { setBusqueda(""); setFiltroPais("todos"); }}>{t("Limpiar búsqueda")}</button>
+                </div>
               ) : (
                 cartasFiltradas.map((item) => (
                   <FichaCarta

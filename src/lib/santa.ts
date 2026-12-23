@@ -14,6 +14,7 @@ export interface CartaInput {
 export type MotivoRechazo = "ajena" | "cruel";
 
 export interface CartaRecord extends CartaInput {
+  pais?: string;
   sello?: Sello;
   locale?: Locale;
   audio?: boolean;

@@ -1,3 +1,4 @@
+import { Bandera } from "./bandera";
 import { useLanguage } from "@/components/language";
 import { useId } from "react";
 import type { Sello } from "@/lib/santa";
@@ -5,17 +6,17 @@ import { cx } from "@/utils/cx";
 import { SelloPostal } from "./sello-postal";
 
 /**
- * Estampilla postal con borde perforado carmesí y filete dorado, cuya ilustración sigue al mensajero,
+ * Estampilla postal con borde perforado carmesí y filete dorado, con la bandera de origen o la ilustración del mensajero,
  * y un matasellos circular de tinta sepia (doble aro, texto curvo arriba y abajo y fecha) sobre su esquina.
  * El tamaño se controla con la variable CSS --ancho del contenedor.
  */
-export function EstampillaPostal({ sello, className }: { sello: Sello; className?: string }) {
+export function EstampillaPostal({ sello, pais, className }: { sello: Sello; pais?: string; className?: string }) {
   const { t } = useLanguage();
   const id = useId().replace(/:/g, "");
   return (
     <span className={cx("estampilla", className)} aria-hidden="true">
       <span className="estampilla-marco">
-        <span key={sello} className="estampilla-ilustracion"><SelloPostal sello={sello} /></span>
+        <span key={pais ?? sello} className="estampilla-ilustracion">{pais ? <Bandera codigo={pais} /> : <SelloPostal sello={sello} />}</span>
         <small>{t("Correo")}</small>
       </span>
       <svg className="matasellos-tinta" viewBox="0 0 120 120">

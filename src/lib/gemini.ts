@@ -80,7 +80,7 @@ export async function atenderCarta(input: CartaInput, locale: Locale = "es", abo
       model,
       contents: JSON.stringify({ nombre, ciudad: sinGritos(input.ciudad), carta: sinGritos(input.carta) }),
       config: {
-        systemInstruction: INSTRUCCIONES[locale],
+        systemInstruction: INSTRUCCIONES[locale] + "\nPublic display safety takes priority. Check all fields including name and city. Classify as ajena if they contain contact details, precise addresses, identifying school names, full legal names or sensitive private disclosures.",
         abortSignal: AbortSignal.any([AbortSignal.timeout(PLAZO_GEMINI_MS), ...(abortSignal ? [abortSignal] : [])]),
         thinkingConfig: model.includes("gemini-3.")
           ? { thinkingLevel: ThinkingLevel.MINIMAL }

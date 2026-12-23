@@ -1,3 +1,5 @@
+import { coordenadas, type Luz } from "@/lib/origen";
+import { idMapa, publicar, bucketMapa } from "@/lib/mapa";
 import { preferredLocale, translate } from "@/lib/locale";
 import { type NextRequest, NextResponse } from "next/server";
 import { atenderCarta } from "@/lib/gemini";
@@ -46,7 +48,7 @@ export async function POST(request: NextRequest) {
     const campo = problema?.path[0];
     return error(problema?.message ?? "Revisa los datos de tu carta.", 400, typeof campo === "string" ? { campo } : {});
   }
-  const { nombre, ciudad, carta, sello, sitio_web } = resultado.data;
+  const { nombre, ciudad, pais, mensaje: carta, mensajero: sello, sitio_web } = resultado.data;
 
   // 3. Límite por IP: 3 cartas cada 5 minutos. Se informa la espera para que el formulario se bloquee.
   const limite = limitar(ipCliente(request));
@@ -76,10 +78,11 @@ export async function POST(request: NextRequest) {
 
   const usuario = sesion(request, true)!;
   const registro: CartaRecord = {
-    sello, nombre, ciudad, carta, id: crypto.randomUUID(), locale,
+    sello, nombre, pais, ciudad, carta, id: idMapa(Date.now()), locale,
     respuesta: "", fecha: new Date().toISOString(),
   };
 
+  let luz: Luz | undefined;
   async function* eventos() {
     yield { inicio: registro, ...cupo };
     const conGemini = process.env.SANTA_TEXT === "gemini";
@@ -108,6 +111,15 @@ export async function POST(request: NextRequest) {
     }
     registro.rechazada = Boolean(registro.motivo);
     if (disponible && !registro.rechazada) {
+      const demo = process.env.SANTA_STORAGE === "memory" && (!conGemini || atendida);
+      if (demo || (atendida && bucketMapa())) {
+        const publica = {id:registro.id, nombre:registro.nombre, ciudad:registro.ciudad, pais,
+          ...coordenadas(pais,ciudad), mensaje:registro.carta, mensajero:sello, createdAt:registro.fecha, locale};
+        try {
+          await publicar(publica);
+          luz = publica;
+        } catch { console.warn("[Santa] Mapa no disponible."); }
+      }
       try {
         registro.audio = vozActiva() && Boolean(nube());
         const postal: CartaRecord = { ...registro, guardada: true };
@@ -121,7 +133,7 @@ export async function POST(request: NextRequest) {
       }
     }
     yield {
-      fin: true, audio: registro.audio, guardada: registro.guardada, rechazada: registro.rechazada, motivo: registro.motivo,
+      fin: true, luz, audio: registro.audio, guardada: registro.guardada, rechazada: registro.rechazada, motivo: registro.motivo,
       textos: { nombre: registro.nombre, ciudad: registro.ciudad, carta: registro.carta },
     };
   }
@@ -131,7 +143,7 @@ export async function POST(request: NextRequest) {
     for await (const evento of flujo) {
       if ("fin" in evento) break;
     }
-    return NextResponse.json({ carta: registro, respuesta: registro.respuesta, ...cupo }, { status: 201, headers: usuario.headers });
+    return NextResponse.json({ carta: registro, luz, respuesta: registro.respuesta, ...cupo }, { status: 201, headers: usuario.headers });
   }
 
   const encoder = new TextEncoder();
