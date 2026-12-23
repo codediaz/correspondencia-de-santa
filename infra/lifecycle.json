@@ -2,7 +2,7 @@
   "rule": [
     {
       "action": { "type": "Delete" },
-      "condition": { "age": 30, "matchesPrefix": ["postales/"] }
+      "condition": { "age": 30, "matchesPrefix": ["postales/", "cartas/"] }
     }
   ]
 }
