@@ -64,14 +64,27 @@ If someone asks for help or says they are suffering, it is always "carta".
 const esquemaRespuesta = z.object({ tipo: z.enum(["carta", "ajena", "cruel"]), carta: z.string(), ciudad: z.string(), respuesta: z.string().trim().min(1) });
 
 /**
+ * Deja constancia de que Gemini falló: mientras dure, ninguna carta se publica. Cloud Run lee esta línea JSON como un error.
+ * Nunca incluye el mensaje original, que podría contener parte de la carta: solo códigos.
+ */
+function avisarFallo(modelo: string, err?: unknown) {
+  const e = err instanceof Error ? err : undefined;
+  const estado = e && "status" in e && typeof e.status === "number" ? e.status : undefined;
+  const motivo = estado ? e?.message.match(/"reason":\s*"([A-Z_]{3,40})"/)?.[1] ?? e?.message.match(/"status":\s*"([A-Z_]{3,40})"/)?.[1] : undefined;
+  console.error(JSON.stringify({
+    severity: "ERROR", message: "[Santa] Gemini no disponible. La carta no se publicará.",
+    modelo, error: e?.name, estado, motivo,
+  }));
+}
+
+/**
  * Revisa la carta, corrige su escritura y redacta la respuesta de Santa en una sola llamada.
  * Devuelve null si falta la clave o falla el servicio, para que se use el modo local.
  */
 export async function atenderCarta(input: CartaInput, locale: Locale = "es", abortSignal?: AbortSignal): Promise<CartaAtendida | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const avisar = (...datos: unknown[]) => { if (process.env.NODE_ENV === "development") console.warn("[Santa]", ...datos, "Usando plantilla local."); };
   if (!apiKey) {
-    avisar("Falta GEMINI_API_KEY.");
+    avisarFallo("sin clave");
     return null;
   }
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
@@ -129,7 +142,7 @@ export async function atenderCarta(input: CartaInput, locale: Locale = "es", abo
     }
     return { ...final, motivo, respuesta };
   } catch (err) {
-    if (!abortSignal?.aborted) avisar("Falló Gemini", model, err instanceof Error ? [err.name, "status" in err ? err.status : "sin estado HTTP"] : "");
+    if (!abortSignal?.aborted) avisarFallo(model, err);
     return null;
   }
 }
