@@ -52,13 +52,13 @@ export function AvisoCookies() {
             <h2 className="font-serif text-sm font-semibold leading-tight sm:text-base">{en ? "Cookies & privacy" : "Cookies y privacidad"}</h2>
             <p className="mt-0.5 text-xs leading-snug text-[#57483c]">
               {en
-                ? "We save language and recent letters here. Cookies protect delivery."
-                : "Guardamos idioma y cartas aquí; cookies protegen los envíos."}
+                ? "We save your language and preferences here. Letters go to a public mailbox."
+                : "Guardamos tu idioma y preferencias aquí. Las cartas van a un buzón público."}
             </p>
             <div id="cookie-details" hidden={!details} className="mt-3 rounded-xl border border-[#e9dfcc] bg-[#faf6ed] p-3 text-[.82rem] leading-relaxed text-[#57483c]">
               {en
-                ? "You can clear browser storage at any time. Clearing it may remove saved preferences and locally stored letters. The language cookie lasts up to one year; the letter security cookie lasts 30 days."
-                : "Puedes borrar estos datos desde los ajustes del navegador. Al hacerlo, podrías perder preferencias y cartas guardadas localmente. La cookie de idioma dura hasta un año y la cookie de seguridad de cartas, 30 días."}
+                ? "You can clear browser storage at any time. Clearing it may remove saved preferences and older letters stored only here. The language cookie lasts up to one year. Letters you send are visible to everyone for 30 days."
+                : "Puedes borrar estos datos desde los ajustes del navegador. Al hacerlo, podrías perder preferencias y cartas antiguas guardadas solo aquí. La cookie de idioma dura hasta un año. Las cartas que envías son visibles para todos durante 30 días."}
             </div>
             <div className="mt-1.5 flex items-center justify-end gap-2">
               <button type="button" onClick={() => setDetails(!details)} aria-expanded={details} aria-controls="cookie-details" className="min-h-10 rounded-lg px-2 text-[.7rem] font-semibold text-[#57483c] underline decoration-[#b7a68a] underline-offset-4 hover:bg-[#f5efe3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27553c] sm:mr-auto sm:text-xs">

@@ -11,7 +11,7 @@ export async function limpiar(db, ahora = Timestamp.now()) {
     if (pagina.empty) return total;
     const lote = db.batch();
     for (const doc of pagina.docs) {
-      if (!/^buzonesSanta\/[a-f0-9]{64}\/cartasSanta\/[a-f0-9-]{36}$/.test(doc.ref.path)) {
+      if (!/^(buzonesSanta\/[a-f0-9]{64}\/)?cartasSanta\/[a-f0-9-]{36}$/.test(doc.ref.path)) {
         throw new Error("Ruta inesperada en la colección de cartas");
       }
       lote.delete(doc.ref, { lastUpdateTime: doc.updateTime });

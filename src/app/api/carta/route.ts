@@ -1,11 +1,11 @@
-import { coordenadas, type Luz } from "@/lib/origen";
-import { idMapa, publicar, mapa, bucketMapa } from "@/lib/mapa";
+import type { Luz } from "@/lib/origen";
+import { paraGlobo } from "@/lib/coleccion-cartas";
 import { preferredLocale, translate } from "@/lib/locale";
 import { type NextRequest, NextResponse } from "next/server";
 import { atenderCarta } from "@/lib/gemini";
 import { pulirCarta, pulirNombre } from "@/lib/redaccion";
 import { generarRespuesta, respuestaModeradaSanta, type CartaRecord } from "@/lib/santa";
-import { guardar, nube, recientes, reservar, sesion, vozActiva } from "@/lib/buzon";
+import { guardar, nube, recientes, reservar, vozActiva } from "@/lib/buzon";
 import { esquemaCarta, ipCliente, esAjena, limitar, moderar } from "@/lib/seguridad";
 
 const MAX_BYTES_CUERPO = 8 * 1024;
@@ -14,20 +14,11 @@ const errorResponse = (mensaje: string, status: number, extra: Record<string, un
   NextResponse.json({ error: mensaje, ...extra }, { status, headers });
 
 export async function GET(request: NextRequest) {
-  const usuario = sesion(request);
-  const headers = { "Cache-Control": "private, no-store" };
+  // Leer la petición evita que Next congele el buzón al compilar (cacheComponents).
+  void request.headers.get("accept");
+  const headers = { "Cache-Control": "no-store" };
   try {
-    if (request.nextUrl.searchParams.has("coleccion")) {
-      const firebase = Boolean(bucketMapa());
-      const privadas = usuario ? await recientes(usuario.propietario) : [];
-      const cartas = firebase ? (await mapa()).map(luz => {
-        const propia = privadas.find(postal => postal?.id === luz.id);
-        return { ...luz, respuesta: propia?.respuesta, audio: propia?.audio };
-      }) : privadas;
-      return NextResponse.json({ origen: firebase ? "firebase" : "local", cartas, voz: vozActiva() }, { headers });
-    }
-    const cartas = usuario ? await recientes(usuario.propietario) : [];
-    return NextResponse.json({ cartas, voz: vozActiva() }, { headers });
+    return NextResponse.json({ cartas: await recientes(), voz: vozActiva() }, { headers });
   } catch {
     return NextResponse.json({ error: "Buzón no disponible" }, { status: 503, headers });
   }
@@ -85,9 +76,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ carta: registroSimulado, respuesta: respuestaSimulada, ...cupo }, { status: 201 });
   }
 
-  const usuario = sesion(request, true)!;
   const registro: CartaRecord = {
-    sello, nombre, pais, ciudad, carta, id: idMapa(Date.now()), locale,
+    sello, nombre, pais, ciudad, carta, id: crypto.randomUUID(), locale,
     respuesta: "", fecha: new Date().toISOString(),
   };
 
@@ -119,30 +109,23 @@ export async function POST(request: NextRequest) {
       yield { local: registro.respuesta };
     }
     registro.rechazada = Boolean(registro.motivo);
-    if (disponible && !registro.rechazada) {
-      const demo = process.env.SANTA_STORAGE === "memory" && (!conGemini || atendida);
-      if (demo || (atendida && bucketMapa())) {
-        const publica = {id:registro.id, nombre:registro.nombre, ciudad:registro.ciudad, pais,
-          ...coordenadas(pais,ciudad), mensaje:registro.carta, mensajero:sello, createdAt:registro.fecha, locale};
-        try {
-          await publicar(publica);
-          luz = publica;
-        } catch { console.warn("[Santa] Mapa no disponible."); }
-      }
+    // El buzón es público: con Gemini activo, solo entra lo que Gemini aprobó.
+    if (disponible && !registro.rechazada && (!conGemini || atendida)) {
       try {
         registro.audio = vozActiva() && Boolean(nube());
         const postal: CartaRecord = { ...registro, guardada: true };
         delete postal.rechazada;
         delete postal.motivo;
-        await guardar(usuario.propietario, postal);
+        await guardar(postal);
         registro.guardada = true;
+        luz = paraGlobo(registro);
       } catch {
         console.warn("[Santa] No se pudo guardar la carta.");
         registro.audio = false;
       }
     }
     yield {
-      fin: true, almacenamientoLocal: !bucketMapa(), luz, audio: registro.audio, guardada: registro.guardada, rechazada: registro.rechazada, motivo: registro.motivo,
+      fin: true, luz, audio: registro.audio, guardada: registro.guardada, rechazada: registro.rechazada, motivo: registro.motivo,
       textos: { nombre: registro.nombre, ciudad: registro.ciudad, carta: registro.carta },
     };
   }
@@ -152,7 +135,7 @@ export async function POST(request: NextRequest) {
     for await (const evento of flujo) {
       if ("fin" in evento) break;
     }
-    return NextResponse.json({ carta: registro, luz, respuesta: registro.respuesta, ...cupo }, { status: 201, headers: usuario.headers });
+    return NextResponse.json({ carta: registro, luz, respuesta: registro.respuesta, ...cupo }, { status: 201 });
   }
 
   const encoder = new TextEncoder();
@@ -166,7 +149,6 @@ export async function POST(request: NextRequest) {
   }), {
     status: 201,
     headers: {
-      ...usuario.headers,
       "Content-Type": "application/x-ndjson; charset=utf-8",
       "Cache-Control": "private, no-store, no-transform",
       "X-Accel-Buffering": "no",

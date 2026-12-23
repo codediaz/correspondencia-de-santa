@@ -21,38 +21,36 @@ process.env.SANTA_DAILY_LIMIT = "100";
 process.env.SANTA_VOICE_ES = "es-US-Standard-B";
 process.env.SANTA_VOICE_EN = "en-US-Standard-D";
 
-function req(data, cookie = "", accept = "application/json") {
+function req(data, accept = "application/json") {
   return new NextRequest("https://example.org/api/carta", {
     method: data ? "POST" : "GET",
-    headers: { cookie, accept, "content-type": "application/json", "x-real-ip": crypto.randomUUID() },
+    headers: { accept, "content-type": "application/json", "x-real-ip": crypto.randomUUID() },
     body: JSON.stringify(data),
   });
 }
-const cookieDe = res => res.headers.get("set-cookie").split(";")[0];
+const buzon = async () => (await (await GET(req())).json()).cartas;
 
-test("historial privado por navegador y flujo NDJSON", async () => {
-  const res = await POST(req(carta, "", "application/x-ndjson"));
+test("un solo buzón: cualquiera ve todas las cartas con su respuesta", async () => {
+  const res = await POST(req(carta, "application/x-ndjson"));
   assert.equal(res.status, 201);
-  assert.match(res.headers.get("set-cookie"), /HttpOnly.*SameSite=Strict/);
+  assert.equal(res.headers.get("set-cookie"), null);
   const eventos = (await res.text()).trim().split("\n").map(JSON.parse);
   assert.ok(eventos[0].inicio.id);
   assert.ok(eventos[1].local.includes("Ana"));
   assert.equal(eventos.at(-1).guardada, true);
-  const propio = await GET(req(undefined, cookieDe(res)));
-  const historial = (await propio.json()).cartas;
-  assert.equal(historial.length, 1);
-  assert.equal(historial[0].pais, carta.pais);
-  assert.deepEqual((await (await GET(req())).json()).cartas, []);
-  const otro = await POST(req(carta));
-  const lista = await (await GET(req(undefined, cookieDe(otro)))).json();
-  assert.equal(lista.cartas.length, 1);
-  assert.notEqual(lista.cartas[0].id, eventos[0].inicio.id);
-  assert.equal((await voz(req({ texto: "Texto arbitrario" }, cookieDe(res)))).status, 400);
+  assert.equal(eventos.at(-1).luz.id, eventos[0].inicio.id);
+  const otra = (await (await POST(req({ ...carta, nombre: "Leo" }))).json()).carta;
+  const cartas = await buzon();
+  assert.deepEqual(cartas.map(c => c.id), [otra.id, eventos[0].inicio.id]);
+  assert.ok(cartas.every(c => c.respuesta && c.pais === carta.pais));
+  assert.equal((await voz(req({ texto: "Texto arbitrario" }))).status, 400);
 });
 
 test("validación, honeypot y cupo agotado sin perder la postal", async () => {
   assert.equal((await POST(req({ ...carta, nombre: "" }))).status, 400);
-  assert.equal((await POST(req({ ...carta, sitio_web: "bot" }))).headers.get("set-cookie"), null);
+  const antes = (await buzon()).length;
+  assert.equal((await POST(req({ ...carta, sitio_web: "bot" }))).status, 201);
+  assert.equal((await buzon()).length, antes);
   process.env.SANTA_DAILY_LIMIT = "126";
   assert.equal(limiteDiario(), 0);
   const res = await (await POST(req(carta))).json();
@@ -69,7 +67,7 @@ test("voces Standard bilingües, tono, velocidad y tope", () => {
   assert.throws(() => parametrosVoz("x".repeat(901), "es"));
 });
 
-test("simulación de Firestore, Cloud TTS y Storage con reserva y MP3 privado", async t => {
+test("simulación de Firestore, Cloud TTS y Storage con reserva y un solo MP3 por carta", async t => {
   process.env.SANTA_STORAGE = "firestore";
   process.env.GOOGLE_CLOUD_PROJECT = "demo-santa";
   process.env.SANTA_BUCKET = "demo-bucket";
@@ -94,12 +92,11 @@ test("simulación de Firestore, Cloud TTS y Storage con reserva y MP3 privado", 
   });
   const res = await POST(req(carta));
   const { id } = (await res.json()).carta;
-  const cookie = cookieDe(res);
   const otra = await POST(req(carta));
-  assert.equal((await voz(req({ id }, cookieDe(otra)))).status, 404);
-  assert.equal((await voz(req({ id }))).status, 404);
+  assert.ok(docs.has(`cartasSanta/${id}`));
+  assert.equal((await voz(req({ id: crypto.randomUUID() }))).status, 404);
   for (let i = 0; i < 2; i++) {
-    const audio = await voz(req({ id }, cookie));
+    const audio = await voz(req({ id }));
     assert.equal(audio.headers.get("content-type"), "audio/mpeg");
     assert.equal(await audio.text(), "MP3");
   }
@@ -108,10 +105,10 @@ test("simulación de Firestore, Cloud TTS y Storage con reserva y MP3 privado", 
   assert.ok(!(await (await POST(req(carta))).json()).carta.audio);
   const doc = [...docs.values()].find(d => d.postal?.id === id);
   doc.vence = Timestamp.fromMillis(0);
-  assert.equal((await voz(req({ id }, cookie))).status, 404);
+  assert.equal((await voz(req({ id }))).status, 404);
   tts.mock.mockImplementation(async () => { throw { response: { status: 429 } }; });
   const segundo = (await otra.json()).carta.id;
-  assert.equal((await voz(req({ id: segundo }, cookieDe(otra)))).status, 429);
+  assert.equal((await voz(req({ id: segundo }))).status, 429);
 });
 
 test("sin voz, Firestore guarda la carta sin exigir bucket", async t => {
@@ -126,7 +123,7 @@ test("sin voz, Firestore guarda la carta sin exigir bucket", async t => {
   assert.equal(postal.guardada, true);
   assert.equal(postal.audio, false);
   assert.equal(crear.mock.callCount(), 1);
-  assert.equal((await voz(req({ id: postal.id }, cookieDe(res)))).status, 404);
+  assert.equal((await voz(req({ id: postal.id }))).status, 404);
 });
 
 test("respuestas de Santa de 300 caracteres como máximo", () => {
@@ -156,8 +153,8 @@ test("cartas no aptas: Santa responde y no se guardan; las demás se corrigen", 
   Object.assign(process.env, { SANTA_STORAGE: "memory", SANTA_VOICE: "off", SANTA_DAILY_LIMIT: "100" });
   const enviar = async datos => {
     const res = await POST(req({ ...carta, ...datos }));
-    const guardadas = (await (await GET(req(undefined, cookieDe(res)))).json()).cartas;
-    return { ...(await res.json()).carta, guardadas };
+    const { carta: postal } = await res.json();
+    return { ...postal, guardadas: (await buzon()).filter(c => c.id === postal.id) };
   };
   // Modo local
   let r = await enviar({ mensaje: "Eres un idiota" });
@@ -237,18 +234,20 @@ test("cada ciudad tiene un país del catálogo y se sugieren tres como máximo",
 });
 
 test("limpieza por lotes limitada a cartas vencidas", async () => {
-  const ref = { path: "buzonesSanta/" + "a".repeat(64) + "/cartasSanta/" + crypto.randomUUID() };
+  const refs = ["", "buzonesSanta/" + "a".repeat(64) + "/"].map(r => ({ path: `${r}cartasSanta/${crypto.randomUUID()}` }));
+  const borrados = [];
   let borrado = false;
   const db = {
     collectionGroup(nombre) { assert.equal(nombre, "cartasSanta"); return this; },
     where(campo, op) { assert.deepEqual([campo, op], ["vence", "<="]); return this; },
     limit() { return this; },
-    get() { return { empty: borrado, docs: [{ ref, updateTime: 1 }], size: 1 }; },
+    get() { return { empty: borrado, docs: refs.map(ref => ({ ref, updateTime: 1 })), size: 2 }; },
     batch() { return this; },
-    delete(doc) { assert.equal(doc, ref); },
+    delete(doc) { borrados.push(doc); },
     commit() { borrado = true; },
   };
-  assert.equal(await limpiar(db), 1);
+  assert.equal(await limpiar(db), 2);
+  assert.deepEqual(borrados, refs);
 });
 
 test("voz local y fallo de nube leen la respuesta al abrir, sin pedir saludos MP3", async t => {
@@ -324,7 +323,7 @@ test("la bocina repite el PCM de la misma carta sin otra petición ni decodifica
   otra.detener();
 });
 
-test("mapa acotado, coordenadas del catálogo y ausencia de campos privados", async () => {
+test("mapa acotado, coordenadas del catálogo y solo los campos del globo", async () => {
   const { GET: mapa } = load("../src/app/api/cartas/mapa/route.ts");
   process.env.SANTA_STORAGE = "memory";
   process.env.SANTA_TEXT = "local";
@@ -346,46 +345,68 @@ test("mapa acotado, coordenadas del catálogo y ausencia de campos privados", as
   assert.ok(cartas.every(c=>!c.respuesta && !c.propietario && !c.sitio_web));
 });
 
-test("Storage publica solo tras aprobación de Gemini y recupera las últimas cartas", async t => {
-  const { Bucket } = load("@google-cloud/storage");
-  const { mapa, idMapa } = load("../src/lib/mapa.ts");
+test("Firestore comparte el buzón, relee solo si cambia y exige la aprobación de Gemini", async t => {
+  const { Query } = load("@google-cloud/firestore");
   const previo = { ...process.env };
-  t.after(() => {
-    for (const k in process.env) if (!(k in previo)) delete process.env[k];
-    Object.assign(process.env, previo);
+  t.after(() => { for (const k in process.env) if (!(k in previo)) delete process.env[k]; Object.assign(process.env, previo); });
+  Object.assign(process.env, { SANTA_STORAGE: "firestore", GOOGLE_CLOUD_PROJECT: "demo-santa", SANTA_TEXT: "gemini", SANTA_VOICE: "off", GEMINI_API_KEY: "prueba" });
+  let reloj = Date.now() + 3_600_000;
+  t.mock.method(Date, "now", () => reloj);
+  const docs = [];
+  const lecturas = [];
+  t.mock.method(Firestore.prototype, "runTransaction", async () => true);
+  t.mock.method(DocumentReference.prototype, "create", async function (datos) {
+    assert.equal(this.path, `cartasSanta/${datos.postal.id}`);
+    docs.unshift({ id: datos.postal.id, get: campo => datos[campo] });
   });
-  Object.assign(process.env, { SANTA_STORAGE:"firebase", FIREBASE_STORAGE_BUCKET:"prueba.firebasestorage.app",
-    SANTA_TEXT:"gemini", SANTA_VOICE:"off", GEMINI_API_KEY:"prueba" });
-  const archivos = new Map();
-  t.mock.method(File.prototype, "save", async function (data) { archivos.set(this.name, data); });
-  t.mock.method(File.prototype, "download", async function () { return [Buffer.from(archivos.get(this.name))]; });
-  t.mock.method(Bucket.prototype, "getFiles", async function (opts) {
-    assert.deepEqual(opts, {prefix:"cartas/",autoPaginate:false,maxResults:40});
-    return [[...archivos.keys()].sort().map(name=>this.file(name))];
+  let caida = false;
+  t.mock.method(Query.prototype, "get", async function () {
+    if (caida) throw Error("sin red");
+    const { limit, parentPath } = this._queryOptions;
+    assert.equal(parentPath.relativeName, "");
+    lecturas.push(limit);
+    return { docs: docs.slice(0, limit) };
   });
   let tipo = "carta";
-  t.mock.method(globalThis, "fetch", async () => Response.json({ candidates:[{ content:{ parts:[{
-    text: JSON.stringify({ tipo, ciudad:"Villa", carta:"Me gusta pintar.", respuesta:"Hola Ana" })
-  }] },finishReason:"STOP" }] }));
-  const { luz } = await (await POST(req(carta))).json();
-  assert.ok(archivos.has(`cartas/${luz.id}.json`));
-  assert.ok(idMapa(100) < idMapa(99));
+  let falla = false;
+  t.mock.method(globalThis, "fetch", async () => falla ? new Response(null, { status: 500 }) : Response.json({ candidates: [{ content: { parts: [{
+    text: JSON.stringify({ tipo, ciudad: "Villa", carta: "Me gusta pintar.", respuesta: "Hola Ana" }),
+  }] }, finishReason: "STOP" }] }));
+  const enviar = async () => (await (await POST(req(carta))).json());
+  const ids = async () => (await buzon()).map(c => c.id);
+
+  const { carta: una, luz } = await enviar();
+  assert.equal(luz.id, una.id);
+  assert.equal((await buzon())[0].respuesta, "Hola Ana");
+  await Promise.all([buzon(), buzon()]);
+  assert.deepEqual(lecturas, [40]); // las visitas simultáneas comparten la lectura
+  reloj += 5000;
+  assert.deepEqual(await ids(), [una.id]);
+  assert.deepEqual(lecturas, [40, 1]); // sin novedades solo se lee la última
+
+  // Rechazada, o con Gemini caído: Santa responde, pero nada se publica
   tipo = "cruel";
-  await POST(req(carta));
-  tipo = "desconocido";
-  await POST(req(carta));
-  assert.deepEqual(await mapa(), [luz]);
-  // Una carta nueva aparece en la siguiente consulta, sin volver a descargar las ya leídas.
-  tipo = "carta";
-  const descargas = File.prototype.download.mock.callCount();
-  const { luz: otra } = await (await POST(req(carta))).json();
-  assert.deepEqual((await mapa()).map(c => c.id).sort(), [luz.id, otra.id].sort());
-  assert.equal(File.prototype.download.mock.callCount(), descargas + 1);
-  const feed = await GET(new NextRequest("https://example.org/api/carta?coleccion=1"));
-  const datos = await feed.json();
-  assert.equal(datos.origen, "firebase");
-  assert.deepEqual(datos.cartas.map(c => c.id).sort(), [luz.id, otra.id].sort());
-  assert.ok(datos.cartas.every(c => !c.respuesta));
+  assert.ok(!(await enviar()).luz);
+  falla = true;
+  const sinRevisar = await enviar();
+  assert.ok(sinRevisar.respuesta && !sinRevisar.carta.guardada && !sinRevisar.luz);
+  assert.equal(docs.length, 1);
+
+  // Una carta de otra instancia aparece en la siguiente revisión
+  const ajena = { ...una, id: crypto.randomUUID() };
+  docs.unshift({ id: ajena.id, get: () => ajena });
+  reloj += 5000;
+  assert.deepEqual(await ids(), [ajena.id, una.id]);
+  // Un borrado que no es el último se nota en la relectura completa
+  docs.pop();
+  reloj += 5 * 60_000 + 1;
+  assert.deepEqual(await ids(), [ajena.id]);
+  // Tras un fallo se vuelve a intentar enseguida
+  caida = true;
+  reloj += 5000;
+  assert.equal((await GET(req())).status, 503);
+  caida = false;
+  assert.deepEqual(await ids(), [ajena.id]);
 });
 
 test("cada país del mapa tiene una bandera SVG local", async () => {

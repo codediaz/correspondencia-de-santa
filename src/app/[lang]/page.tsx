@@ -423,7 +423,7 @@ export default function Home() {
   }, [volumen, sonido, nivelEfectos]);
   const [lectura,setLectura] = useState(0);
   // El servidor indica si la lectura en voz alta está habilitada (SANTA_VOICE).
-  const { cartas: cartasRecientes, vozActiva, pendiente: cargandoRecientes, fallo, cargar: cargarCartasRecientes, guardarLocal } = useCartas();
+  const { cartas: cartasRecientes, vozActiva, pendiente: cargandoRecientes, fallo, cargar: cargarCartasRecientes } = useCartas();
   const luces = useMemo(() => cartasRecientes.map(paraGlobo), [cartasRecientes]);
   const cacheVoz = useRef<CacheVoz>(new Map());
   const [estadoVoz, setEstadoVoz] = useState<EstadoVoz>("lista");
@@ -707,6 +707,8 @@ export default function Home() {
     aplicarSugerencia(SUGERENCIAS_RAPIDAS[(actual + 1) % SUGERENCIAS_RAPIDAS.length]);
   }
 
+  const avisoPublico = <p className="nota-mapa">{locale === "es" ? "Buzón público: durante 30 días cualquiera podrá ver tu nombre, ciudad, carta y la respuesta de Santa. Usa un apodo y no escribas apellidos, dirección ni teléfono." : "Public mailbox: for 30 days anyone can see your name, city, letter and Santa’s reply. Use a nickname and leave out last names, addresses and phone numbers."}</p>;
+
   async function manejarEnvio(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (enviando || bloqueado) return;
@@ -753,7 +755,6 @@ export default function Home() {
       nombre: nombre.trim(), ciudad: ciudad.trim(), carta: carta.trim(), sello,
       respuesta: "", fecha: new Date().toISOString(), id: String(marcaDeTiempo()),
     };
-    let almacenamientoLocal = false;
     let abiertaAhora = false;
     let luz:Luz|undefined;
     async function presentar(postal: CartaRecord) {
@@ -840,22 +841,13 @@ export default function Home() {
             if (evento.espera > 0) bloquearFormulario(evento.espera);
           }
           if (evento.respuesta || evento.local) registro = { ...registro, respuesta: evento.respuesta ?? evento.local };
-          if (evento.fin) { luz = evento.luz; almacenamientoLocal = evento.almacenamientoLocal; }
+          if (evento.fin) luz = evento.luz;
           if (evento.fin) registro = { ...registro, ...evento.textos, audio: evento.audio, guardada: evento.guardada, rechazada: evento.rechazada, motivo: evento.motivo };
           completo = Boolean(evento.fin || evento.carta);
         }
         if (done) break;
       }
       if (!completo || !registro.respuesta) throw new Error("Flujo incompleto");
-      if (almacenamientoLocal && registro.guardada) {
-        try {
-          await guardarLocal(registro);
-          luz = paraGlobo(registro);
-        } catch {
-          registro.guardada = false;
-          luz = undefined;
-        }
-      }
       if (luz || registro.guardada) void cargarCartasRecientes();
       await presentar(registro);
       setCarta("");
@@ -1039,7 +1031,7 @@ export default function Home() {
                     {etapa===1 && <>
                     <Input label={t("Tu nombre")} name="nombre" maxLength={40} value={nombre} onChange={v => escribirCampo("nombre", v, setNombre)} onKeyDown={teclear} isInvalid={!!errores.nombre} errorMessage={errores.nombre && t(errores.nombre)} className="campo-hoja" isRequired validationBehavior="aria" fieldClassName="bg-transparent rounded-none ring-0 px-0 py-1 border-b-2 border-[#8B6B43]/60 focus-within:border-[#8B1E24] focus-within:bg-[#8B6B43]/10 data-invalid:border-[#991B1B] data-invalid:bg-transparent" inputClassName="text-lg leading-relaxed text-[#2e2016]" />
                     {selectorMensajero("selector-hoja")}
-                    <p className="nota-mapa">{locale === "es" ? "El mapa podrá mostrar tu nombre, ciudad, país y carta." : "The public map may show your name, city, country and letter."}</p>
+                    {avisoPublico}
                     </>}
                     {etapa===2 && <>
                       <Autocompletar alElegir={toque} campo="pais" etiqueta={locale === "es" ? "País" : "Country"}
@@ -1085,6 +1077,7 @@ export default function Home() {
                   />
                 </div>
 
+                {avisoPublico}
                 <div className="sugerencias-hoja" role="group" aria-label={t("Sugerencias rápidas para tu carta")}>
                   {/* Contador o aviso, en la misma línea que el botón. */}
                   <span className="estado-carta">
@@ -1319,7 +1312,7 @@ export default function Home() {
             <>
             {cartasRecientes.length > 0 && (
               <div className="buscador-cartas">
-                <Input type="search" fieldClassName="campo-busqueda" label={t("Buscar entre mis cartas")} placeholder={t("Nombre, ciudad, fecha o mensaje")} value={busqueda} onChange={setBusqueda} />
+                <Input type="search" fieldClassName="campo-busqueda" label={t("Buscar cartas")} placeholder={t("Nombre, ciudad, fecha o mensaje")} value={busqueda} onChange={setBusqueda} />
                 {paisesCartas.length > 0 && (
                   <Select label={t("País")} selectedKey={paisActivo} onSelectionChange={id => setFiltroPais(String(id))}
                     className="filtro-pais" popoverClassName="lista-paises">
@@ -1355,7 +1348,7 @@ export default function Home() {
                 </div>
               ) : cartasFiltradas.length === 0 ? (
                 <div className="py-8 text-center text-sm text-[#e9dcc0] md:col-span-2">
-                  <p>{t(soloFaltaIdioma ? "Aún no tienes cartas en este idioma." : "Ninguna carta coincide con tu búsqueda.")}</p>
+                  <p>{t(soloFaltaIdioma ? "Aún no hay cartas en este idioma." : "Ninguna carta coincide con tu búsqueda.")}</p>
                   <button type="button" className="limpiar-busqueda" onClick={() => { setBusqueda(""); setFiltroPais("todos"); setIdiomaElegido("todos"); }}>{t(soloFaltaIdioma ? "Ver todas las cartas" : "Limpiar búsqueda")}</button>
                 </div>
               ) : (

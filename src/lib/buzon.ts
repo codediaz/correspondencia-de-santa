@@ -1,29 +1,19 @@
-import { createHash, randomUUID } from "node:crypto";
 import { Firestore, Timestamp } from "@google-cloud/firestore";
 import { Storage } from "@google-cloud/storage";
-import type { NextRequest } from "next/server";
 import type { CartaRecord } from "./santa";
 
 const VIDA = 30 * 86400;
 let cuotaLocal = { dia: "", usadas: 0 };
-const cookie = "santa-buzon";
-const memoria = new Map<string, { propietario: string; postal: CartaRecord }>();
+const memoria = new Map<string, CartaRecord>();
+const LIMITE = 40;
+// El buzón se comparte unos segundos entre todas las visitas. Al caducar solo se lee la carta más nueva;
+// la lista completa se relee si cambió o cada cinco minutos, para notar también los borrados.
+const VIGENCIA_MS = 4000;
+const RELECTURA_MS = 5 * 60_000;
+interface Lectura { revisar: number; releer: number; cartas: Promise<CartaRecord[]> }
+let lectura: Lectura | undefined;
 let firestore: Firestore | undefined;
 let storage: Storage | undefined;
-
-export function sesion(request: NextRequest, crear = false) {
-  const valor = request.cookies.get(cookie)?.value;
-  const token = valor && /^[a-f0-9-]{36}$/.test(valor) ? valor : crear ? randomUUID() : null;
-  if (!token) return null;
-  const seguro = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  return {
-    propietario: createHash("sha256").update(token).digest("hex"),
-    headers: {
-      "Set-Cookie": `${cookie}=${token}; Max-Age=${VIDA}; HttpOnly; Path=/api/carta; SameSite=Strict${seguro}`,
-      "Cache-Control": "private, no-store",
-    },
-  };
-}
 
 /** Lectura en voz alta (nube y dispositivo). Apagada salvo SANTA_VOICE=on. */
 export const vozActiva = () => process.env.SANTA_VOICE === "on";
@@ -40,23 +30,36 @@ export function archivo(id: string) {
   return storage.bucket(process.env.SANTA_BUCKET!).file(`postales/${id}.mp3`);
 }
 
-function cartas(db: Firestore, propietario: string) {
-  return db.collection("buzonesSanta").doc(propietario).collection("cartasSanta");
+/** Un solo buzón para todos. Los antiguos `buzonesSanta/{hash}` eran privados y no se leen. */
+const buzon = (db: Firestore) => db.collection("cartasSanta");
+
+async function leer(db: Firestore, previa?: Lectura) {
+  const vigentes = buzon(db).where("vence", ">", Timestamp.now()).orderBy("vence", "desc");
+  const conocidas = previa && await previa.cartas.catch(() => undefined);
+  if (conocidas) {
+    const ultima = (await vigentes.limit(1).get()).docs[0];
+    if (ultima?.id === conocidas[0]?.id) return conocidas;
+  }
+  return (await vigentes.limit(LIMITE).get()).docs.map(doc => doc.get("postal") as CartaRecord);
 }
 
-export async function recientes(propietario: string) {
+/** Las últimas cartas de todos, de la más nueva a la más antigua. */
+export async function recientes() {
   const db = nube();
+  const ahora = Date.now();
   if (!db) {
-    const propias: CartaRecord[] = [];
-    for (const [id, item] of memoria) {
-      if (Date.parse(item.postal.fecha) + VIDA * 1000 <= Date.now()) memoria.delete(id);
-      else if (item.propietario === propietario) propias.push(item.postal);
-    }
-    return propias.reverse().slice(0, 30);
+    for (const [id, postal] of memoria) if (Date.parse(postal.fecha) + VIDA * 1000 <= ahora) memoria.delete(id);
+    return [...memoria.values()].reverse().slice(0, LIMITE);
   }
-  const lista = await cartas(db, propietario).where("vence", ">", Timestamp.now())
-    .orderBy("vence", "desc").limit(30).get();
-  return lista.docs.map(doc => doc.get("postal") as CartaRecord);
+  if (!lectura || lectura.revisar <= ahora) {
+    const previa = lectura && lectura.releer > ahora ? lectura : undefined;
+    const actual: Lectura = {
+      revisar: ahora + VIGENCIA_MS, releer: previa?.releer ?? ahora + RELECTURA_MS, cartas: leer(db, previa),
+    };
+    lectura = actual;
+    actual.cartas.catch(() => { if (lectura === actual) lectura = undefined; });
+  }
+  return lectura.cartas;
 }
 
 export function limiteDiario() {
@@ -85,21 +88,22 @@ export async function reservar() {
   });
 }
 
-export async function guardar(propietario: string, postal: CartaRecord) {
+export async function guardar(postal: CartaRecord) {
   const db = nube();
   if (!db) {
-    memoria.set(postal.id, { propietario, postal });
+    memoria.set(postal.id, postal);
     if (memoria.size > 300) memoria.delete(memoria.keys().next().value!);
     return;
   }
-  const vence = Timestamp.fromMillis(Date.parse(postal.fecha) + VIDA * 1000);
-  await cartas(db, propietario).doc(postal.id).create({ postal, vence });
+  // Se cuenta desde el guardado para que la última en llegar sea siempre la más nueva del buzón.
+  await buzon(db).doc(postal.id).create({ postal, vence: Timestamp.fromMillis(Date.now() + VIDA * 1000) });
+  lectura = undefined;
 }
 
-export async function reclamarVoz(propietario: string, id: string) {
+export async function reclamarVoz(id: string) {
   const db = nube();
   if (!db) return null;
-  const ref = cartas(db, propietario).doc(id);
+  const ref = buzon(db).doc(id);
   return db.runTransaction(async tx => {
     const datos = (await tx.get(ref)).data();
     if (!datos || datos.vence.toMillis() <= Date.now()) return null;
