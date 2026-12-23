@@ -15,7 +15,7 @@ export function LanguageProvider({ initial, children }: { initial: Locale; child
     const url = new URL(window.location.href);
     url.pathname = "/" + next;
     window.history.replaceState(null, "", url);
-    document.title = next === "en-US" ? "Midnight Mail · Letters to Santa" : "Correo de Medianoche · La Correspondencia de Santa";
+    document.title = next === "en-US" ? "Letters to Santa" : "Cartas a Santa";
   }
   return <Language.Provider value={{ locale, switchLanguage }}>{children}</Language.Provider>;
 }

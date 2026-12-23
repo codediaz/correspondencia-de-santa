@@ -3,7 +3,7 @@ import "../globals.css";
 import { routeLocale } from "@/lib/request-locale";
 import { LanguageProvider } from "@/components/language";
 
-const titulo = "Correo de Medianoche · La Correspondencia de Santa";
+const titulo = "Cartas a Santa";
 const descripcion =
   "Escribe tu carta en la máquina del Polo Norte, elige a tu mensajero mágico y recibe una postal firmada por Santa Claus. 🎄✉️";
 
@@ -13,7 +13,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Promise<Metadata> {
   const english = await routeLocale(params) === "en-US";
-  const title = english ? "Midnight Mail · Letters to Santa" : titulo;
+  const title = english ? "Letters to Santa" : titulo;
   const description = english ? "Write to Santa at the North Pole, pick a mail carrier, and get a postcard signed by Santa!" : descripcion;
   const shareTitle = english ? "✉️ Write to Santa this Christmas" : "✉️ Escríbele a Santa esta Navidad";
   return {
