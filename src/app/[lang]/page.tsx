@@ -20,6 +20,7 @@ import { generarRespuesta, sellosNavidenos, type Sello, type CartaRecord } from 
 
 import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, campanillaRetorno, cascabeles, plegarPapel, golpeTecla, iniciarFogata, iniciarMusica, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
 
+import { CuentaRegresiva } from "@/components/cuenta-regresiva";
 import { Autocompletar } from "@/components/autocompletar";
 const GloboOrigen = dynamic(() => import("@/components/globo-origen"), { ssr: false });
 const Navidad = dynamic(()=>import("@/components/navidad"),{ssr:false});
@@ -800,7 +801,7 @@ export default function Home() {
           </div>
         )}
         {vista === "mesa" && etapa === 1 && !enviando && selectorMensajero("cambiar-mensajero")}
-        <header className="game-hud"><strong>{t("✦　Polo Norte")}</strong><div>
+        <header className="game-hud"><span className="rotulo-polo"><strong>{t("✦　Polo Norte")}</strong>{!navidad && <CuentaRegresiva />}</span><div>
           <button type="button" disabled={enviando} onClick={switchLanguage} lang={locale === "es" ? "en" : "es"}>{locale === "es" ? "English" : "Español"}</button>
           {!navidad && !enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setPaso(0);tono(784);}}>{t("？ Guía")}</button>}
           {controlMusica}

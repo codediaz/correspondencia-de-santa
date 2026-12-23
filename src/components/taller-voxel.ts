@@ -1,6 +1,8 @@
 import { rostroTaller } from "./rostro-taller";
 import { pantallaMovil, tabletVertical } from "@/lib/pantalla";
 import * as T from "three";
+import { ambientes, bovedaPolar } from "./cielo-polar";
+import { franjaLocal, type Franja } from "@/lib/hora-polar";
 import { ajustarRenderVoxel, crearFlama, crearRenderVoxel, superficiesVoxel, texturaPixel } from "./materiales-voxel";
 
 const crema = "#ffe5b6";
@@ -9,6 +11,8 @@ const rojo = "#b8323d";
 const verde = "#31885d";
 const madera = "#76452f";
 const piel = "#ffbd92";
+/** Colores brillantes de faroles, ventanas y guirnaldas: se apagan con la luz del día. */
+const tonosFarol = new Set(["#ffd27a", "#ffd77a", "#ffb347", "#fff2b0", "#ffd36b", "#ff8a5c", "#fff1c2", "#ffcf6a", "#fff1c8", "#ff7a4a"]);
 
 import { translate, type Locale } from "@/lib/locale";
 
@@ -38,12 +42,31 @@ export function crearRecursosTaller() {
 export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crearRecursosTaller>, alListo?: () => void, locale: Locale = "es") {
   const renderer = crearRenderVoxel(false, false);
   const escena = new T.Scene();
-  escena.background = new T.Color("#253751");
-  escena.fog = new T.Fog("#253751", 38, 115);
+  const fondo = new T.Color(), niebla = new T.Fog(0, 38, 115);
+  escena.background = fondo;
+  escena.fog = niebla;
   const camara = new T.PerspectiveCamera(43, 1, .1, 130);
   const { cubo, materialDe } = recursos;
   const extras: (T.Material | T.BufferGeometry | T.Texture)[] = [];
   const mallasInstanciadas: T.InstancedMesh[] = [];
+  // Luces que siguen la hora del visitante. Sus materiales son propios de este montaje, no de la paleta compartida.
+  const vidrios = new Map<string, { material: T.MeshBasicMaterial; encendido: T.Color }>();
+  const lucesExteriores: { luz: T.PointLight; base: number }[] = [];
+  let nivelFaroles = 1;
+  function vidrio(color: string) {
+    let v = vidrios.get(color);
+    if (!v) {
+      v = { material: new T.MeshBasicMaterial({ color }), encendido: new T.Color(color) };
+      vidrios.set(color, v);
+      extras.push(v.material);
+    }
+    return v.material;
+  }
+  function luzExterior(color: string, base: number, alcance: number) {
+    const luz = new T.PointLight(color, base, alcance, 2);
+    lucesExteriores.push({ luz, base });
+    return luz;
+  }
   const matrizParticula = new T.Matrix4();
 
   function particulas(padre: T.Object3D, cantidad: number, color: string) {
@@ -68,7 +91,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     padre: T.Object3D, x: number, y: number, z: number,
     ancho: number, alto: number, fondo: number, color: string, brillante = false, superficie?: keyof ReturnType<typeof superficiesVoxel>,
   ) {
-    const material = materialDe(color, brillante, superficie);
+    const material = brillante && tonosFarol.has(color) ? vidrio(color) : materialDe(color, brillante, superficie);
     const pieza = new T.Mesh(cubo, material);
     pieza.position.set(x, y, z);
     pieza.scale.set(ancho, alto, fondo);
@@ -86,11 +109,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   function agruparBloques() {
     type Pieza = ReturnType<typeof bloque>;
     const grupos = new Map<T.Object3D, Map<string, Pieza[]>>();
+    const brillantes = new Set<T.Material>([...vidrios.values()].map(v => v.material));
     for (const pieza of fijas) {
       const padre = pieza.parent;
       if (!padre || pieza.children.length) continue;
       const material = pieza.material;
-      const clave = [material.type, material.map?.id, pieza.castShadow].join("/");
+      const farol = brillantes.has(material);
+      const clave = [material.type, material.map?.id, pieza.castShadow, farol].join("/");
       let lotes = grupos.get(padre);
       if (!lotes) grupos.set(padre, lotes = new Map());
       const piezas = lotes.get(clave);
@@ -109,6 +134,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
           material.color.set(0xffffff);
           extras.push(material);
           materialesLote.set(clave, material);
+          // En los lotes el color va en cada pieza; el del material solo atenúa el conjunto.
+          if (brillantes.has(modelo.material)) vidrios.set("lote/" + clave, { material: material as T.MeshBasicMaterial, encendido: new T.Color(0xffffff) });
         }
         const lote = new T.InstancedMesh(cubo, material, piezas.length);
         lote.castShadow = modelo.castShadow;
@@ -435,12 +462,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // Cielo estrellado lejano (sin niebla)
   const matEstrella = new T.MeshBasicMaterial({ color: crema, fog: false });
   extras.push(matEstrella);
+  const cieloNocturno = grupo(escena, 0, 0, 0);
   for (let i = 0; i < 110; i++) {
     const e = new T.Mesh(cubo, matEstrella);
     const lado = i % 6 === 0 ? .2 : .12;
     e.scale.setScalar(lado);
     e.position.set(Math.sin(i * 63) * 55, 7 + (i * 19 % 23), -34 - (i % 5));
-    escena.add(e);
+    cieloNocturno.add(e);
   }
 
   // Tres siluetas de montañas bajas e irregulares, muy al fondo, fundidas con la niebla
@@ -724,7 +752,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(casita, x, 1.25, 1.25, .05, .55, .03, "#5f3826");
   }
   bloque(casita, .9, 3.2, -.4, .4, .9, .4, "#6b4a3a");
-  const luzCasita = new T.PointLight("#ffc56e", 7, 7, 2);
+  const luzCasita = luzExterior("#ffc56e", 7, 7);
   luzCasita.position.set(0, 1.3, 2);
   casita.add(luzCasita);
   charcoLuz(15.6, 4.9, 2.6);
@@ -745,7 +773,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(caseta, x, 1.375, .15, .12, .02, .12, "#5a3220");
   }
   bloque(caseta, 0, .75, .47, 1.2, .3, .03, "#fff0c9", true);
-  const luzCaseta = new T.PointLight("#ffbf70", 4, 5, 2);
+  const luzCaseta = luzExterior("#ffbf70", 4, 5);
   luzCaseta.position.set(0, 1.6, .8);
   caseta.add(luzCaseta);
   charcoLuz(10.6, 10, 1.8);
@@ -946,7 +974,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       lucesEstacion.push(bloqueMovil(estacion, x + Math.cos(ang) * .15, .9 + k * .42, z + Math.sin(ang) * .15, .08, .08, .08, tonosLuz[(k + lucesEstacion.length) % 4], true));
     }
   }
-  const luzEstacion = new T.PointLight("#ffc979", 7, 10, 2);
+  const luzEstacion = luzExterior("#ffc979", 7, 10);
   luzEstacion.position.set(0, 3, 2);
   estacion.add(luzEstacion);
   // Bancos, maletas y regalos apilados en el extremo visible del andén
@@ -1362,7 +1390,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(iglu, 0, 2.62, 0, .7, .2, .7, "#e4f3fb");
   bloque(iglu, 0, .45, 1.9, 1, .9, .9, "#d6ecf6");
   bloque(iglu, 0, .4, 2.34, .62, .72, .04, "#ffb347", true);
-  const luzIglu = new T.PointLight("#ffb347", 4, 6, 2);
+  const luzIglu = luzExterior("#ffb347", 4, 6);
   luzIglu.position.set(0, .7, 2.9);
   iglu.add(luzIglu);
   const frenteIglu = aMundo(iglu, 0, 0, 3);
@@ -1867,7 +1895,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     extras.push(m);
     const cortina = new T.Mesh(geoAurora, m);
     cortina.position.set(-4, y, -28 + dz);
-    escena.add(cortina);
+    cieloNocturno.add(cortina);
     return m;
   });
 
@@ -1884,7 +1912,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   fugaz.add(brilloNucleo);
   const estela = Array.from({ length: 16 }, () => { const m = new T.Mesh(cubo, matEstela); fugaz.add(m); return m; });
   fugaz.visible = false;
-  escena.add(fugaz);
+  cieloNocturno.add(fugaz);
   const direccionFugaz = new T.Vector3(1, -.36, 0).normalize();
 
   // Trenecito de juguete alrededor del árbol
@@ -1993,7 +2021,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       }
     });
     const parpadeo = 9 + .8 * Math.sin(a * 7) + .5 * Math.sin(a * 13);
-    lucesFarol.forEach((l, i) => { l.intensity = parpadeo + i * .3; });
+    lucesFarol.forEach((l, i) => { l.intensity = (parpadeo + i * .3) * nivelFaroles; });
     bombillas.forEach((b, i) => {
       const k = .75 + .4 * Math.max(0, Math.sin(a * 2.6 + i * 1.3));
       b.scale.set(.11 * k, .13 * k, .11 * k);
@@ -2015,7 +2043,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         p.scale.setScalar(Math.max(.001, .13 * (1 - i / estela.length) * brillo));
       });
     }
-    halo.opacity = .16 + .08 * Math.sin(a * 2.2);
+    halo.opacity = (.16 + .08 * Math.sin(a * 2.2)) * (.25 + .75 * nivelFaroles);
     // Trenes: entran frenando, esperan frente al andén soltando vapor y arrancan hacia el horizonte.
     {
       const pasada = a > 0 ? Math.floor(a / CICLO_TREN) : 0;
@@ -2058,7 +2086,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
     lucesEstacion.forEach((l, i) => l.scale.setScalar(.115 * (.9 + .15 * Math.sin(a * 2.4 + i * 1.3))));
     llamaJefe.scale.set(.2, .24 * (.9 + .15 * Math.sin(a * 11)), .2);
-    luzJefe.intensity = 3 + Math.sin(a * 9) * .4;
+    luzJefe.intensity = (3 + Math.sin(a * 9) * .4) * nivelFaroles;
     const campanada = inicioCampanada < 0 ? 1 : (performance.now() - inicioCampanada) / 1600;
     if (campanada < 1) {
       matDestelloReloj.opacity = (1 - campanada) * .9;
@@ -2325,7 +2353,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) bloque(farolito, dx * .075, .17, dz * .075, .025, .24, .025, "#2b2a2e");
   bloque(farolito, 0, .31, 0, .2, .05, .2, "#2b2a2e");
   bloque(farolito, 0, .37, 0, .05, .08, .05, "#2b2a2e");
-  const luzFarolito = new T.PointLight("#ffc979", 3.5, 3.2, 2);
+  const luzFarolito = luzExterior("#ffc979", 3.5, 3.2);
   luzFarolito.position.set(0, .22, 0);
   farolito.add(luzFarolito);
   const atado = grupo(deco, -.8, 0, .04);
@@ -2335,22 +2363,20 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(atado, 0, .1, 0, .43, .2, .05, rojo);
   bloque(atado, 0, .21, 0, .16, .05, .08, rojo);
 
-  escena.add(new T.HemisphereLight("#fff0db", "#796381", 1.65));
-  const luz = new T.DirectionalLight("#ffe1bc", 2.05);
-  luz.position.set(-4, 7, 6);
+  const luzCielo = new T.HemisphereLight();
+  escena.add(luzCielo);
+  const luz = new T.DirectionalLight();
   // Solo los edificios fijos y pinos proyectan sobre la nieve. Un mapa compartido
   // evita volver a dibujar la aldea para cada farol o fotograma de animación.
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   luz.castShadow = true;
-  luz.position.multiplyScalar(7);
   luz.shadow.mapSize.set(1024, 1024);
   Object.assign(luz.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 130 });
   luz.shadow.camera.updateProjectionMatrix();
   luz.shadow.bias = -.00015;
   luz.shadow.normalBias = .035;
   luz.shadow.autoUpdate = false;
-  luz.shadow.needsUpdate = true;
   for (const edificio of [...edificiosFijos, torre, establo, estacion]) edificio.traverse(obj => {
     if (obj instanceof T.Mesh && obj.material instanceof T.MeshLambertMaterial) obj.castShadow = true;
   });
@@ -2362,6 +2388,41 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const luzVentana = new T.DirectionalLight("#a0c8ff", .62);
   luzVentana.position.set(1, 5, -8);
   escena.add(luzVentana);
+
+  // ---- Amanecer, día, atardecer o noche según el reloj del visitante ----
+  const boveda = bovedaPolar();
+  escena.add(boveda.malla);
+  extras.push(boveda.malla.geometry, boveda.malla.material);
+  const vidrioApagado = new T.Color("#5c7196"), blanco = new T.Color(0xffffff), tinte = new T.Color();
+  let franja: Franja | undefined;
+  function ambientar() {
+    const actual = franjaLocal();
+    if (actual === franja) return;
+    franja = actual;
+    const ambiente = ambientes[franja];
+    fondo.set(ambiente.horizonte);
+    niebla.color.set(ambiente.horizonte);
+    boveda.pintar(ambiente);
+    cieloNocturno.visible = franja === "noche";
+    luzCielo.color.set(ambiente.cielo);
+    luzCielo.groundColor.set(ambiente.suelo);
+    luzCielo.intensity = ambiente.difusa;
+    luz.color.set(ambiente.sol);
+    luz.intensity = ambiente.intensidad;
+    luz.position.set(...ambiente.posicion);
+    luz.shadow.needsUpdate = true;
+    luzVentana.intensity = ambiente.contraluz;
+    matSuelo.emissive.set(ambiente.brilloNieve);
+    nivelFaroles = ambiente.faroles;
+    lucesExteriores.forEach(({ luz: l, base }) => { l.intensity = base * nivelFaroles; });
+    tinte.copy(vidrioApagado).lerp(blanco, nivelFaroles);
+    vidrios.forEach(({ material, encendido }) => material.color.copy(encendido).multiply(tinte));
+    matLuz.opacity = nivelFaroles;
+    matBrilloFarol.opacity = .28 * nivelFaroles;
+    // La hoja de estilos refuerza el contraste de los rótulos cuando el cielo es claro.
+    if (game) game.dataset.franja = franja;
+    programar();
+  }
 
   const paneles = game?.querySelector<HTMLElement>(".game-panels");
   const movil = matchMedia(pantallaMovil);
@@ -3089,6 +3150,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const cambios=new MutationObserver(programar);
   if(game)cambios.observe(game,{attributes:true});
   ajustar();
+  ambientar();
+  const relojAmbiente = setInterval(ambientar, 15000);
 
   return {
     finalizar() { omitirEntrega(); entregada = true; programar(); },
@@ -3109,6 +3172,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       host.removeEventListener("pointerup", alSoltar);
       host.removeEventListener("pointercancel", alSoltar);
       host.removeEventListener("wheel", alRueda);
+      clearInterval(relojAmbiente);
+      delete game?.dataset.franja;
       cambios.disconnect();
       medidas.disconnect();
       vista.disconnect();
