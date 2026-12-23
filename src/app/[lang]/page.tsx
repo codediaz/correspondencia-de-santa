@@ -18,21 +18,30 @@ import { prepararVoz, type EstadoVoz, type CacheVoz } from "@/lib/voz-postal";
 import { pulirCarta, pulirNombre } from "@/lib/redaccion";
 import { generarRespuesta, sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, repiqueMedianoche, campanillaRetorno, cascabeles, plegarPapel, golpeTecla, iniciarFogata, iniciarMusica, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico } from "@/lib/audio-polar";
+import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, repiqueMedianoche, campanillaRetorno, cascabeles, plegarPapel, golpeTecla, iniciarFogata, iniciarMusica, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico, type Repique } from "@/lib/audio-polar";
 
 import { CartelTorre, CuentaRegresiva, type EstadoTorre } from "@/components/cuenta-regresiva";
-import { ahoraLocal } from "@/lib/hora-polar";
+import { prepararTelon, TelonNavidad, type FaseTelon } from "@/components/telon-navidad";
+import { ahoraLocal, duracionDePrueba, msHastaNavidad, relojRetenido } from "@/lib/hora-polar";
 import { Autocompletar } from "@/components/autocompletar";
 const GloboOrigen = dynamic(() => import("@/components/globo-origen"), { ssr: false });
-const Navidad = dynamic(()=>import("@/components/navidad"),{ssr:false});
+const cargarNavidad = () => import("@/components/navidad");
+const Navidad = dynamic(cargarNavidad,{ssr:false});
 function esDia25(){
   const hoy = ahoraLocal();
   return hoy.getMonth()===11 && hoy.getDate()===25;
 }
-/** Lo que duran las doce campanadas antes de pasar a la escena de Navidad. */
-const REPIQUE_MS = 12500;
+/** Las campanadas empiezan antes de las 00:00 para que la duodécima caiga justo a medianoche. */
+const CUENTA_ATRAS_MS = 12000;
+/** Si la medianoche quedó aplazada, repique corto de cinco campanadas. */
+const REPIQUE_APLAZADO_MS = 4000;
+/** Desde la última campanada: iris cerrado, fin del vuelo del trineo y espera máxima a la nueva escena. */
+const CIERRE_MS = 1450, TRINEO_MS = 4700, SEGURIDAD_MS = 2000, APERTURA_MS = 1650, FUNDIDO_MS = 600;
+/** Santa lee la carta en su sillón antes de que suenen las campanas aplazadas. */
+const LECTURA_SANTA_MS = 3200;
+const pruebaNavidad = () => new URLSearchParams(location.search).get("navidad")==="1";
 function esNavidad(){
-  return esDia25() || new URLSearchParams(location.search).get("navidad")==="1";
+  return esDia25() || pruebaNavidad();
 }
 
 const MAX_CARTA_LENGTH = 500;
@@ -112,23 +121,62 @@ export default function Home() {
   const [navidad,setNavidad]=useState(false);
   const [torre,setTorre]=useState<EstadoTorre>("");
   const [nueva,setNueva]=useState<Luz>();
+  const [telon,setTelon]=useState<FaseTelon>("");
+  const [nocheLista,setNocheLista]=useState(false);
+  /** Modo foto (`?medianoche=1&duracion=60`): ms desde que empieza a cerrarse el telón hasta que se abre. */
+  const [fotoMs,setFotoMs]=useState<number>();
+  // La medianoche nunca interrumpe a quien escribe o lee: queda aplazada hasta que vuelva a la aldea.
+  const ocupado=useRef(false);
+  const aplazada=useRef(false);
+  const revisarMedianoche=useRef<(()=>void)|null>(null);
+  const celebrando=useRef(false);
+  const inicioTelon=useRef(0);
   useEffect(()=>{
-    let timer=0, repique=0, vispera=false;
+    let timer=0, vispera=false;
+    let actos:number[]=[];
+    /** `falta`: milisegundos hasta la última campanada, que da paso al telón. */
+    const celebrar=(falta:number)=>{
+      celebrando.current=true;
+      // Esta medianoche ya está atendida: no debe detectarse otra vez al cambiar de escena.
+      vispera=false;
+      void cargarNavidad();
+      const duracion=duracionDePrueba(window.location.search);
+      const foto=duracion && CIERRE_MS+duracion*1000;
+      setFotoMs(foto);
+      if(!matchMedia("(prefers-reduced-motion: reduce)").matches) void prepararTelon(Boolean(foto)).catch(()=>{});
+      setTorre("fiesta");
+      const repique:Repique={espera:falta%1000/1000,golpes:Math.floor(falta/1000)+1};
+      window.dispatchEvent(new CustomEvent("medianoche-aldea",{detail:repique}));
+      actos=[window.setTimeout(()=>{
+        if(matchMedia("(prefers-reduced-motion: reduce)").matches){setTelon("cruza");return;}
+        inicioTelon.current=performance.now();
+        setTelon("cierra");
+        // Con la aldea ya cubierta se desmonta y se prepara la escena de Navidad.
+        actos.push(window.setTimeout(()=>{
+          window.dispatchEvent(new CustomEvent("sonido-aldea",{detail:"trineo-despega"}));
+          celebrando.current=false;
+          setTorre("");
+          actualizar();
+        },CIERRE_MS));
+      },falta)];
+    };
     const actualizar=()=>{
-      if(repique) return;
-      // Si la medianoche llega con la página a la vista, primero repica la torre.
-      if(esDia25() && vispera && document.visibilityState==="visible"){
-        vispera=false;
-        setTorre("fiesta");
-        window.dispatchEvent(new Event("medianoche-aldea"));
-        repique=window.setTimeout(()=>{repique=0;setTorre("");actualizar();},REPIQUE_MS);
+      if(celebrando.current || relojRetenido()) return;
+      const es25=esDia25(), visible=document.visibilityState==="visible";
+      if(es25 && vispera && !pruebaNavidad() && (visible || ocupado.current)) aplazada.current=true;
+      vispera=!es25;
+      if(!es25) aplazada.current=false;
+      if(aplazada.current){
+        if(!ocupado.current && visible){ aplazada.current=false; celebrar(REPIQUE_APLAZADO_MS); }
         return;
       }
-      vispera=!esDia25();
+      const falta=msHastaNavidad(ahoraLocal());
+      if(!es25 && falta<CUENTA_ATRAS_MS && !ocupado.current && visible && !pruebaNavidad()){ celebrar(falta); return; }
       const hoy=esNavidad();
       setNavidad(hoy);
       if(hoy && !audio.current && typeof AudioContext !== "undefined") activar(true);
     };
+    revisarMedianoche.current=actualizar;
     const frame=requestAnimationFrame(actualizar);
     const latir=()=>{actualizar();timer=window.setTimeout(latir,1005-ahoraLocal().getMilliseconds());};
     timer=window.setTimeout(latir,1000);
@@ -136,14 +184,30 @@ export default function Home() {
     return ()=>{
       cancelAnimationFrame(frame);
       clearTimeout(timer);
-      clearTimeout(repique);
+      actos.forEach(clearTimeout);
+      revisarMedianoche.current=null;
       window.removeEventListener("popstate", actualizar);
     };
   },[]);
+  // La nueva escena solo se descubre cuando ya está dibujada, o al agotar el margen de seguridad.
+  useEffect(()=>{
+    if(!telon || (telon==="cierra" && !navidad)) return;
+    const resto=(fotoMs ?? TRINEO_MS)-(performance.now()-inicioTelon.current);
+    const [siguiente,demora]:[FaseTelon,number]=
+      telon==="cierra" ? ["abre",Math.max(0,nocheLista?resto:Math.max(resto,SEGURIDAD_MS))]
+      : telon==="cruza" ? ["funde",nocheLista?0:SEGURIDAD_MS]
+      : ["",telon==="abre"?APERTURA_MS:FUNDIDO_MS+50];
+    const espera=window.setTimeout(()=>{
+      // Terminado el fundido, la aldea deja de hacer falta.
+      if(telon==="funde"){celebrando.current=false;setTorre("");setNavidad(true);}
+      setTelon(siguiente);
+    },demora);
+    return ()=>clearTimeout(espera);
+  },[telon,navidad,nocheLista,fotoMs]);
   // Primera visita: se abre la guía sola, con la música encendida.
   useEffect(() => {
     try {
-      if (!esNavidad() && !localStorage.getItem("guia-polar-v2")) {
+      if (!esNavidad() && !relojRetenido() && !localStorage.getItem("guia-polar-v2")) {
         const frame = requestAnimationFrame(() => {
           setPaso(0);
           // La guía arranca con la música encendida (el navegador la deja sonar desde el primer toque).
@@ -228,7 +292,7 @@ export default function Home() {
       });
     };
     const alEscapar = (e: KeyboardEvent) => { if (e.key === "Escape") setTorre(actual => actual === "foco" ? "" : actual); };
-    const alRepicar = () => efectoRef.current(ctx => repiqueMedianoche(ctx));
+    const alRepicar = (e: Event) => efectoRef.current(ctx => repiqueMedianoche(ctx, (e as CustomEvent<Repique>).detail));
     window.addEventListener("torre-aldea", alInteractuar);
     window.addEventListener("keydown", alEscapar);
     window.addEventListener("medianoche-aldea", alRepicar);
@@ -245,6 +309,7 @@ export default function Home() {
       const tipo = (e as CustomEvent<string>).detail;
       if (tipo === "paso-nieve") efectoRef.current(ctx => pasoNieve(ctx));
       else if (tipo === "paso-madera") efectoRef.current(ctx => pasoMadera(ctx));
+      else if (tipo === "trineo-despega") efectoRef.current(ctx => { destelloMagico(ctx); cascabeles(ctx, 12); });
       else if (tipo === "tren-llega") efectoRef.current(ctx => { silbatoVapor(ctx, [[0, .9]]); siseoVapor(ctx); });
       else if (tipo === "tren-sale") efectoRef.current(ctx => { silbatoVapor(ctx); chuchuVapor(ctx); });
       else if (tipo === "fogata-on" || tipo === "fogata-off") setFogata(tipo === "fogata-on");
@@ -443,6 +508,10 @@ export default function Home() {
   const [consejo, setConsejo] = useState<CartaRecord["motivo"]>();
   const [entregando, setEntregando] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  useEffect(() => {
+    ocupado.current = vista !== "inicio" || paso >= 0 || enviando;
+    if (!ocupado.current && aplazada.current) revisarMedianoche.current?.();
+  }, [vista, paso, enviando]);
   const vuelo = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!enviando || vista !== "mesa") return;
@@ -662,7 +731,9 @@ export default function Home() {
       clearTimeout(limite);
       // La escena lo sabe antes de la entrega: Santa no ríe y aparta la carta con calma.
       setConsejo(postal.motivo);
-      if (!postal.rechazada && !(navidad && luz)) void voz.current?.leer(postal);
+      // En Navidad (o si la medianoche llegó mientras escribía) la carta va directa a la escena del mapa.
+      const alMapa = () => (navidad && luz) || (aplazada.current && !postal.rechazada && (luz || postal.guardada));
+      if (!postal.rechazada && !alMapa()) void voz.current?.leer(postal);
       await recepcion;
       if (envio.current !== ctrl) return;
       abiertaAhora = true;
@@ -673,7 +744,14 @@ export default function Home() {
           const lista:Luz[]=JSON.parse(localStorage.getItem("luces-v1")||"[]");
           localStorage.setItem("luces-v1",JSON.stringify([luz,...lista].slice(0,30)));
         }catch{}
-        if(navidad){setVista("inicio");return;}
+      }
+      if(alMapa()){
+        if(aplazada.current){
+          await new Promise(resolve => setTimeout(resolve, LECTURA_SANTA_MS));
+          if(envio.current !== ctrl) return;
+        }
+        setVista("inicio");
+        return;
       }
       setOriginalVisible(false);
       setErrorImagen(false);
@@ -825,14 +903,17 @@ export default function Home() {
       </label>
     </span>
   );
-  if (nocheVisible) return (
-    <Navidad sonido={controlMusica} nueva={nueva} destello={() => efecto(ctx => destelloMagico(ctx, .22))}
+  const cortina = (telon === "cierra" || telon === "abre") && <TelonNavidad fase={telon} foto={fotoMs} />;
+  const fundido = telon === "cruza" || telon === "funde" ? telon : "";
+  const noche = (nocheVisible || fundido) && (
+    <Navidad oculta={telon === "cierra" || telon === "cruza"} fundido={fundido} alListo={() => setNocheLista(true)} sonido={controlMusica} nueva={nueva} destello={() => efecto(ctx => destelloMagico(ctx, .22))}
       escribir={() => { setPaso(-1); setVista("mesa"); }} />
   );
   const torreActiva = vista === "inicio" && paso < 0 ? torre : "";
   const torreCerca = torreActiva === "foco" || torreActiva === "fiesta";
-  return (
-    <div className="polar-game" data-torre={torreActiva || undefined} data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-consejo={consejo} data-sello={sello} data-origen={vista === "mesa" && etapa === 2 || undefined}>
+  // Durante el fundido cruzado conviven las dos escenas; en los demás casos solo hay una montada.
+  return (<>
+    {!nocheVisible && <div className="polar-game" data-telon={telon || undefined} data-torre={torreActiva || undefined} data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-consejo={consejo} data-sello={sello} data-origen={vista === "mesa" && etapa === 2 || undefined}>
       <main>
         <TallerPolar ref={taller} />
         <div className="scene-points">{rincones.map(([name,line],i)=><button type="button" hidden key={name} data-point={i} aria-label={t(name)}
@@ -846,12 +927,12 @@ export default function Home() {
           </div>
         )}
         {vista === "mesa" && etapa === 1 && !enviando && selectorMensajero("cambiar-mensajero")}
-        <header className="game-hud"><span className="rotulo-polo"><strong>{t("✦　Polo Norte")}</strong>{!navidad && <CuentaRegresiva disabled={enviando || !["inicio","mesa","buzon"].includes(vista)}
+        <header className="game-hud"><span className="rotulo-polo"><strong>{t("✦　Polo Norte")}</strong>{!navidad && <CuentaRegresiva disabled={enviando || torre === "fiesta" || !["inicio","mesa","buzon"].includes(vista)}
           alTocar={() => { tono(988); setPaso(-1); setVista("inicio"); setTorre(actual => actual === "fiesta" ? actual : "foco"); }} />}</span><div>
           <button type="button" disabled={enviando} onClick={switchLanguage} lang={locale === "es" ? "en" : "es"}>{locale === "es" ? "English" : "Español"}</button>
-          {!navidad && !enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setTorre("");setPaso(0);tono(784);}}>{t("？ Guía")}</button>}
+          {!navidad && !enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando || torre === "fiesta"} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setTorre("");setPaso(0);tono(784);}}>{t("？ Guía")}</button>}
           {controlMusica}
-          {!enEntrega && <button className={cx(pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || vista==="sentando"} onClick={() => { setTorre(""); void abrirRecientes(); }}>{t("📬 Cartas recientes (")}{cartasRecientes.length})</button>}
+          {!enEntrega && <button className={cx(pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || torre === "fiesta" || vista==="sentando"} onClick={() => { setTorre(""); void abrirRecientes(); }}>{t("📬 Cartas recientes (")}{cartasRecientes.length})</button>}
         </div></header>
         {paso >= 0 && (
           <aside className="polar-guide" aria-label={t("Guía del taller")} onKeyDown={e => { if (e.key === "Escape") setPaso(-1); }}>
@@ -1241,6 +1322,8 @@ export default function Home() {
         </section>
         </div>
       </main>
-    </div>
-  );
+    </div>}
+    {noche}
+    {cortina}
+  </>);
 }
