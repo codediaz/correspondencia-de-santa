@@ -40,6 +40,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # La imagen se compila en Google Cloud: las env_vars de abajo llegarían tarde para esta variable.
+      - name: Set public site URL
+        if: vars.NEXT_PUBLIC_SITE_URL != ''
+        env:
+          SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+        run: |
+          if ! [[ "$SITE_URL" =~ ^https://[A-Za-z0-9.-]+/?$ ]]; then
+            echo "::error::NEXT_PUBLIC_SITE_URL debe tener la forma https://tu-dominio.com"
+            exit 1
+          fi
+          sed -i "s|^ARG NEXT_PUBLIC_SITE_URL=.*|ARG NEXT_PUBLIC_SITE_URL=$SITE_URL|" Dockerfile
+          grep -qxF "ARG NEXT_PUBLIC_SITE_URL=$SITE_URL" Dockerfile
+
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:

@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
   return {
     // URL pública (Cloud Run) para que las tarjetas de WhatsApp y redes usen enlaces absolutos.
     // NEXT_PUBLIC_SITE_URL permite cambiarla si algún día se usa un dominio propio.
-    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://correspondencia-santa-867055384751.us-central1.run.app"),
+    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://correspondencia-de-santa-713691122111.us-central1.run.app"),
     title,
     description,
     applicationName: english ? "Midnight Mail" : "La Correspondencia de Santa",
