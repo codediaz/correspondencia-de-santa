@@ -70,4 +70,5 @@ jobs:
             GOOGLE_CLOUD_PROJECT=correspondencia-de-santa
             SANTA_TEXT=gemini
             SANTA_VOICE=off
-            GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+          secrets: |
+            GEMINI_API_KEY=gemini-api-key:latest
