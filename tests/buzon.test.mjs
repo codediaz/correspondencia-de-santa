@@ -354,6 +354,11 @@ test("Storage publica solo tras aprobación de Gemini y recupera las últimas ca
   const { luz: otra } = await (await POST(req(carta))).json();
   assert.deepEqual((await mapa()).map(c => c.id).sort(), [luz.id, otra.id].sort());
   assert.equal(File.prototype.download.mock.callCount(), descargas + 1);
+  const feed = await GET(new NextRequest("https://example.org/api/carta?coleccion=1"));
+  const datos = await feed.json();
+  assert.equal(datos.origen, "firebase");
+  assert.deepEqual(datos.cartas.map(c => c.id).sort(), [luz.id, otra.id].sort());
+  assert.ok(datos.cartas.every(c => !c.respuesta));
 });
 
 test("cada país del mapa tiene una bandera SVG local", async () => {
@@ -376,7 +381,12 @@ test("música polar: fundido de 1,5 s, inversión sin saltos y volumen compartid
   }
   const nodo = { connect(destino) { return destino; }, disconnect() {} };
   const contexto = {
-    currentTime: 0, destination: nodo,
+    currentTime: 0, destination: nodo, sampleRate: 8000,
+    createDynamicsCompressor: () => ({ ...nodo, threshold: {}, knee: {}, ratio: {}, attack: {}, release: {} }),
+    createDelay: () => ({ ...nodo, delayTime: {} }),
+    createStereoPanner: () => ({ ...nodo, pan: {} }),
+    createBuffer: (_, length) => ({ getChannelData: () => new Float32Array(length) }),
+    createBufferSource: () => ({ ...nodo, start() {}, stop() {} }),
     createGain() {
       const gain = parametro();
       ganancias.push(gain);
@@ -387,7 +397,7 @@ test("música polar: fundido de 1,5 s, inversión sin saltos y volumen compartid
   };
   const musica = iniciarMusica(contexto);
   t.after(() => musica.detener());
-  const [volumen, taller, noche] = ganancias;
+  const [volumen, , taller, noche] = ganancias;
   musica.ajustar(.27);
   musica.escena(false);
   contexto.currentTime = 2;
@@ -403,4 +413,13 @@ test("música polar: fundido de 1,5 s, inversión sin saltos y volumen compartid
   assert.equal(volumen.value, .27);
   musica.ajustar(0);
   assert.equal(volumen.value, 0);
+});
+
+test("la colección valida, deduplica y ordena postales y luces antiguas", () => {
+  const { normalizarCartas, paraGlobo } = load("../src/lib/coleccion-cartas.ts");
+  const a = { ...carta, id: "a", createdAt: "2026-12-23T00:00:00Z" };
+  const b = { ...a, id: "b", createdAt: "2026-12-22T00:00:00Z" };
+  const lista = normalizarCartas([b, null, a, a, { ...b, id: "x", lat: null }]);
+  assert.deepEqual(lista.map(paraGlobo).map(c => c.id), ["a", "b"]);
+  assert.deepEqual(normalizarCartas(lista), lista);
 });

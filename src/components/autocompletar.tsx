@@ -7,7 +7,7 @@ import { useLanguage } from "./language";
 
 type Opcion = { id: string; nombre: string };
 
-export function Autocompletar({ campo, etiqueta, ayuda, valor, opciones, codigo, buscando = false, cambiar }: {
+export function Autocompletar({ campo, etiqueta, ayuda, valor, opciones, codigo, buscando = false, alElegir, cambiar }: {
   campo: "pais" | "ciudad";
   etiqueta: string;
   ayuda: string;
@@ -16,6 +16,7 @@ export function Autocompletar({ campo, etiqueta, ayuda, valor, opciones, codigo,
   codigo?: string;
   /** Se está resolviendo la ubicación: el campo se ve en espera, pero escribir en él sigue siendo posible. */
   buscando?: boolean;
+  alElegir: () => void;
   cambiar: (texto: string) => void;
 }) {
   const { t } = useLanguage();
@@ -27,6 +28,7 @@ export function Autocompletar({ campo, etiqueta, ayuda, valor, opciones, codigo,
   return (
     <ComboBox className="campo-origen" name={campo} formValue="text" allowsCustomValue
       inputValue={buscando ? "" : valor} onInputChange={texto => { if (!buscando || texto) cambiar(texto); }}
+      onSelectionChange={id => { if (id !== null) alElegir(); }}
       items={items} menuTrigger="input">
       <Label>{etiqueta}</Label>
       <div className="entrada-origen" data-buscando={buscando || undefined}>

@@ -1,5 +1,5 @@
 import { coordenadas, type Luz } from "@/lib/origen";
-import { idMapa, publicar, bucketMapa } from "@/lib/mapa";
+import { idMapa, publicar, mapa, bucketMapa } from "@/lib/mapa";
 import { preferredLocale, translate } from "@/lib/locale";
 import { type NextRequest, NextResponse } from "next/server";
 import { atenderCarta } from "@/lib/gemini";
@@ -17,6 +17,15 @@ export async function GET(request: NextRequest) {
   const usuario = sesion(request);
   const headers = { "Cache-Control": "private, no-store" };
   try {
+    if (request.nextUrl.searchParams.has("coleccion")) {
+      const firebase = Boolean(bucketMapa());
+      const privadas = usuario ? await recientes(usuario.propietario) : [];
+      const cartas = firebase ? (await mapa()).map(luz => {
+        const propia = privadas.find(postal => postal?.id === luz.id);
+        return { ...luz, respuesta: propia?.respuesta, audio: propia?.audio };
+      }) : privadas;
+      return NextResponse.json({ origen: firebase ? "firebase" : "local", cartas, voz: vozActiva() }, { headers });
+    }
     const cartas = usuario ? await recientes(usuario.propietario) : [];
     return NextResponse.json({ cartas, voz: vozActiva() }, { headers });
   } catch {
@@ -133,7 +142,7 @@ export async function POST(request: NextRequest) {
       }
     }
     yield {
-      fin: true, luz, audio: registro.audio, guardada: registro.guardada, rechazada: registro.rechazada, motivo: registro.motivo,
+      fin: true, almacenamientoLocal: !bucketMapa(), luz, audio: registro.audio, guardada: registro.guardada, rechazada: registro.rechazada, motivo: registro.motivo,
       textos: { nombre: registro.nombre, ciudad: registro.ciudad, carta: registro.carta },
     };
   }

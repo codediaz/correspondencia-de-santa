@@ -1,5 +1,8 @@
 "use client";
 
+import { useCartas } from "@/lib/use-cartas";
+import { recibirCartas, textoNovedades, type Novedades } from "@/lib/novedades";
+import { paraGlobo } from "@/lib/coleccion-cartas";
 import { movilHorizontal, pantallaMovil } from "@/lib/pantalla";
 import { useLanguage } from "@/components/language";
 import dynamic from "next/dynamic";
@@ -19,11 +22,11 @@ import { prepararVoz, type EstadoVoz, type CacheVoz } from "@/lib/voz-postal";
 import { pulirCarta, pulirNombre } from "@/lib/redaccion";
 import { generarRespuesta, sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { ajustarEfectos, salidaEfectos, burbujaChocolate, campanadaReloj, repiqueMedianoche, campanillaRetorno, cascabeles, plegarPapel, golpeTecla, iniciarFogata, iniciarMusica, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico, type Repique } from "@/lib/audio-polar";
+import { ajustarEfectos, busMaestro, burbujaChocolate, campanadaReloj, repiqueMedianoche, campanillaRetorno, cascabeles, firmaMensajero, rocePergamino, trazoPluma, plegarPapel, golpeTecla, iniciarFogata, iniciarMusica, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico, type Repique } from "@/lib/audio-polar";
 
 import { CartelTorre, CuentaRegresiva, type EstadoTorre } from "@/components/cuenta-regresiva";
 import { prepararTelon, TelonNavidad, type FaseTelon } from "@/components/telon-navidad";
-import { ahoraLocal, duracionDePrueba, msHastaNavidad, relojRetenido } from "@/lib/hora-polar";
+import { ahoraLocal, duracionDePrueba, franjaLocal, msHastaNavidad, relojRetenido } from "@/lib/hora-polar";
 import { Autocompletar } from "@/components/autocompletar";
 const GloboOrigen = dynamic(() => import("@/components/globo-origen"), { ssr: false });
 const cargarNavidad = () => import("@/components/navidad");
@@ -88,7 +91,7 @@ const pasos: { titulo: string; texto: string; resalta?: "recientes" | "sonido" |
   { titulo: "Sella y envía", texto: "Sella tu carta y sigue al mensajero hasta Santa. Abre la postal para leer su respuesta, escucharla con la bocina o guardarla como imagen o PDF. Puedes enviar hasta 3 cartas cada 5 minutos." },
   { titulo: "Explora la aldea", texto: "La aldea está llena de sorpresas: la torre, el tren, los vecinos… Cuando termines la guía, toca lo que te llame la atención y descubre cómo reacciona cada uno. ¿Las encontrarás todas?" },
   { titulo: "Mueve la cámara", texto: "Arrastra con el ratón o el dedo para girar la vista y usa la rueda (o pellizca) para acercarte. Al soltar, vuelve sola al encuadre." },
-  { titulo: "Cartas recientes", texto: "El número en el buzón te avisa cuando hay cartas nuevas. Abre «Cartas recientes» para ver las de este navegador, filtrar por idioma y volver a abrir una postal.", resalta: "recientes" },
+  { titulo: "Cartas recientes", texto: "El número rojo del buzón te avisa de las cartas nuevas que aún no has visto. Abre «Cartas recientes» para leerlas o filtrar por idioma.", resalta: "recientes" },
   { titulo: "Música y guía", texto: "Activa o silencia la música navideña y ajusta su volumen. Puedes volver a abrir esta guía cuando quieras con «？ Guía».", resalta: "sonido" },
 ];
 const rincones = [
@@ -100,9 +103,7 @@ const rincones = [
 /** Idioma en que se envió la carta; las antiguas no lo guardaban y eran en español. */
 const idiomaDe = (carta: CartaRecord) => carta.locale ?? "es";
 
-/** Fecha de la carta más reciente que ya se vio en el buzón, para avisar solo de las que llegan después. */
-const CLAVE_VISTAS = "buzon-visto-v1";
-const masReciente = (cartas: CartaRecord[]) => cartas.reduce((ultima, c) => c.fecha > ultima ? c.fecha : ultima, "");
+
 
 type TabActiva = "postal" | "recientes";
 const CLAVE_BLOQUEO = "correo-bloqueo-v1";
@@ -110,8 +111,7 @@ const CLAVE_BLOQUEO = "correo-bloqueo-v1";
 const relojEnvio = () => performance.now();
 const marcaDeTiempo = () => Date.now();
 
-/** Quita cartas repetidas (mismo id) conservando el orden: la más reciente primero. */
-const unicas = (cartas: CartaRecord[]) => cartas.filter((c, i, todas) => todas.findIndex(o => o.id === c.id) === i);
+
 
 export default function Home() {
   const { locale, switchLanguage, t } = useLanguage();
@@ -121,9 +121,21 @@ export default function Home() {
   const [volumen,setVolumen] = useState(5);
   const musica = useRef<ReturnType<typeof iniciarMusica> | null>(null);
   const audio = useRef<AudioContext | null>(null);
+  const pausaAudio = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   function activar(on:boolean) {
-    if(on){ audio.current ??= new AudioContext(); void audio.current.resume(); }
-    else {window.speechSynthesis?.cancel(); void audio.current?.suspend();}
+    clearTimeout(pausaAudio.current);
+    if (on) audio.current ??= new AudioContext();
+    const ctx = audio.current;
+    if (ctx) {
+      busMaestro(ctx).gain.setTargetAtTime(on ? .85 : 0, ctx.currentTime, .025);
+      if (on) {
+        musica.current ??= iniciarMusica(ctx, franjaLocal());
+        void ctx.resume();
+      } else {
+        window.speechSynthesis?.cancel();
+        pausaAudio.current = setTimeout(() => { void ctx.suspend(); }, 250);
+      }
+    }
     setSonido(on);
   }
   const [navidad,setNavidad]=useState(false);
@@ -231,25 +243,27 @@ export default function Home() {
   useEffect(() => {
     if (!sonido) return;
     const reanudar = () => { if (audio.current?.state === "suspended") void audio.current.resume(); };
+    window.addEventListener("click", reanudar, { capture: true });
+    window.addEventListener("pointerup", reanudar, { capture: true });
     window.addEventListener("pointerdown", reanudar, { capture: true });
     window.addEventListener("keydown", reanudar, { capture: true });
     return () => {
+      window.removeEventListener("click", reanudar, { capture: true });
+      window.removeEventListener("pointerup", reanudar, { capture: true });
       window.removeEventListener("pointerdown", reanudar, { capture: true });
       window.removeEventListener("keydown", reanudar, { capture: true });
     };
   }, [sonido]);
-  function tono(hz:number,delay=0,volume=.025){
-    const ctx=audio.current;
-    if(!ctx || ctx.state!=="running") return;
-    const osc=ctx.createOscillator(), gain=ctx.createGain(), t=ctx.currentTime+delay;
-    osc.frequency.value=hz; gain.gain.setValueAtTime(volume,t);
-    gain.gain.exponentialRampToValueAtTime(.0001,t+.7);
-    osc.connect(gain).connect(salidaEfectos(ctx)); osc.start(t); osc.stop(t+.7);
+  function toque() {
+    efecto(ctx => golpeTecla(ctx, .7));
   }
   // Efectos de máquina de escribir: solo suenan si el sonido global está encendido.
   function efecto(sonar: (ctx: AudioContext) => void) {
     const ctx = audio.current;
-    if (sonido && ctx?.state === "running") sonar(ctx);
+    if (!sonido || !ctx) return;
+    if (ctx.state === "running") sonar(ctx);
+    // El gesto que enciende el sonido también debe oírse: el contexto tarda un instante en arrancar.
+    else if (navigator.userActivation?.isActive) void ctx.resume().then(() => sonar(ctx));
   }
   function teclear(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; target: EventTarget | null }) {
     if (e.ctrlKey || e.metaKey || e.altKey || TECLAS_MUDAS.has(e.key)) return;
@@ -263,12 +277,24 @@ export default function Home() {
   function cambiarMensajero(direccion: 1 | -1) {
     const opciones: readonly Sello[] = sellosNavidenos;
     const actual = Math.max(0, opciones.indexOf(sello));
-    setSello(opciones[(actual + direccion + opciones.length) % opciones.length]);
-    efecto(ctx => cascabeles(ctx, 4));
+    const elegido = opciones[(actual + direccion + opciones.length) % opciones.length];
+    setSello(elegido);
+    efecto(ctx => firmaMensajero(ctx, elegido));
   }
   // La Torre del Reloj de la escena 3D avisa con un evento al tocarla.
   const efectoRef = useRef(efecto);
   useEffect(() => { efectoRef.current = efecto; });
+  useEffect(() => {
+    if (vista === "mesa") efectoRef.current(rocePergamino);
+  }, [vista]);
+  // El ambiente sonoro sigue la hora del visitante, igual que el cielo de la aldea.
+  useEffect(() => {
+    if (!sonido) return;
+    const ambientar = () => musica.current?.ambientar(franjaLocal());
+    ambientar();
+    const reloj = setInterval(ambientar, 15000);
+    return () => clearInterval(reloj);
+  }, [sonido]);
   const [burbuja, setBurbuja] = useState<{ x: number; y: number; texto: string; id: number } | null>(null);
   useEffect(() => {
     let siguiente = 0;
@@ -316,6 +342,7 @@ export default function Home() {
     const alSonar = (e: Event) => {
       const tipo = (e as CustomEvent<string>).detail;
       if (tipo === "paso-nieve") efectoRef.current(ctx => pasoNieve(ctx));
+      else if (tipo === "cascabel-mensajero") efectoRef.current(ctx => cascabeles(ctx, 2, .6));
       else if (tipo === "paso-madera") efectoRef.current(ctx => pasoMadera(ctx));
       else if (tipo === "trineo-despega") efectoRef.current(ctx => { destelloMagico(ctx); cascabeles(ctx, 12); });
       else if (tipo === "tren-llega") efectoRef.current(ctx => { silbatoVapor(ctx, [[0, .9]]); siseoVapor(ctx); });
@@ -383,11 +410,6 @@ export default function Home() {
       { duration: 140, easing: "ease-out" },
     );
   }
-  useEffect(()=>{
-    if (!sonido || !audio.current) return;
-    musica.current = iniciarMusica(audio.current);
-    return () => { musica.current?.detener(); musica.current = null; };
-  },[sonido]);
   const nocheVisible = navidad && vista === "inicio";
   useEffect(() => {
     if (sonido) musica.current?.escena(nocheVisible);
@@ -401,7 +423,8 @@ export default function Home() {
   }, [volumen, sonido, nivelEfectos]);
   const [lectura,setLectura] = useState(0);
   // El servidor indica si la lectura en voz alta está habilitada (SANTA_VOICE).
-  const [vozActiva, setVozActiva] = useState(false);
+  const { cartas: cartasRecientes, vozActiva, pendiente: cargandoRecientes, fallo, cargar: cargarCartasRecientes, guardarLocal } = useCartas();
+  const luces = useMemo(() => cartasRecientes.map(paraGlobo), [cartasRecientes]);
   const cacheVoz = useRef<CacheVoz>(new Map());
   const [estadoVoz, setEstadoVoz] = useState<EstadoVoz>("lista");
   const avisoVoz = estadoVoz === "sinVoz"
@@ -433,7 +456,7 @@ export default function Home() {
     setLectura(n=>n+1);
     if(!audio.current) activar(true);
   }
-  useEffect(() => () => { void audio.current?.close(); }, []);
+  useEffect(() => () => { clearTimeout(pausaAudio.current); musica.current?.detener(); musica.current = null; void audio.current?.close(); audio.current = null; }, []);
   const [abierta, setAbierta] = useState(false);
   const [abriendo, setAbriendo] = useState(false);
   // El sobre entra deslizándose antes de abrirse (al elegir "Ver postal" en Cartas recientes).
@@ -588,14 +611,6 @@ export default function Home() {
     return () => window.clearInterval(reloj);
   }, [bloqueoHasta]);
   const [postalActual, setPostalActual] = useState<CartaRecord | null>(null);
-  const [cartasRecientes, setCartasRecientes] = useState<CartaRecord[]>([]);
-  const [vistoHasta, setVistoHasta] = useState<string>();
-  const cartasNuevas = vistoHasta === undefined ? [] : cartasRecientes.filter(c => c.fecha > vistoHasta);
-  function marcarVistas(cartas: CartaRecord[]) {
-    const fecha = masReciente(cartas);
-    setVistoHasta(previa => previa && previa > fecha ? previa : fecha);
-    try { localStorage.setItem(CLAVE_VISTAS, fecha); } catch {}
-  }
   const [busqueda, setBusqueda] = useState("");
   const terminos = paraBuscar(busqueda).split(/\s+/).filter(Boolean);
   // Solo se ofrecen los países que tienen cartas, con su cantidad.
@@ -615,11 +630,18 @@ export default function Home() {
     const contenido = paraBuscar([c.nombre, c.ciudad, opciones.find(p => p.id === c.pais)?.nombre, c.carta, c.respuesta, fecha].join(" "));
     return terminos.every(termino => contenido.includes(termino));
   });
-  const [cargandoRecientes, setCargandoRecientes] = useState(false);
+
   const [tabActiva, setTabActiva] = useState<TabActiva>("recientes");
   // Modo entrega: la postal recién llegada se muestra sola, sin pestañas ni botones del HUD.
   const [modoEntrega, setModoEntrega] = useState(false);
   const enEntrega = modoEntrega && vista === "buzon";
+  // Aviso de cartas nuevas. Ver la postal recién entregada no cuenta como abrir «Cartas recientes».
+  const [novedades, setNovedades] = useState<Novedades>();
+  if (!cargandoRecientes && !fallo) {
+    const siguiente = recibirCartas(novedades, cartasRecientes, !modoEntrega && (vista === "buzon" || vista === "sentando"));
+    if (siguiente !== novedades) setNovedades(siguiente);
+  }
+  const sinVer = novedades?.sinVer ?? 0;
   const viendoPostal = tabActiva === "postal" && postalActual && abierta && (!enviando || enEntrega);
   const etiquetaImagen = t(guardandoImagen ? "Preparando imagen…" : "Guardar como imagen");
   useEffect(() => {
@@ -634,16 +656,14 @@ export default function Home() {
     // Cada vez que se abre el buzón se ven todas las cartas; al volver de una postal se conserva el filtro.
     setBusqueda("");
     setFiltroPais("todos");
-    // Si el aviso es por una carta en el otro idioma, se abre en «Todos» para que esté a la vista.
-    setIdiomaElegido(cartasNuevas.some(c => idiomaDe(c) !== locale) ? "todos" : undefined);
-    marcarVistas(cartasRecientes);
+    setIdiomaElegido("todos");
     setPaso(-1);
     leer();
     setTabActiva("recientes");
     const sentado = vista === "buzon" && lectura > 0;
     const animar = !sentado && document.querySelector(".taller-viewport canvas");
     setVista(animar ? "sentando" : "buzon");
-    void cargarCartasRecientes(true);
+    void cargarCartasRecientes();
   }
 
   // "Ver postal" desde Cartas recientes: llega el sobre y se abre con su animación.
@@ -668,57 +688,16 @@ export default function Home() {
     detenerVoz();
     setTabActiva("recientes");
     setAbriendo(false); setLlegando(false);
-    marcarVistas(cartasRecientes);
-    void cargarCartasRecientes(true);
+    void cargarCartasRecientes();
     requestAnimationFrame(() => document.querySelector(".buzon-scroll")?.scrollTo({ top: 0 }));
   }
-
-  /** `aLaVista`: la lista está abierta, así que lo que llegue ya no necesita aviso. */
-  async function cargarCartasRecientes(aLaVista = false) {
-    setCargandoRecientes(true);
-    try {
-      const res = await fetch("/api/carta");
-      if (res.ok) {
-        const data = (await res.json()) as { cartas: CartaRecord[] };
-        setCartasRecientes(unicas(data.cartas ?? []));
-        if (aLaVista) marcarVistas(data.cartas ?? []);
-      }
-    } catch {
-      // Silencioso en carga inicial; se reintenta al cambiar de pestaña o enviar
-    } finally {
-      setCargandoRecientes(false);
-    }
-  }
-
-  useEffect(() => {
-    let activo = true;
-    fetch("/api/carta")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { cartas?: CartaRecord[]; voz?: boolean } | null) => {
-        if (activo) setVozActiva(Boolean(data?.voz));
-        if (activo && data?.cartas) {
-          setCartasRecientes(unicas(data.cartas));
-          // En la primera visita, lo que ya estaba en el buzón no cuenta como nuevo.
-          let vistas: string | null = null;
-          try { vistas = localStorage.getItem(CLAVE_VISTAS); } catch {}
-          if (vistas === null) marcarVistas(data.cartas);
-          else setVistoHasta(vistas);
-        }
-      })
-      .catch(() => {
-        // Silencioso en carga inicial; se reintenta al cambiar de pestaña o enviar
-      });
-    return () => {
-      activo = false;
-    };
-  }, []);
 
   // Reemplaza por completo la carta con la sugerencia (nunca concatena).
   function aplicarSugerencia(sugerencia: (typeof SUGERENCIAS_RAPIDAS)[number]) {
     setCarta(t(sugerencia.texto).slice(0, MAX_CARTA_LENGTH));
     limpiarError("carta");
     setSugerenciaActiva(sugerencia.etiqueta);
-    efecto(ctx => { golpeTecla(ctx); campanillaRetorno(ctx); });
+    efecto(trazoPluma);
     if (error) setError(null);
   }
 
@@ -738,13 +717,13 @@ export default function Home() {
       setEtapa(1);
       return;
     }
-    if(etapa===1){setEtapa(2);return;}
+    if(etapa===1){toque();setEtapa(2);return;}
     if(!origen || ciudad.trim().length<2){
       setErrores({ciudad:!origen ? (locale==="es"?"* Selecciona un país":"* Select a country") : "* Tu ciudad necesita al menos 2 letras"});
       setEtapa(2);
       return;
     }
-    if(etapa===2){cancelarUbicacion();setSinUbicacion(false);setEtapa(3);return;}
+    if(etapa===2){toque();cancelarUbicacion();setSinUbicacion(false);setEtapa(3);return;}
     if(carta.trim().length<5){setErrores({carta:"* Escribe un poquito más para Santa"});return;}
 
     const inicio = relojEnvio();
@@ -763,8 +742,8 @@ export default function Home() {
         alSellar.current = null;
         setEntregando(true);
         setVista("viaje");
-        efecto(ctx => cascabeles(ctx, 4));
         await taller.current?.entregar();
+        if (envio.current === ctrl) efecto(ctx => destelloMagico(ctx, .8));
         resolve();
       };
       alSellar.current = salir;
@@ -774,6 +753,7 @@ export default function Home() {
       nombre: nombre.trim(), ciudad: ciudad.trim(), carta: carta.trim(), sello,
       respuesta: "", fecha: new Date().toISOString(), id: String(marcaDeTiempo()),
     };
+    let almacenamientoLocal = false;
     let abiertaAhora = false;
     let luz:Luz|undefined;
     async function presentar(postal: CartaRecord) {
@@ -787,13 +767,7 @@ export default function Home() {
       if (envio.current !== ctrl) return;
       abiertaAhora = true;
       if(!postal.rechazada) setEtapa(1);
-      if(luz){
-        setNueva(luz);
-        try{
-          const lista:Luz[]=JSON.parse(localStorage.getItem("luces-v1")||"[]");
-          localStorage.setItem("luces-v1",JSON.stringify([luz,...lista].slice(0,30)));
-        }catch{}
-      }
+      if (luz) setNueva(luz);
       if(alMapa()){
         if(aplazada.current){
           await new Promise(resolve => setTimeout(resolve, LECTURA_SANTA_MS));
@@ -866,15 +840,24 @@ export default function Home() {
             if (evento.espera > 0) bloquearFormulario(evento.espera);
           }
           if (evento.respuesta || evento.local) registro = { ...registro, respuesta: evento.respuesta ?? evento.local };
-          if (evento.fin) luz=evento.luz;
+          if (evento.fin) { luz = evento.luz; almacenamientoLocal = evento.almacenamientoLocal; }
           if (evento.fin) registro = { ...registro, ...evento.textos, audio: evento.audio, guardada: evento.guardada, rechazada: evento.rechazada, motivo: evento.motivo };
           completo = Boolean(evento.fin || evento.carta);
         }
         if (done) break;
       }
       if (!completo || !registro.respuesta) throw new Error("Flujo incompleto");
+      if (almacenamientoLocal && registro.guardada) {
+        try {
+          await guardarLocal(registro);
+          luz = paraGlobo(registro);
+        } catch {
+          registro.guardada = false;
+          luz = undefined;
+        }
+      }
+      if (luz || registro.guardada) void cargarCartasRecientes();
       await presentar(registro);
-      if (registro.guardada) void cargarCartasRecientes();
       setCarta("");
       setSugerenciaActiva(null);
     } catch {
@@ -955,7 +938,7 @@ export default function Home() {
   const cortina = (telon === "cierra" || telon === "abre") && <TelonNavidad fase={telon} foto={fotoMs} />;
   const fundido = telon === "cruza" || telon === "funde" ? telon : "";
   const noche = (nocheVisible || fundido) && (
-    <Navidad oculta={telon === "cierra" || telon === "cruza"} fundido={fundido} alListo={() => setNocheLista(true)} sonido={controlMusica} nueva={nueva} destello={() => efecto(ctx => destelloMagico(ctx, .22))}
+    <Navidad oculta={telon === "cierra" || telon === "cruza"} fundido={fundido} alListo={() => setNocheLista(true)} sonido={controlMusica} lista={luces} pendiente={cargandoRecientes} fallo={fallo} nueva={nueva} alLlegarCartas={() => efecto(() => musica.current?.llegadaCartas())} alPasarCarta={indice => efecto(() => musica.current?.pasarCarta(indice))}
       escribir={() => { setPaso(-1); setVista("mesa"); }} />
   );
   const torreActiva = vista === "inicio" && paso < 0 ? torre : "";
@@ -966,8 +949,8 @@ export default function Home() {
       <main>
         <TallerPolar ref={taller} puedeRecordar={vista === "inicio" && paso === -1 && !telon && !torreActiva} />
         <div className="scene-points">{rincones.map(([name,line],i)=><button type="button" hidden key={name} data-point={i} aria-label={t(name)}
-          onPointerEnter={()=>tono(784,0,.012)} onClick={e=>{
-            tono(988); tono(1319,.08,.015); e.currentTarget.focus();
+          onClick={e=>{
+            toque(); e.currentTarget.focus();
             if(i===0){if(!audio.current) activar(true); setVista("mesa");}
           }}><i aria-hidden="true">◆</i><span>{t(line)}</span></button>)}</div>
         {burbuja && vista === "inicio" && (
@@ -977,14 +960,15 @@ export default function Home() {
         )}
         {vista === "mesa" && etapa === 1 && !enviando && selectorMensajero("cambiar-mensajero")}
         <header className="game-hud"><span className="rotulo-polo"><strong>{t("✦　Polo Norte")}</strong>{!navidad && <CuentaRegresiva disabled={enviando || torre === "fiesta" || !["inicio","mesa","buzon"].includes(vista)}
-          alTocar={() => { tono(988); setPaso(-1); setVista("inicio"); setTorre(actual => actual === "fiesta" ? actual : "foco"); }} />}</span><div>
+          alTocar={() => { toque(); setPaso(-1); setVista("inicio"); setTorre(actual => actual === "fiesta" ? actual : "foco"); }} />}</span><div>
           <button type="button" className="boton-idioma" disabled={enviando} onClick={() => { setIdiomaElegido(undefined); switchLanguage(); }} lang={locale === "es" ? "en" : "es"}><Bandera codigo={locale === "es" ? "US" : "ES"} />{locale === "es" ? "English" : "Español"}</button>
-          {!navidad && !enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando || torre === "fiesta"} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setTorre("");setPaso(0);tono(784);}}>{t("？ Guía")}</button>}
+          {!navidad && !enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando || torre === "fiesta"} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setTorre("");setPaso(0);toque();}}>{t("？ Guía")}</button>}
           {controlMusica}
           {!enEntrega && <button className={cx("boton-buzon", pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || torre === "fiesta" || vista==="sentando"} onClick={() => { setTorre(""); void abrirRecientes(); }}>{t("📬 Cartas recientes")}
-            {cartasNuevas.length > 0 && <span key={cartasNuevas.length} className="aviso-buzon">
-              <span aria-hidden="true">{cartasNuevas.length > 9 ? "9+" : cartasNuevas.length}</span>
-              <span className="sr-only">{", "}{cartasNuevas.length} {t(cartasNuevas.length === 1 ? "carta nueva" : "cartas nuevas")}</span>
+            {/* La clave hace que el sello vuelva a saltar cada vez que cambia el número. */}
+            {sinVer > 0 && <span key={sinVer} className="aviso-buzon">
+              <span aria-hidden="true">{textoNovedades(sinVer)}</span>
+              <span className="sr-only">, {sinVer} {t(sinVer === 1 ? "carta nueva" : "cartas nuevas")}</span>
             </span>}</button>}
         </div></header>
         {paso >= 0 && (
@@ -995,16 +979,16 @@ export default function Home() {
             <ol className="puntos-guia" aria-label={t("Pasos de la guía")}>
               {pasos.map((p, i) => (
                 <li key={p.titulo}>
-                  <button type="button" aria-label={`${t("Paso")} ${i + 1}: ${t(p.titulo)}`} aria-current={i === paso ? "step" : undefined} onClick={() => { tono(988); setPaso(i); }} />
+                  <button type="button" aria-label={`${t("Paso")} ${i + 1}: ${t(p.titulo)}`} aria-current={i === paso ? "step" : undefined} onClick={() => { toque(); setPaso(i); }} />
                 </li>
               ))}
             </ol>
             <div className="acciones-guia">
               <button type="button" onClick={() => setPaso(-1)}>{t("Saltar")}</button>
               <span>
-                {paso > 0 && <button type="button" onClick={() => { tono(784); setPaso(paso - 1); }}>{t("← Atrás")}</button>}
+                {paso > 0 && <button type="button" onClick={() => { toque(); setPaso(paso - 1); }}>{t("← Atrás")}</button>}
                 <button type="button" className="guia-siguiente" onClick={() => {
-                  tono(988);
+                  toque();
                   if (paso < pasos.length - 1) { setPaso(paso + 1); return; }
                   setPaso(-1);
                   if (!audio.current) activar(true);
@@ -1042,7 +1026,7 @@ export default function Home() {
                   <div className="renglones-datos">
                     <div className="paso-papel" aria-live="polite">
                       <small>{locale==="es"?`Paso ${etapa} de 3`:`Step ${etapa} of 3`}</small>
-                      {etapa>1 && <button type="button" onClick={()=>{setError(null);cancelarUbicacion();setEtapa(etapa-1)}}>{locale==="es"?"← Atrás":"← Back"}</button>}
+                      {etapa>1 && <button type="button" onClick={()=>{setError(null);cancelarUbicacion();toque();setEtapa(etapa-1)}}>{locale==="es"?"← Atrás":"← Back"}</button>}
                       <div className="titulo-paso">
                         <h3>{(locale==="es"?["¿Quién escribe?","¿Desde dónde viaja?","Tu carta para Santa"]:["Who is writing?","Where is it traveling from?","Your letter to Santa"])[etapa-1]}</h3>
                         {etapa===2 && <button type="button" className="localizar" disabled={ubicando} onClick={usarUbicacion}>
@@ -1058,7 +1042,7 @@ export default function Home() {
                     <p className="nota-mapa">{locale === "es" ? "El mapa podrá mostrar tu nombre, ciudad, país y carta." : "The public map may show your name, city, country and letter."}</p>
                     </>}
                     {etapa===2 && <>
-                      <Autocompletar campo="pais" etiqueta={locale === "es" ? "País" : "Country"}
+                      <Autocompletar alElegir={toque} campo="pais" etiqueta={locale === "es" ? "País" : "Country"}
                         ayuda={locale === "es" ? "Escribe tu país" : "Type your country"}
                         valor={origen?.nombre ?? buscaPais} opciones={opciones} codigo={codigo} buscando={ubicando}
                         cambiar={valor => {
@@ -1069,7 +1053,7 @@ export default function Home() {
                           if (id !== codigo) { setCodigo(id); setCiudad(""); }
                           limpiarError("ciudad");
                         }} />
-                      <Autocompletar key={codigo} campo="ciudad" etiqueta={t("Tu ciudad")} valor={ciudad}
+                      <Autocompletar alElegir={toque} key={codigo} campo="ciudad" etiqueta={t("Tu ciudad")} valor={ciudad}
                         ayuda={locale === "es" ? "Escribe tu ciudad" : "Type your city"}
                         opciones={ciudades} buscando={ubicando}
                         cambiar={valor => { cancelarUbicacion(); setSinUbicacion(false); escribirCampo("ciudad", valor, setCiudad); }} />
@@ -1366,7 +1350,7 @@ export default function Home() {
               ) : cartasRecientes.length === 0 ? (
                 <div className="buzon-vacio">
                   <span className="buzon-vacio-sello" aria-hidden="true">📮</span>
-                  <p>{t("Aún no han llegado cartas esta noche. ¡Sé el primero en escribirle a Santa!")}</p>
+                  <p>{fallo ? (locale === "es" ? "No se pudo cargar el buzón." : "Could not load the mailbox.") : t("Aún no han llegado cartas esta noche. ¡Sé el primero en escribirle a Santa!")}</p>
                   <button type="button" className="sello-boton" onClick={() => setVista("mesa")}>{t("Escribir mi carta")}</button>
                 </div>
               ) : cartasFiltradas.length === 0 ? (

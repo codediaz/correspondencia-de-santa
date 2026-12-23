@@ -24,9 +24,12 @@ export function FichaCarta({ carta, onVer }: { carta: CartaRecord; onVer: () => 
       <p className="extracto-ficha mt-2 whitespace-pre-line text-sm leading-normal text-[#2d211c]">
         “{carta.carta}”
       </p>
-      <button type="button" onClick={onVer} className="abrir-ficha mt-auto self-end">
+      {carta.respuesta ? <button type="button" onClick={onVer} className="abrir-ficha mt-auto self-end">
         {t("Ver postal →")}
-      </button>
+      </button> : <details className="overflow-auto">
+        <summary>{locale === "es" ? "Leer carta" : "Read letter"}</summary>
+        <p className="whitespace-pre-line">{carta.carta}</p>
+      </details>}
     </article>
   );
 }

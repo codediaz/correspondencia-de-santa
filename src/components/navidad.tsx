@@ -15,8 +15,7 @@ function ejemplos(en: boolean): Luz[] {
   ].map((c, i) => ({ ...c, id: String(i), createdAt: "", mensajero: "Rodolfo", locale: en ? "en-US" : "es" }));
 }
 
-/** Cada cuánto se buscan cartas recién enviadas. */
-const CONSULTA_MS = 5000;
+
 
 /** Reduce la letra lo justo para que la carta quepa entera, sin bajar de un tamaño legible. */
 function ajustarLetra(hoja: HTMLElement) {
@@ -36,25 +35,40 @@ type Correo = { lista: Luz[]; id?: string; cola: string[]; cargado: boolean };
 function recibir(correo: Correo, lista: Luz[]): Correo {
   const conocidas = new Set(correo.lista.map(c => c.id)), vigentes = new Set(lista.map(c => c.id));
   const recientes = correo.cargado ? lista.filter(c => !conocidas.has(c.id)).map(c => c.id).reverse() : [];
-  if (correo.cargado && !recientes.length && lista.length === correo.lista.length) return correo;
+  if (correo.cargado && lista === correo.lista) return correo;
   // Se fija la carta en pantalla por su id: así una llegada no la desplaza a media lectura.
-  return { ...correo, lista, id: correo.id ?? lista[0]?.id, cargado: true, cola: [...correo.cola.filter(id => vigentes.has(id)), ...recientes] };
+  const id = correo.id && vigentes.has(correo.id) ? correo.id : lista[0]?.id;
+  return { ...correo, lista, id, cargado: true, cola: [...correo.cola.filter(c => vigentes.has(c)), ...recientes].filter(c => c !== id) };
 }
 
-export default function Navidad({ nueva, escribir, destello, sonido, oculta, fundido, alListo }: {
-  sonido: ReactNode; nueva?: Luz; escribir: () => void; destello: () => void;
+type Props = {
+  sonido: ReactNode; nueva?: Luz; escribir: () => void; alPasarCarta: (indice: number) => void;
+  alLlegarCartas: () => void;
   /** Mientras el telón la cubre, la escena espera para hacer su entrada. */
   oculta: boolean;
   /** Fundido cruzado con la aldea (movimiento reducido): "" si no hay ninguno en curso. */
   fundido: "" | "cruza" | "funde";
   /** Se llama con dos fotogramas ya dibujados y la primera consulta de cartas resuelta. */
   alListo: () => void;
-}) {
+  lista: Luz[];
+  pendiente: boolean;
+  fallo: boolean;
+};
+
+export default function Navidad(props: Props) {
+  const { locale } = useLanguage();
+  const en = locale === "en-US";
+  const demo = new URLSearchParams(location.search).get("demo") === "1";
+  const lista = useMemo(() => demo ? ejemplos(en) : props.lista, [demo, en, props.lista]);
+  return <Escena {...props} lista={lista} demo={demo} />;
+}
+
+function Escena({ lista, demo, pendiente, fallo, nueva, escribir, alPasarCarta, alLlegarCartas, sonido, oculta, fundido, alListo }: Props & { demo: boolean }) {
   const { locale, t } = useLanguage(), en = locale === "en-US";
-  const [correo, setCorreo] = useState<Correo>(() => ({ lista: nueva ? [nueva] : [], id: nueva?.id, cola: [], cargado: false }));
+  const [correo, setCorreo] = useState<Correo>(() => ({ lista, id: lista.find(c => c.id === nueva?.id)?.id ?? lista[0]?.id, cola: [], cargado: true }));
   const [fresca, setFresca] = useState<string>();
   const [dibujada, setDibujada] = useState(false);
-  const [consultado, setConsultado] = useState(Boolean(nueva));
+  const consultado = demo || !pendiente;
   const [turno, cambiar] = useState(0);
   const [saliendo, salir] = useState(false);
   const [pausa, pausar] = useState(false);
@@ -65,40 +79,25 @@ export default function Navidad({ nueva, escribir, destello, sonido, oculta, fun
   const barra = useRef<HTMLElement>(null);
   const reloj = useRef<Animation | null>(null);
   const globo = useRef<ReturnType<typeof montar> | null>(null);
-  const cartas = useMemo(() => correo.lista.length ? correo.lista : ejemplos(en), [correo.lista, en]);
+  const cartas = correo.lista;
   const indice = Math.max(0, cartas.findIndex(c => c.id === correo.id));
   const actual = cartas[indice];
-  const estado = useRef({ actual, pausa, oculta, destello, cartas });
-  useEffect(() => { estado.current = { actual, pausa, oculta, destello, cartas }; }, [actual, pausa, oculta, destello, cartas]);
+  const estado = useRef({ actual, pausa, oculta, alPasarCarta, cartas });
+  useEffect(() => { estado.current = { actual, pausa, oculta, alPasarCarta, cartas }; }, [actual, pausa, oculta, alPasarCarta, cartas]);
+  const feedAnterior = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!consultado || fallo || document.hidden) return;
+    const anterior = feedAnterior.current;
+    if (anterior && oculta) return;
+    feedAnterior.current = new Set(correo.lista.map(carta => carta.id));
+    if (anterior && !oculta && !document.hidden && correo.lista.some(carta => !anterior.has(carta.id))) {
+      alLlegarCartas();
+    }
+  }, [correo.lista, consultado, fallo, oculta, alLlegarCartas]);
   const avisar = useRef(alListo);
   useEffect(() => { avisar.current = alListo; }, [alListo]);
   useEffect(() => { if (dibujada && consultado) avisar.current(); }, [dibujada, consultado]);
-  useEffect(() => {
-    const ctrl = new AbortController();
-    let propias: Luz[] = [], timer = 0;
-    try {
-      propias = JSON.parse(localStorage.getItem("luces-v1") || "[]").filter((c: Luz) => c && typeof c.id === "string" && typeof c.mensaje === "string" && typeof c.nombre === "string" && typeof c.ciudad === "string" && /^[A-Z]{2}$/.test(c.pais) && Number.isFinite(c.lat) && Number.isFinite(c.lng) && Date.parse(c.createdAt) > Date.now() - 2592000000);
-      localStorage.setItem("luces-v1", JSON.stringify(propias));
-    } catch { }
-    async function cargar() {
-      const res = await fetch("/api/cartas/mapa", { signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(8000)]) }).catch(() => null);
-      const datos = res?.ok ? await res.json().catch(() => null) : null;
-      if (ctrl.signal.aborted) return;
-      // Si una consulta falla se conserva lo que ya está en pantalla.
-      const remotas: Luz[] | undefined = datos?.cartas;
-      const porId = new Map<string, Luz>();
-      for (const carta of [...(nueva ? [nueva] : []), ...propias, ...(remotas ?? [])]) if (!porId.has(carta.id)) porId.set(carta.id, carta);
-      const unicas = [...porId.values()];
-      setCorreo(previo => remotas || !previo.cargado ? { ...recibir(previo, unicas), cargado: Boolean(remotas) || previo.cargado } : previo);
-      setConsultado(true);
-    }
-    async function vigilar() {
-      if (!document.hidden) await cargar();
-      if (!ctrl.signal.aborted) timer = window.setTimeout(vigilar, CONSULTA_MS);
-    }
-    void vigilar();
-    return () => { clearTimeout(timer); ctrl.abort(); };
-  }, [nueva]);
+  if (correo.lista !== lista) setCorreo(recibir(correo, lista));
   useEffect(() => {
     try {
       const montado = montar(canvas.current!, estado.current.cartas, () => estado.current, () => setDibujada(true));
@@ -112,18 +111,24 @@ export default function Navidad({ nueva, escribir, destello, sonido, oculta, fun
   }, []);
   useEffect(() => { globo.current?.repartir(cartas); }, [cartas]);
   useLayoutEffect(() => {
+    if (!hoja.current) return;
     const ajustar = () => ajustarLetra(hoja.current!);
     ajustar();
     window.addEventListener("resize", ajustar);
     return () => window.removeEventListener("resize", ajustar);
-  }, [actual.id, actual.mensaje, turno]);
+  }, [actual?.id, actual?.mensaje, turno]);
   useEffect(() => {
+    if (!actual) return;
     if (saliendo) {
       const demora = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320;
       const timer = window.setTimeout(() => {
         const llegada = correo.cola[0];
         const id = llegada ?? cartas[(indice + 1) % cartas.length].id;
         setCorreo(previo => ({ ...previo, id, cola: previo.cola.filter(c => c !== id) }));
+        const siguiente = cartas.findIndex(c => c.id === id);
+        if (id !== actual.id && siguiente >= 0 && !oculta && !document.hidden) {
+          estado.current.alPasarCarta(siguiente);
+        }
         setFresca(llegada);
         cambiar(n => n + 1);
         salir(false);
@@ -164,20 +169,23 @@ export default function Navidad({ nueva, escribir, destello, sonido, oculta, fun
     };
     // La llegada de otras cartas no debe reiniciar el tiempo de lectura de la actual.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actual.id, turno, oculta, consultado, saliendo]);
+  }, [actual?.id, turno, oculta, consultado, saliendo]);
   useEffect(() => {
     if (pausa) reloj.current?.pause();
     else if (reloj.current?.playState === "paused") reloj.current.play();
   }, [pausa]);
 
+  const botonEscribir = !proyeccion && <button className="escribir-noche" onClick={escribir}>
+    {t("Escribir carta a Santa　→").replace("　", "\u00a0")}
+  </button>;
   return <main className="noche" data-oculta={oculta || undefined} data-fundido={fundido || undefined} data-dibujada={dibujada || undefined} data-cartas={consultado || undefined} data-proyeccion={proyeccion || undefined}>
     <canvas ref={canvas} aria-label={en ? "Santa and the world of letters" : "Santa y el mundo de las cartas"} />
     {!proyeccion && sonido}
     <section>
       <h1 className="sr-only">{en ? "Christmas Night" : "Noche de Navidad"}</h1>
-      <article key={turno + "-" + actual.id} className="lectura-mapa" data-largo={largoDe(actual.mensaje)} data-saliendo={saliendo || undefined} aria-live="polite">
+      {actual ? <article key={turno + "-" + actual.id} className="lectura-mapa" data-largo={largoDe(actual.mensaje)} data-saliendo={saliendo || undefined} aria-live="polite">
         <small><Bandera codigo={actual.pais} /><span>{actual.ciudad} · {new Intl.DisplayNames(locale, { type: "region" }).of(actual.pais)}</span>
-          <b className="folio-mapa">{indice + 1} / {cartas.length}</b>
+          <b className="folio-mapa">{demo && "Demo · "}{indice + 1} / {cartas.length}</b>
         </small>
         {fresca === actual.id && <span className="recien-llegada">✦ {t("Recién llegada")}</span>}
         <div ref={hoja} tabIndex={proyeccion ? -1 : 0} className="hoja-mapa">
@@ -185,12 +193,17 @@ export default function Navidad({ nueva, escribir, destello, sonido, oculta, fun
           <p>{actual.mensaje}</p>
         </div>
         <i ref={barra} className="tiempo-mapa" aria-hidden="true" />
-      </article>
-      {!proyeccion && <><div>
+      </article> : consultado && !fallo ? <article key="bienvenida" className="lectura-mapa bienvenida-noche">
+        <small><span className="sello-bienvenida" aria-hidden="true">✦</span>{en ? "North Pole" : "Polo Norte"}</small>
+        <h2>{en ? "The mailbox is waiting" : "El buzón está esperando"}</h2>
+        <p>{en ? "No letters have arrived yet. Write the first one and light up the first arc to Santa." : "Aún no hay cartas registradas. Escribe la primera y enciende el primer arco hacia Santa."}</p>
+        {botonEscribir}
+      </article> : fallo && <p role="status">{en ? "Could not load letters." : "No se pudieron cargar las cartas."}</p>}
+      {!proyeccion && <>{actual && <div>
         <button onClick={() => pausar(!pausa)}>{pausa ? (en ? "▶ Resume" : "▶ Reanudar") : (en ? "Ⅱ Pause" : "Ⅱ Pausar")}</button>
         <button onClick={() => salir(true)}>{en ? "Next →" : "Siguiente →"}</button>
-      </div>
-      <button className="escribir-noche" onClick={escribir}>{t("Escribir carta a Santa　→").replace("　", "\u00a0")}</button></>}
+      </div>}
+      {(actual || fallo) && botonEscribir}</>}
     </section>
   </main>
 }

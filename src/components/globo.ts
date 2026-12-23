@@ -8,7 +8,7 @@ import { ajustarRenderVoxel } from "./materiales-voxel";
 
 const rad = Math.PI / 180;
 
-type Estado = { actual: Luz; pausa: boolean; oculta: boolean; destello: () => void };
+type Estado = { actual?: Luz; pausa: boolean; oculta: boolean };
 
 export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => Estado, alListo: () => void) {
   const renderer = new T.WebGLRenderer({ canvas, powerPreference: "high-performance", antialias: true, stencil: true });
@@ -88,16 +88,10 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     mundo.add(carta);
     const chispas = Array.from({ length: 8 }, brillo);
     [arco, foco, carta, ...chispas].forEach(trasLaTierra);
-    let vuelta = -1, anterior = "";
-    function animar(t: number, { actual, pausa, destello }: Estado) {
-      const activo = grupo.some(c => c.id === actual.id);
+    function animar(t: number, { actual }: Estado) {
+      const activo = grupo.some(c => c.id === actual?.id);
       const progreso = t / (6 + i % 5) + i * .381 + .12;
       const f = progreso % 1;
-      if (vuelta !== Math.floor(progreso) || anterior !== actual.id) {
-        anterior = actual.id;
-        if (activo && !pausa) destello();
-        vuelta = Math.floor(progreso);
-      }
       arco.material.opacity = activo ? .86 : grupo.length ? .61 : .32;
       foco.scale.setScalar((grupo.length ? .18 + .05 * Math.log2(grupo.length) : .095) * (1 + .16 * Math.sin(t * 3 + i)));
       if (activo) {
@@ -203,9 +197,9 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
   // El eje Y de la cámara corta la esfera por encima del ecuador.
   // Girar también en latitud para que la ciudad activa quede en la parte visible.
   const inclinacion = (lat: number) => lat * rad - Math.asin(alturaOrigen);
-  let giro = -estado().actual.lng * rad - .3;
-  globo.rotation.x = inclinacion(estado().actual.lat);
-  let activa = estado().actual.id, inicio = 0;
+  let giro = -(estado().actual?.lng ?? 0) * rad - .3;
+  globo.rotation.x = inclinacion(estado().actual?.lat ?? 0);
+  let activa = estado().actual?.id, inicio = 0;
   renderer.setAnimationLoop(now => {
     const carta = estado();
     const dt = Math.min(.1, Math.max(0, (now - prev) / 1000)); prev = now;
@@ -213,17 +207,17 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     if (carta.oculta && fotogramas > 2) return;
     if (!carta.pausa) t += dt;
     niebla.material.uniforms.tiempo.value = t;
-    const cambio = activa !== carta.actual.id;
+    const cambio = activa !== carta.actual?.id;
     if (cambio) {
-      activa = carta.actual.id;
+      activa = carta.actual?.id;
       inicio = t;
     }
     // El arco activo pasa por el hemisferio visible sin saltar en el antimeridiano.
-    const objetivo = -carta.actual.lng * rad + .33 * Math.sin((t - inicio) * .26 - 1.1);
+    const objetivo = -(carta.actual?.lng ?? 0) * rad + .33 * Math.sin((t - inicio) * .26 - 1.1);
     const diferencia = objetivo - giro;
     const avance = carta.pausa ? (cambio ? 1 : 0) : 1 - Math.exp(-dt * 1.85);
     giro += Math.atan2(Math.sin(diferencia), Math.cos(diferencia)) * avance;
-    globo.rotation.x += (inclinacion(carta.actual.lat) - globo.rotation.x) * avance;
+    globo.rotation.x += (inclinacion(carta.actual?.lat ?? 0) - globo.rotation.x) * avance;
     mundo.rotation.y = giro;
     mundo.getWorldQuaternion(inversa).invert();
     if (!carta.oculta) entrada = Math.min(1, entrada + dt / 1.6);

@@ -2849,9 +2849,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   let hayPose = false;
   let inicioRetorno = -1;
   // Sonidos sincronizados con la animación: la página decide si suenan (botón global de Sonido).
-  const sonar = (tipo: "paso-nieve" | "paso-madera" | "fogata-on" | "fogata-off") =>
+  const sonar = (tipo: "paso-nieve" | "paso-madera" | "cascabel-mensajero" | "fogata-on" | "fogata-off") =>
     window.dispatchEvent(new CustomEvent("sonido-aldea", { detail: tipo }));
-  let pisadaMensajero = 0, pisadaSanta = -1, fogataEncendida = false;
+  let zancadas = 0, pisadaMensajero = 0, pisadaSanta = -1, fogataEncendida = false;
 
   // Usar resolución CSS al arrancar. Ajustar solo el lienzo 3D tras medir
   // fotogramas continuos, sin cambiar el tamaño ni la nitidez del formulario.
@@ -2932,7 +2932,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     // Una pisada cada vez que la zancada del mensajero cruza el centro: nieve fuera, madera en el porche.
     const pisada = Math.floor(paso / Math.PI);
     if (pisada !== pisadaMensajero) {
-      if (andando > .35 && !alternar && enViaje) sonar(mensajero.raiz.position.z > 10.6 ? "paso-nieve" : "paso-madera");
+      if (andando > .35 && !alternar && enViaje) {
+        sonar(mensajero.raiz.position.z > 10.6 ? "paso-nieve" : "paso-madera");
+        // De camino a Santa, los cascabeles tintinean una de cada tres zancadas.
+        if (!regreso && ++zancadas % 3 === 0) sonar("cascabel-mensajero");
+      }
       pisadaMensajero = pisada;
     }
 
@@ -3462,6 +3466,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       inicio = performance.now();
       entregada = false;
       enViaje = true;
+      zancadas = 0;
       programar();
       return new Promise<void>(resolve => { alRecibir = resolve; });
     },

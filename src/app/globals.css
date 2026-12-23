@@ -1511,3 +1511,24 @@ body>.globo-origen {
     #escribir .hoja-carta[data-etapa="3"] .sugerencias-hoja:has([role=alert]:not(:empty)) {margin-right:.85rem}
   }
 }
+
+.noche .bienvenida-noche {
+  max-height: min(80dvh, 32rem);
+  overflow: auto;
+  border-width: 3px;
+}
+.bienvenida-noche::after {display:none}
+.bienvenida-noche .sello-bienvenida {
+  display:grid;
+  place-items:center;
+  width:2.1em;
+  aspect-ratio:1;
+  border:3px double currentColor;
+  border-radius:50%;
+  color:#825537;
+  transform:rotate(-12deg);
+}
+.bienvenida-noche .escribir-noche {align-self:flex-start;margin-top:1em}
+@media(max-aspect-ratio:23/20) {
+  .noche .bienvenida-noche {max-height:38dvh}
+}
