@@ -174,6 +174,19 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   for (const z of [-4.35, -1.15, 2.05, 5.25, 8.45]) {
     bloque(sala, 0, 5.94, z, 16, .24, .28, madera);
   }
+  // Dos guirnaldas suspendidas bajo las vigas, con una pequeña caída entre anclajes.
+  for (const z of [-1.15, 5.25]) {
+    const altura = (x: number) => 5.79 - .36 * Math.sin(Math.PI * (x + 7.5) / 5) ** 2;
+    for (let i = 0; i < 24; i++) {
+      const x = -7.5 + i * .625;
+      const inicio = altura(x), fin = altura(x + .625);
+      bloque(sala, x + .3125, (inicio + fin) / 2, z, Math.hypot(.625, fin - inicio), .07, .09, "#28573c").rotation.z = Math.atan2(fin - inicio, .625);
+      if (i % 2) {
+        bloque(sala, x, inicio - .082, z, .07, .11, .075, madera);
+        bloque(sala, x, inicio - .17, z, .12, .13, .12, i % 4 === 1 ? "#ffdb92" : "#ffb968", true);
+      }
+    }
+  }
   for (let i = 0; i < 20; i++) {
     const x = -7.6 + i * .8;
     bloque(sala, x, -.055, 2.75, .78, .1, 15.5, ["#955b43", "#844b36", "#a16849"][i % 3], false, "madera");
@@ -237,10 +250,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
   }
   bloque(chimenea, 0, 2.03, .17, 3.02, .23, 1.16, "#a67552");
-  for (const x of [-.82, .87]) {
-    bloque(chimenea, x, 1.77, .82, .18, .11, .13, crema);
-    bloque(chimenea, x, 1.57, .82, .18, .29, .13, rojo);
-    bloque(chimenea, x - .067, 1.46, .82, .31, .15, .13, rojo);
+  for (const [i, x] of [-.94, 0, .94].entries()) {
+    const lana = [rojo, verde, "#aa4251"][i];
+    bloque(chimenea, x, 1.94, .76, .06, .15, .07, oro);
+    bloque(chimenea, x, 1.83, .81, .25, .12, .17, crema);
+    bloque(chimenea, x, 1.63, .81, .21, .29, .15, lana);
+    bloque(chimenea, x - .07, 1.46, .815, .35, .14, .16, lana);
   }
   bloque(chimenea, 0, .34, .63, 1.62, .13, .64, "#432a26");
   const fuego = crearFlama();
@@ -248,7 +263,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   chimenea.add(fuego.grupo);
   extras.push(...fuego.recursos);
   const luzFuego = new T.PointLight("#ff803c", 20, 8);
-  luzFuego.position.set(-4.85, .88, -2.55);
+  luzFuego.position.set(-4.68, 1.02, -2.48);
   escena.add(luzFuego);
 
   const arbol = grupo(sala, 5.35, 0, -2.43);
@@ -276,11 +291,17 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(caja, 0, lado * .73, 0, lado * 1.06, lado * .17, lado * 1.06, color);
     bloque(caja, 0, lado * .81, 0, lado * .18, .035, lado * 1.07, cinta);
     bloque(caja, 0, lado * .39, lado * .52, lado * .18, lado * .8, .045, cinta);
-    bloque(caja, 0, lado * .88, 0, lado * .44, .12, .16, cinta);
+    for (const ladoLazo of [-1, 1]) {
+      bloque(caja, ladoLazo * lado * .15, lado * .94, 0, lado * .26, lado * .095, lado * .15, cinta).rotation.z = ladoLazo * .45;
+    }
+    bloque(caja, 0, lado * .88, .008, lado * .13, lado * .12, lado * .19, cinta);
   }
   regalo(4.35, .78, .72, rojo, oro);
   regalo(5.35, .9, .83, "#345874", crema);
   regalo(6.4, .85, .96, "#a74e42", oro);
+  regalo(5.04, -1.51, .51, "#376d60", crema);
+  regalo(5.68, -1.56, .41, "#bf813f", rojo);
+  regalo(6.18, -2.16, .52, "#814459", oro);
   regalo(7.0, -.35, .6, verde, crema);
 
   bloque(sala, .03, .009, 1.05, 7.7, .024, 3.33, "#743440");
@@ -438,7 +459,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     escena.add(pieza);
     return pieza;
   }
-  const smoke = Array.from({ length: 9 }, cuboHumo);
+  const smoke = Array.from({ length: 9 }, () => {
+    const nube = cuboHumo();
+    nube.material.color.set("#f4f3eb");
+    return nube;
+  });
   // Chimenea de ladrillo que atraviesa la pendiente derecha del techo
   for (let f = 0; f < 13; f++) {
     for (const dx of [-.27, .27]) {
@@ -464,7 +489,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const c = grupo(padre, x, y, z);
     bloque(c, 0, lado / 2, 0, lado, lado, lado, color);
     bloque(c, 0, lado / 2, 0, lado * 1.04, lado * .16, lado * 1.04, cinta);
-    bloque(c, 0, lado / 2, 0, lado * .16, lado * 1.04, lado * 1.04, cinta);
+    bloque(c, 0, lado / 2, 0, lado * .16, lado * 1.04, lado * 1.06, cinta);
     return c;
   }
 
@@ -2082,13 +2107,40 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
   }
 
+  // Casilleros sobre la estantería izquierda. Su frente mira al interior.
+  const clasificador = grupo(sala, -7.68, 4.83, 5.1);
+  clasificador.rotation.y = Math.PI / 2;
+  bloque(clasificador, 0, 0, 0, 3.32, 1.25, .12, "#53382e");
+  for (const y of [-.61, 0, .61]) bloque(clasificador, 0, y, .14, 3.4, .07, .32, "#b28052");
+  for (let col = 0; col <= 4; col++) {
+    const x = -1.64 + col * .82;
+    for (const y of [-.305, .305]) {
+      bloque(clasificador, x, y, .135, .065, .54, .29, madera);
+      if (col === 4 || (col === 2 && y > 0)) continue;
+      const sobre = bloque(clasificador, x + .4, y - .09, .19, .53, .27, .07,
+        [crema, "#b86960", "#85a8a0", "#d5ad79"][col]);
+      sobre.rotation.z = (col % 2 ? 1 : -1) * .09;
+      bloque(clasificador, x + .4, y - .08, .238, .08, .08, .025, rojo).rotation.z = Math.PI / 4;
+    }
+  }
+
   // Chispas de la chimenea y luces del árbol
   const chispas = Array.from({ length: 5 }, (_, i) => bloqueMovil(chimenea, 0, 0, .5, .07, .07, .07, i % 2 ? oro : "#ff7a3a", true));
-  const lucesArbol = Array.from({ length: 15 }, (_, i) => {
-    const lado = 2.78 - Math.floor(i / 5) * .72 - i % 5 * .14;
-    const a = i * 2.4;
-    return bloqueMovil(arbol, Math.cos(a) * lado * .52, .8 + i * .22, Math.sin(a) * lado * .52, .13, .13, .13,
-      [oro, "#ff5a6a", "#7dd9ff", "#9dffb8"][i % 4], true);
+  const lucesArbol = ["#ff6370", "#86f1a3", "#ffd267"].map((color, fase) => {
+    // Un lote y un material por color permiten atenuar cinco bombillas a la vez.
+    const lote = particulas(arbol, 5, color);
+    const material = new T.MeshBasicMaterial({ color });
+    lote.material = material;
+    extras.push(material);
+    for (let k = 0; k < 5; k++) {
+      const i = 3 * k + fase, angulo = i * 2.4;
+      const lado = 2.78 - Math.floor(i / 5) * .72 - i % 5 * .14;
+      const x = Math.cos(angulo), z = Math.sin(angulo);
+      const radio = (lado / 2 + .071) / Math.max(Math.abs(x), Math.abs(z));
+      situarParticula(lote, k, x * radio, .8 + i * .22, z * radio, .14);
+    }
+    lote.instanceMatrix.needsUpdate = true;
+    return { material, color: new T.Color(color) };
   });
 
   function animarMundo(a: number) {
@@ -2113,7 +2165,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       const k = .75 + .4 * Math.max(0, Math.sin(a * 2.6 + i * 1.3));
       b.scale.set(.11 * k, .13 * k, .11 * k);
     });
-    lucesArbol.forEach((b, i) => b.scale.setScalar(.13 * (.7 + .6 * Math.max(0, Math.sin(a * 3 + i * 1.7)))));
+    lucesArbol.forEach(({ material, color }, i) => {
+      material.color.copy(color).multiplyScalar(.73 + .27 * Math.sin(a * 1.45 + i * 2 * Math.PI / 3));
+    });
     cortinas.forEach((m) => { m.uniforms.uTiempo.value = a; });
     // Una estrella fugaz cada 5–8 s (intervalo base 6.5 s con desfase pseudoaleatorio de ±1.5 s)
     const vuelta = Math.floor(a / 6.5), desfase = (vuelta * 0.618 % 1) * 1.5;
@@ -2409,6 +2463,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(paquete,0,0,.51,.16,1.01,.06,oro);
   bloque(paquete,0,.51,0,.16,.06,1,oro);
   const inspector = personaje(-5.9,1.3,false,"#8e5751");
+  const lapiz = grupo(inspector.mano, -.11, 0, .015);
+  lapiz.rotation.z = -.88;
+  bloque(lapiz, 0, .035, 0, .045, .36, .045, oro);
+  bloque(lapiz, 0, -.16, 0, .027, .04, .028, "#49362d");
   const lista = grupo(inspector.cuerpo,0,1.28,.48);
   lista.rotation.x=-.18;
   bloque(lista,0,-.22,0,.61,.94,.04,crema);
@@ -3183,6 +3241,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     });
     inspector.cabeza.rotation.y=.12*Math.sin(ambiente*1.6);
     inspector.cabeza.rotation.x=.24+.08*Math.cos(ambiente);
+    lista.rotation.x = -.18 + .025 * Math.sin(ambiente * 1.2);
+    inspector.brazos[1].rotation.z = .08 + .045 * Math.sin(ambiente * 3.1);
     inspector.brazos[0].rotation.x=-1.02;
     inspector.brazos[1].rotation.x=-1.14+.17*Math.sin(ambiente);
     ayudante.cabeza.rotation.y = Math.sin(ambiente * 1.4) * .21;
@@ -3199,8 +3259,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     smoke.forEach((p, i) => {
       const k = (ambiente * .19 + i / smoke.length) % 1;
       p.position.set(4.2 + k + Math.sin(k * 7 + i) * .14, 10.55 + k * 3.2, Math.sin(i + k * 4) * .12);
-      p.scale.setScalar(.46 - .35 * k);
-      p.material.opacity = .55 * (1 - k);
+      p.scale.setScalar(.24 + .34 * k);
+      p.material.opacity = .52 * Math.min(1, k * 9) * (1 - k);
     });
     animarMundo(ambiente);
     chispasEntrega.visible = !aconsejar && enViaje && entrega >= 1 && !alternar;
