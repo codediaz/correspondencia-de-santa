@@ -12,6 +12,9 @@ function anteriores() {
   } catch { return []; }
 }
 
+/** Cada cuánto se buscan cartas nuevas. Al volver a la pestaña o enviar una se consulta enseguida. */
+const CONSULTA_MS = 30_000;
+
 export function useCartas() {
   const [cartas, setCartas] = useState<CartaRecord[]>([]);
   const [vozActiva, setVoz] = useState(false);
@@ -24,7 +27,7 @@ export function useCartas() {
   const cargar = useCallback(async () => {
     const turno = ++secuencia.current;
     try {
-      const res = await fetch("/api/carta", { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      const res = await fetch("/api/carta", { cache: "no-cache", signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw Error();
       const datos = await res.json();
       if (turno !== secuencia.current) return;
@@ -38,7 +41,7 @@ export function useCartas() {
     let activo = true, timer = 0;
     async function vigilar() {
       if (!document.hidden) await cargar();
-      if (activo) timer = window.setTimeout(vigilar, 5000);
+      if (activo) timer = window.setTimeout(vigilar, CONSULTA_MS);
     }
     void vigilar();
     document.addEventListener("visibilitychange", vigilarAlVolver);

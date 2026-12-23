@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Luz } from "@/lib/origen";
 import { paraGlobo } from "@/lib/coleccion-cartas";
 import { preferredLocale, translate } from "@/lib/locale";
@@ -15,12 +16,16 @@ const errorResponse = (mensaje: string, status: number, extra: Record<string, un
 
 export async function GET(request: NextRequest) {
   // Leer la petición evita que Next congele el buzón al compilar (cacheComponents).
-  void request.headers.get("accept");
-  const headers = { "Cache-Control": "no-store" };
+  const conocida = request.headers.get("if-none-match");
   try {
-    return NextResponse.json({ cartas: await recientes(), voz: vozActiva() }, { headers });
+    const cuerpo = JSON.stringify({ cartas: await recientes(), voz: vozActiva() });
+    // Si nada cambió, el navegador reutiliza su copia y no se vuelve a enviar el buzón entero.
+    const etag = `W/"${createHash("sha256").update(cuerpo).digest("base64url").slice(0, 24)}"`;
+    const headers = { "Cache-Control": "private, no-cache", ETag: etag };
+    if (conocida === etag) return new NextResponse(null, { status: 304, headers });
+    return new NextResponse(cuerpo, { headers: { ...headers, "Content-Type": "application/json" } });
   } catch {
-    return NextResponse.json({ error: "Buzón no disponible" }, { status: 503, headers });
+    return NextResponse.json({ error: "Buzón no disponible" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }
 
