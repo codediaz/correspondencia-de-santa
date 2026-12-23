@@ -4,9 +4,9 @@ import { preferredLocale, translate } from "@/lib/locale";
 import { type NextRequest, NextResponse } from "next/server";
 import { atenderCarta } from "@/lib/gemini";
 import { pulirCarta, pulirNombre } from "@/lib/redaccion";
-import { generarRespuesta, respuestaModeradaSanta, type CartaRecord } from "@/lib/santa";
+import { generarRespuesta, respuestaDatosPersonales, respuestaModeradaSanta, type CartaRecord } from "@/lib/santa";
 import { guardar, nube, recientes, reservar, vozActiva } from "@/lib/buzon";
-import { esquemaCarta, ipCliente, esAjena, limitar, moderar } from "@/lib/seguridad";
+import { datosPersonales, esAjena, esPeticionPropia, esquemaCarta, leerCuerpo, limitar, moderar, redCliente } from "@/lib/seguridad";
 
 const MAX_BYTES_CUERPO = 8 * 1024;
 
@@ -29,11 +29,11 @@ export async function POST(request: NextRequest) {
   const error = (message: string, status: number, extra?: Record<string, unknown>, headers?: HeadersInit) =>
     errorResponse(translate(locale, message), status, extra, headers);
   // 1. Tamaño y formato del cuerpo
-  if (!request.headers.get("content-type")?.includes("application/json")) {
+  if (!esPeticionPropia(request)) {
     return error("Formato de carta no válido.", 415);
   }
-  const crudo = await request.text().catch(() => "");
-  if (crudo.length > MAX_BYTES_CUERPO) return error("Tu carta es demasiado grande para el buzón.", 413);
+  const crudo = await leerCuerpo(request, MAX_BYTES_CUERPO).catch(() => "");
+  if (crudo === null) return error("Tu carta es demasiado grande para el buzón.", 413);
   let body: unknown;
   try {
     body = JSON.parse(crudo);
@@ -51,7 +51,8 @@ export async function POST(request: NextRequest) {
   const { nombre, ciudad, pais, mensaje: carta, mensajero: sello, sitio_web } = resultado.data;
 
   // 3. Límite por IP: 3 cartas cada 5 minutos. Se informa la espera para que el formulario se bloquee.
-  const limite = limitar(ipCliente(request));
+  const red = redCliente(request);
+  const limite = limitar(red);
   if (!limite.permitido) {
     const minutos = Math.max(1, Math.ceil(limite.espera / 60));
     return error(
@@ -90,7 +91,7 @@ export async function POST(request: NextRequest) {
     let disponible = conGemini || !sospecha;
     if (disponible) {
       try {
-        disponible = await reservar();
+        disponible = await reservar(red);
       } catch {
         console.warn("[Santa] Sin acceso al contador. Se usará la postal local.");
         disponible = false;
@@ -105,7 +106,8 @@ export async function POST(request: NextRequest) {
     } else {
       Object.assign(registro, { nombre: pulirNombre(nombre), ciudad: pulirNombre(ciudad), carta: pulirCarta(carta) });
       registro.motivo = sospecha;
-      registro.respuesta = sospecha ? respuestaModeradaSanta(locale, sospecha) : generarRespuesta(registro, locale);
+      registro.respuesta = !sospecha ? generarRespuesta(registro, locale)
+        : datosPersonales(nombre, ciudad, carta) ? respuestaDatosPersonales(locale) : respuestaModeradaSanta(locale, sospecha);
       yield { local: registro.respuesta };
     }
     registro.rechazada = Boolean(registro.motivo);
