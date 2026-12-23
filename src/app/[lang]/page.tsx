@@ -84,11 +84,11 @@ const SUGERENCIAS_RAPIDAS = [
 // El índice también mueve la cámara 3D (0 escritorio, 1 mensajero, 2 Santa, 3 Torre del Reloj, 4 giro de cámara).
 const pasos: { titulo: string; texto: string; resalta?: "recientes" | "sonido" | "guia" }[] = [
   { titulo: "Tu escritorio", texto: "Aquí escribes tu carta a Santa: eliges quién la llevará y cuentas tu deseo. ¿Sin ideas? Pulsa «✨ Generar mensaje»." },
-  { titulo: "El viaje de tu carta", texto: "Elige tu país y escribe tu ciudad para ver la ruta al Polo Norte. Tu mensajero llevará la carta a Santa." },
-  { titulo: "Sella y envía", texto: "Pulsa «Sellar y enviar carta»: tu mensajero viajará hasta Santa y recibirás su postal, que puedes guardar como PDF o imagen. Puedes enviar hasta 3 cartas cada 5 minutos." },
+  { titulo: "El viaje de tu carta", texto: "Elige tu país y tu ciudad para ver la ruta al Polo Norte. También puedes pulsar «Usar mi ubicación» y dar permiso al navegador para completar esos datos." },
+  { titulo: "Sella y envía", texto: "Sella tu carta y sigue al mensajero hasta Santa. Abre la postal para leer su respuesta, escucharla con la bocina o guardarla como imagen o PDF. Puedes enviar hasta 3 cartas cada 5 minutos." },
   { titulo: "Explora la aldea", texto: "La aldea está llena de sorpresas: la torre, el tren, los vecinos… Cuando termines la guía, toca lo que te llame la atención y descubre cómo reacciona cada uno. ¿Las encontrarás todas?" },
   { titulo: "Mueve la cámara", texto: "Arrastra con el ratón o el dedo para girar la vista y usa la rueda (o pellizca) para acercarte. Al soltar, vuelve sola al encuadre." },
-  { titulo: "Cartas recientes", texto: "Aquí verás tus cartas recientes de este navegador. Pulsa «Ver postal» en cualquiera para abrir la respuesta de Santa.", resalta: "recientes" },
+  { titulo: "Cartas recientes", texto: "El número en el buzón te avisa cuando hay cartas nuevas. Abre «Cartas recientes» para ver las de este navegador, filtrar por idioma y volver a abrir una postal.", resalta: "recientes" },
   { titulo: "Música y guía", texto: "Activa o silencia la música navideña y ajusta su volumen. Puedes volver a abrir esta guía cuando quieras con «？ Guía».", resalta: "sonido" },
 ];
 const rincones = [
