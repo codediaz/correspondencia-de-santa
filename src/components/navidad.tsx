@@ -6,6 +6,7 @@ import { useLanguage } from "./language";
 import { montar } from "./globo";
 import { Bandera } from "./bandera";
 import { largoDe, REPOSO_MS, tiempoDeDesplazamiento, tiempoDeLectura } from "@/lib/lectura";
+import { avanzar, empezar, guardarVistas, leerVistas, paraDibujar, recibir, type Ronda } from "@/lib/ronda";
 
 function ejemplos(en: boolean): Luz[] {
   return [
@@ -27,18 +28,6 @@ function ajustarLetra(hoja: HTMLElement) {
     letra = Math.max(minima, letra - .5);
     texto.style.fontSize = letra + "px";
   }
-}
-
-type Correo = { lista: Luz[]; id?: string; cola: string[]; cargado: boolean };
-
-/** Las cartas que llegan con la escena abierta pasan a la cola: se leen justo después de la actual. */
-function recibir(correo: Correo, lista: Luz[]): Correo {
-  const conocidas = new Set(correo.lista.map(c => c.id)), vigentes = new Set(lista.map(c => c.id));
-  const recientes = correo.cargado ? lista.filter(c => !conocidas.has(c.id)).map(c => c.id).reverse() : [];
-  if (correo.cargado && lista === correo.lista) return correo;
-  // Se fija la carta en pantalla por su id: así una llegada no la desplaza a media lectura.
-  const id = correo.id && vigentes.has(correo.id) ? correo.id : lista[0]?.id;
-  return { ...correo, lista, id, cargado: true, cola: [...correo.cola.filter(c => vigentes.has(c)), ...recientes].filter(c => c !== id) };
 }
 
 type Props = {
@@ -65,7 +54,7 @@ export default function Navidad(props: Props) {
 
 function Escena({ lista, demo, pendiente, fallo, nueva, escribir, alPasarCarta, alLlegarCartas, sonido, oculta, fundido, alListo }: Props & { demo: boolean }) {
   const { locale, t } = useLanguage(), en = locale === "en-US";
-  const [correo, setCorreo] = useState<Correo>(() => ({ lista, id: lista.find(c => c.id === nueva?.id)?.id ?? lista[0]?.id, cola: [], cargado: true }));
+  const [correo, setCorreo] = useState<Ronda<Luz>>(() => empezar(lista, demo ? [] : leerVistas(), demo || !pendiente, nueva?.id));
   const [fresca, setFresca] = useState<string>();
   const [dibujada, setDibujada] = useState(false);
   const consultado = demo || !pendiente;
@@ -82,8 +71,10 @@ function Escena({ lista, demo, pendiente, fallo, nueva, escribir, alPasarCarta, 
   const cartas = correo.lista;
   const indice = Math.max(0, cartas.findIndex(c => c.id === correo.id));
   const actual = cartas[indice];
-  const estado = useRef({ actual, pausa, oculta, alPasarCarta, cartas });
-  useEffect(() => { estado.current = { actual, pausa, oculta, alPasarCarta, cartas }; }, [actual, pausa, oculta, alPasarCarta, cartas]);
+  const estado = useRef({ actual, pausa, oculta, alPasarCarta, correo });
+  useEffect(() => { estado.current = { actual, pausa, oculta, alPasarCarta, correo }; }, [actual, pausa, oculta, alPasarCarta, correo]);
+  // Al recargar se sigue por la primera carta sin leer.
+  useEffect(() => { if (!demo && correo.cargado) guardarVistas(correo.vistas); }, [demo, correo.cargado, correo.vistas]);
   const feedAnterior = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!consultado || fallo || document.hidden) return;
@@ -100,7 +91,7 @@ function Escena({ lista, demo, pendiente, fallo, nueva, escribir, alPasarCarta, 
   if (correo.lista !== lista) setCorreo(recibir(correo, lista));
   useEffect(() => {
     try {
-      const montado = montar(canvas.current!, estado.current.cartas, () => estado.current, () => setDibujada(true));
+      const montado = montar(canvas.current!, paraDibujar(estado.current.correo.lista, estado.current.actual), () => estado.current, () => setDibujada(true));
       globo.current = montado;
       return () => { globo.current = null; montado.limpiar(); };
     } catch {
@@ -109,7 +100,7 @@ function Escena({ lista, demo, pendiente, fallo, nueva, escribir, alPasarCarta, 
       return () => cancelAnimationFrame(aviso);
     }
   }, []);
-  useEffect(() => { globo.current?.repartir(cartas); }, [cartas]);
+  useEffect(() => { globo.current?.repartir(paraDibujar(cartas, actual)); }, [cartas, actual]);
   useLayoutEffect(() => {
     if (!hoja.current) return;
     const ajustar = () => ajustarLetra(hoja.current!);
@@ -122,10 +113,10 @@ function Escena({ lista, demo, pendiente, fallo, nueva, escribir, alPasarCarta, 
     if (saliendo) {
       const demora = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320;
       const timer = window.setTimeout(() => {
-        const llegada = correo.cola[0];
-        const id = llegada ?? cartas[(indice + 1) % cartas.length].id;
-        setCorreo(previo => ({ ...previo, id, cola: previo.cola.filter(c => c !== id) }));
-        const siguiente = cartas.findIndex(c => c.id === id);
+        const previo = estado.current.correo, llegada = previo.cola[0];
+        const proximo = avanzar(previo), id = proximo.id;
+        setCorreo(proximo);
+        const siguiente = proximo.lista.findIndex(c => c.id === id);
         if (id !== actual.id && siguiente >= 0 && !oculta && !document.hidden) {
           estado.current.alPasarCarta(siguiente);
         }
