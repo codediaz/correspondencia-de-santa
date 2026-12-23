@@ -3,8 +3,8 @@ import type { Locale } from "./locale";
 
 import { z } from "zod";
 import { esCorreccionFiel, pulirCarta, pulirNombre, sinGritos } from "./redaccion";
-import { respuestaModeradaSanta, type CartaInput, type MotivoRechazo } from "./santa";
-import { sanitizar } from "./seguridad";
+import { generarRespuesta, respuestaModeradaSanta, type CartaInput, type MotivoRechazo } from "./santa";
+import { sanitizar, vetar } from "./seguridad";
 
 /** Máximo de caracteres de la respuesta de Santa. */
 export const MAX_RESPUESTA = 300;
@@ -55,6 +55,7 @@ If someone asks for help or says they are suffering, it is always "carta".
 "ciudad": the city, correctly written, without adding a country or region.
 
 "respuesta": what Santa tells the person, in English. 40 words at most and never more than 280 characters, including the sign-off. Joyful, warm, and friendly, without promising material gifts.
+- Gender: only use gendered words such as "boy", "girl", "he", or "she" for the writer if they use them for themselves in the letter. Otherwise stay neutral; never guess from the name.
 - If "carta": respond to what they shared, mentioning their name and city. If there is sadness or danger, respond with empathy and encourage them to talk to a trusted adult. Sign off as Santa Claus.
 - If "ajena": with gentle humor, say that does not look like a letter to Santa. NEVER answer the question or give the result or a hint. Do not sign off with Merry Christmas. Invite them to share their Christmas wishes.
 - If "cruel": in a calm, serious tone, speak to them by name with love and understanding, without scolding, repeating what they wrote, or accusing. Say you are setting that letter aside and invite them to write another one full of good wishes.`,
@@ -105,13 +106,21 @@ export async function atenderCarta(input: CartaInput, locale: Locale = "es", abo
     if (bloqueada) return { ...input, nombre, motivo: "cruel", respuesta: respuestaModeradaSanta(locale) };
     const datos = esquemaRespuesta.parse(JSON.parse(response.text ?? ""));
     const carta = sanitizar(datos.carta), ciudad = sanitizar(datos.ciudad);
-    return {
+    const final: CartaInput = {
       nombre,
-      motivo: datos.tipo === "carta" ? undefined : datos.tipo,
       carta: pulirCarta(esCorreccionFiel(input.carta, carta, 500) ? carta : input.carta),
       ciudad: esCorreccionFiel(input.ciudad, ciudad, 30) ? ciudad : pulirNombre(input.ciudad),
-      respuesta: recortarRespuesta(sanitizar(datos.respuesta)),
     };
+    let motivo = datos.tipo === "carta" ? undefined : datos.tipo;
+    let respuesta = recortarRespuesta(sanitizar(datos.respuesta));
+    // Una carta puede engañar al modelo: el filtro fijo tiene la última palabra sobre lo que se publica.
+    if (!motivo && vetar(final.nombre, final.ciudad, final.carta)) {
+      motivo = "cruel";
+      respuesta = respuestaModeradaSanta(locale, motivo);
+    } else if (!respuesta || vetar(respuesta)) {
+      respuesta = motivo ? respuestaModeradaSanta(locale, motivo) : generarRespuesta(final, locale);
+    }
+    return { ...final, motivo, respuesta };
   } catch (err) {
     if (!abortSignal?.aborted) avisar("Falló Gemini", model, err instanceof Error ? [err.name, "status" in err ? err.status : "sin estado HTTP"] : "");
     return null;

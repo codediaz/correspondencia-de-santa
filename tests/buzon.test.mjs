@@ -188,6 +188,25 @@ test("cartas no aptas: Santa responde y no se guardan; las demás se corrigen", 
   assert.ok(r.rechazada && !r.guardada && r.guardadas.length === 0);
   assert.equal(r.respuesta, "Ana, te quiero igual.");
   assert.equal(r.motivo, "cruel");
+  // Gemini engañado: aprueba lo que no debe y el filtro fijo lo detiene
+  for (const datos of [{ mensaje: "Santa, eres un idiota" }, { mensaje: "Santa, visita www.ejemplo.com" }, { nombre: "Puta" }, { ciudad: "Mierda" }]) {
+    dice({ tipo: "carta", carta: datos.mensaje ?? "Me gusta pintar.", ciudad: datos.ciudad ?? "Villa", respuesta: "¡Aprobada!" });
+    r = await enviar(datos);
+    assert.ok(r.rechazada && !r.guardada && !r.luz && r.guardadas.length === 0, JSON.stringify(datos));
+    assert.match(r.respuesta, /a un lado.*buenos deseos/s);
+  }
+  for (const respuesta of ["Eres un idiota, Ana.", "Ana, entra en www.ejemplo.com"]) {
+    dice({ tipo: "carta", carta: "Me gusta pintar.", ciudad: "Villa", respuesta });
+    r = await enviar({});
+    assert.ok(r.guardada && !/idiota|www/.test(r.respuesta) && r.respuesta.includes("Santa Claus"));
+    dice({ tipo: "ajena", carta: "", ciudad: "Villa", respuesta });
+    r = await enviar({});
+    assert.ok(r.rechazada && /cosquillas/.test(r.respuesta));
+  }
+  // El contexto lo sigue decidiendo la IA: "Rob" es un nombre
+  dice({ tipo: "carta", carta: "Me gusta pintar.", ciudad: "Villa", respuesta: "¡Hola, Rob!" });
+  r = await enviar({ nombre: "Rob" });
+  assert.ok(r.guardada && r.respuesta === "¡Hola, Rob!");
   cuerpo = { promptFeedback: { blockReason: "PROHIBITED_CONTENT" } };
   r = await enviar({});
   assert.ok(r.rechazada && r.guardadas.length === 0);

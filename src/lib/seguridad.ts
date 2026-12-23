@@ -52,13 +52,19 @@ const PALABRAS_OFENSIVAS = new RegExp(`\\b(${OFENSIVAS.map(normalizar).join("|")
 
 const PETICIONES_INAPROPIADAS = /\b(robar|robo|asaltar|matar|asesinar|arma|armas|pistola|bomba|droga|drogas|hackear|estafar|secuestrar|violencia|suicidio|steal|rob|kill|murder|weapon|gun|bomb|drugs|hack|scam)\b/i;
 
-/** Devuelve el motivo de rechazo o null si el texto es apto para guardar. */
-export function moderar(...textos: string[]): string | null {
+/** Enlaces y groserías: nunca se publican, aunque la IA apruebe la carta. */
+export function vetar(...textos: string[]): string | null {
   const todo = textos.join(" ");
   if (ENLACE.test(todo)) return "Las cartas a Santa no pueden incluir enlaces ni direcciones web.";
-  const normalizado = normalizar(todo);
-  if (PALABRAS_OFENSIVAS.test(normalizado)) return "Tu carta tiene palabras que no son amables. ¡Santa prefiere los mensajes bonitos!";
-  if (PETICIONES_INAPROPIADAS.test(normalizado)) return "Santa solo puede responder deseos amables y positivos.";
+  if (PALABRAS_OFENSIVAS.test(normalizar(todo))) return "Tu carta tiene palabras que no son amables. ¡Santa prefiere los mensajes bonitos!";
+  return null;
+}
+
+/** Filtro completo sin IA: motivo de rechazo o null si el texto es apto para guardar. */
+export function moderar(...textos: string[]): string | null {
+  const veto = vetar(...textos);
+  if (veto) return veto;
+  if (PETICIONES_INAPROPIADAS.test(normalizar(textos.join(" ")))) return "Santa solo puede responder deseos amables y positivos.";
   return null;
 }
 
