@@ -8,20 +8,43 @@ const KEY = "aviso-cookies-v1";
 export function AvisoCookies() {
   const { locale } = useLanguage();
   const en = locale === "en-US";
-  const [visible, setVisible] = useState(false);
+  const [estado, setEstado] = useState<"pendiente" | "aviso" | "galleta" | "oculto">("pendiente");
   const [details, setDetails] = useState(false);
 
   useEffect(() => {
-    try { setVisible(localStorage.getItem(KEY) !== "aceptado"); }
-    catch { setVisible(true); }
+    try {
+      if (localStorage.getItem(KEY) === "aceptado") {
+        setEstado("oculto");
+        return;
+      }
+    } catch {}
+    const mostrar = window.setTimeout(() => setEstado("aviso"), 1000);
+    return () => window.clearTimeout(mostrar);
   }, []);
+
+  useEffect(() => {
+    if (estado !== "aviso" || details) return;
+    const reducir = window.setTimeout(() => setEstado("galleta"), 5000);
+    return () => window.clearTimeout(reducir);
+  }, [estado, details]);
 
   function aceptar() {
     try { localStorage.setItem(KEY, "aceptado"); } catch {}
-    setVisible(false);
+    setEstado("oculto");
   }
 
-  if (!visible) return null;
+  if (estado === "pendiente" || estado === "oculto") return null;
+  if (estado === "galleta") {
+    return (
+      <button
+        type="button"
+        onClick={() => setEstado("aviso")}
+        aria-label={en ? "Open cookie notice" : "Abrir aviso de cookies"}
+        title={en ? "Cookie settings" : "Aviso de cookies"}
+        className="cookie-attention fixed bottom-3 left-3 z-[100] grid size-12 place-items-center rounded-full border border-[#d8c9aa] bg-[#fffdf8] text-xl shadow-[0_8px_24px_-8px_rgba(25,20,12,.5)] transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27553c] [margin-bottom:env(safe-area-inset-bottom)]"
+      >🍪</button>
+    );
+  }
   return (
     <aside aria-label={en ? "Cookie notice" : "Aviso de cookies"} className="fixed inset-x-1.5 bottom-1.5 z-[100] mx-auto max-h-[min(65dvh,24rem)] w-auto max-w-[30rem] overflow-y-auto rounded-xl border border-[#d8c9aa] bg-[#fffdf8] text-[#2b1d12] shadow-[0_12px_36px_-14px_rgba(25,20,12,.5)] [padding-bottom:max(.25rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-4 sm:max-h-[min(70vh,24rem)]">
       <div className="h-0.5 rounded-t-xl bg-gradient-to-r from-[#8b1e24] via-[#c59b27] to-[#27553c]" />

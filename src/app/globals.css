@@ -119,6 +119,19 @@ body {
     linear-gradient(180deg, #fffdf9 0%, #faf5eb 100%);
 }
 
+@keyframes cookie-attention {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .55; transform: scale(1.08); }
+}
+
+.cookie-attention {
+  animation: cookie-attention 1.15s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cookie-attention { animation: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .snowflake,
   .animate-fade-slide-up,
