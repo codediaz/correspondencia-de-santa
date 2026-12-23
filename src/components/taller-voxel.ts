@@ -43,12 +43,18 @@ export function crearRecursosTaller() {
 
 /** `alListo` se llama una sola vez, tras dibujar el primer fotograma (equivalente al onCreated de un Canvas 3D). */
 export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crearRecursosTaller>, alListo?: () => void, locale: Locale = "es", recordarBlacky?: () => void) {
-  const renderer = crearRenderVoxel(false, false);
+  // Letreros con texto: cada uno sabe redibujarse al cambiar de idioma.
+  const rotulos: ((idioma: Locale) => void)[] = [];
+  function rotular(textura: T.Texture, dibujar: (idioma: Locale) => void) {
+    dibujar(locale);
+    rotulos.push(idioma => { dibujar(idioma); textura.needsUpdate = true; });
+  }
+  const renderer = crearRenderVoxel();
   const escena = new T.Scene();
   const fondo = new T.Color(), niebla = new T.Fog(0, 38, 115);
   escena.background = fondo;
   escena.fog = niebla;
-  const camara = new T.PerspectiveCamera(43, 1, .1, 130);
+  const camara = new T.PerspectiveCamera(43, 1, .2, 130);
   const { cubo, materialDe } = recursos;
   const extras: (T.Material | T.BufferGeometry | T.Texture)[] = [];
   const mallasInstanciadas: T.InstancedMesh[] = [];
@@ -747,12 +753,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(casita, 0, 2.25 + k * .3, 0, 3.4 - k * .82, .3, 2.7, k % 2 ? "#9b2f35" : "#b8323d");
     bloque(casita, 0, 2.42 + k * .3, 0, 3.3 - k * .82, .08, 2.75, "#f4f9ff");
   }
-  bloque(casita, 0, .6, 1.22, .7, 1.2, .06, "#4a2a1c");
+  bloque(casita, 0, .6, 1.224, .7, 1.2, .06, "#4a2a1c");
   bloque(casita, .2, .62, 1.26, .07, .07, .04, oro);
   for (const x of [-.95, .95]) {
     bloque(casita, x, 1.25, 1.22, .55, .5, .05, "#ffd77a", true);
     bloque(casita, x, 1.25, 1.25, .6, .05, .03, "#5f3826");
-    bloque(casita, x, 1.25, 1.25, .05, .55, .03, "#5f3826");
+    bloque(casita, x, 1.25, 1.254, .05, .55, .03, "#5f3826");
   }
   bloque(casita, .9, 3.2, -.4, .4, .9, .4, "#6b4a3a");
   const luzCasita = luzExterior("#ffc56e", 7, 7);
@@ -832,7 +838,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       for (const lado of [-1, 1]) {
         const x = lado * (ancho / 2 - (k + .5) * px), y = base + (k + .5) * py;
         bloque(padre, x, y, 0, px, py, fondo, k % 2 ? teja : "#3f2716");
-        bloque(padre, x, y + py / 2 + .07, 0, px, .14 + (k % 3) * .04, fondo + .1, k % 2 ? "#f4f9ff" : "#eaf2fb");
+        bloque(padre, x, y + py / 2 + .07, 0, px + .006, .14 + (k % 3) * .04, fondo + .1, k % 2 ? "#f4f9ff" : "#eaf2fb");
       }
       for (const z of [fondo / 2 - .12, -fondo / 2 + .12]) {
         bloque(padre, 0, base + (k + .5) * py, z, 2 * (ancho / 2 - (k + 1) * px) + .02, py, .12, "#6b4530");
@@ -876,7 +882,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(g, -.45, .62, 1.36, .06, .06, .04, oro);
     bloque(g, .75, 1.25, 1.32, .7, .6, .05, "#ffd77a", true);
     bloque(g, .75, 1.25, 1.35, .75, .05, .03, "#4a2e1b");
-    bloque(g, .75, 1.25, 1.35, .05, .65, .03, "#4a2e1b");
+    bloque(g, .75, 1.25, 1.354, .05, .65, .03, "#4a2e1b");
     bloque(g, 1.62, 1.25, 0, .05, .6, .7, "#ffd77a", true);
     bloque(g, .75, .9, 1.42, .8, .1, .18, "#f4f9ff");
     chimeneaConHumo(g, -.9, 3.3, -.5);
@@ -943,15 +949,16 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     // Rótulo del Expreso Polar colgado del frente del techo
     const lienzoEstacion = document.createElement("canvas");
     lienzoEstacion.width = 512; lienzoEstacion.height = 112;
-    const c2 = lienzoEstacion.getContext("2d");
-    if (c2) {
+    const texEstacion = texturaPixel(lienzoEstacion);
+    rotular(texEstacion, idioma => {
+      const c2 = lienzoEstacion.getContext("2d");
+      if (!c2) return;
       c2.fillStyle = "#2b1d12"; c2.fillRect(0, 0, 512, 112);
       c2.strokeStyle = "#e5c17b"; c2.lineWidth = 6; c2.strokeRect(8, 8, 496, 96);
       c2.fillStyle = "#ffe8b0"; c2.textAlign = "center"; c2.textBaseline = "middle";
       c2.font = "700 52px Georgia, serif";
-      c2.fillText(translate(locale, "EXPRESO POLAR"), 256, 58);
-    }
-    const texEstacion = texturaPixel(lienzoEstacion);
+      c2.fillText(translate(idioma, "EXPRESO POLAR"), 256, 58);
+    });
     texEstacion.colorSpace = T.SRGBColorSpace;
     const matRotuloEstacion = new T.MeshBasicMaterial({ map: texEstacion });
     extras.push(texEstacion, matRotuloEstacion);
@@ -1822,7 +1829,6 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(rotulo, 0, 3.94, 0, .3, .1, .3, nevado);
   const flechasRotulo: [string, number, number][] = [["Taller de Santa", 3.45, 1], ["Expreso Polar", 2.9, -1], ["Establo", 2.35, 1]];
   for (const [etiqueta, y, sentido] of flechasRotulo) {
-    const texto = translate(locale, etiqueta);
     const flecha = grupo(rotulo, 0, y, .14);
     flecha.scale.x = sentido;
     bloque(flecha, 1.02, 0, 0, 1.9, .4, .08, "#a26a3e");
@@ -1831,16 +1837,18 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(flecha, 1.02, .22, 0, 1.94, .06, .12, nevado);
     const lienzoFlecha = document.createElement("canvas");
     lienzoFlecha.width = 512; lienzoFlecha.height = 104;
-    const c2 = lienzoFlecha.getContext("2d");
-    if (c2) {
+    const tex = texturaPixel(lienzoFlecha);
+    rotular(tex, idioma => {
+      const c2 = lienzoFlecha.getContext("2d");
+      if (!c2) return;
+      const texto = translate(idioma, etiqueta);
       c2.fillStyle = "#a26a3e"; c2.fillRect(0, 0, 512, 104);
       c2.fillStyle = "#fff3d6"; c2.textAlign = "center"; c2.textBaseline = "middle";
       let tam = 58;
       do c2.font = `700 ${tam}px Georgia, serif`;
       while (c2.measureText(texto).width > 470 && (tam -= 2) > 24);
       c2.fillText(texto, 256, 55);
-    }
-    const tex = texturaPixel(lienzoFlecha);
+    });
     tex.colorSpace = T.SRGBColorSpace;
     const mat = new T.MeshBasicMaterial({ map: tex });
     extras.push(tex, mat);
@@ -2860,8 +2868,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     if (muestras < 15 || (muestras < 120 && acumulado / muestras <= 36)) return;
     const media = acumulado / muestras;
     muestras = acumulado = 0;
-    const siguiente = media > 36 ? Math.max(.75, escala - .25)
-      : media < 18 ? Math.min(1.5, window.devicePixelRatio || 1, escala + .1) : escala;
+    const siguiente = media > 36 ? Math.max(1, escala - .25)
+      : media < 18 ? Math.min(2, Math.max(1, window.devicePixelRatio || 1), escala + .1) : escala;
     if (siguiente !== escala) {
       ultimoAjuste = ahora;
       escala = siguiente;
@@ -3446,6 +3454,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   window.addEventListener("medianoche-aldea", alMedianoche);
 
   return {
+    /** Redibuja los rótulos en otro idioma sin tocar el resto: nadie pierde su sitio en la escena. */
+    traducir(idioma: Locale) { rotulos.forEach(pintar => pintar(idioma)); programar(); },
     finalizar() { omitirEntrega(); entregada = true; programar(); },
     entregar() {
       if (document.hidden || !renderer.domElement.isConnected) return Promise.resolve();

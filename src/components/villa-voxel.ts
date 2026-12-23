@@ -5,7 +5,7 @@ import { crearRenderVoxel, ajustarRenderVoxel } from "./materiales-voxel";
 export function montarVilla(host: HTMLElement) {
   const render = crearRenderVoxel(true);
   const escena = new T.Scene();
-  const camara = new T.OrthographicCamera(-10, 10, 10, -10, .1, 160);
+  const camara = new T.OrthographicCamera(-10, 10, 10, -10, .2, 65);
   const cubo = new T.BoxGeometry();
   const materiales = new Map<string, T.MeshLambertMaterial>();
   const piezas = new Map<string, T.Matrix4[]>();
@@ -48,7 +48,7 @@ export function montarVilla(host: HTMLElement) {
       bloque(-4,.2+i*.48,-1.35,.45,.47,5.5,c);
     }
     bloque(0,4,-4,8.5,.28,.74,nieve);
-    bloque(-4,4,-1.35,.73,.28,5.8,nieve);
+    bloque(-4,4.004,-1.35,.73,.28,5.8,nieve);
     for(let i=0;i<9;i++) bloque(-3.5+i*.87,3.52+Math.abs(i-4)*.08,-3.67,.19,.25,.18,[oro,rojo,"#82cbaa"][i%3]);
     if(correo) {
       for(let i=0;i<4;i++) for(let j=0;j<3;j++){

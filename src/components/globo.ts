@@ -11,7 +11,7 @@ const rad = Math.PI / 180;
 type Estado = { actual: Luz; pausa: boolean; oculta: boolean; destello: () => void };
 
 export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => Estado, alListo: () => void) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, stencil: true });
+  const renderer = new T.WebGLRenderer({ canvas, powerPreference: "high-performance", antialias: true, stencil: true });
   renderer.autoClear = false;
   const fondo = new T.Scene(), escena = new T.Scene();
   const cam = new T.OrthographicCamera(-5, 5, 5, -5, .1, 120);
@@ -77,7 +77,7 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     const curva = new T.CatmullRomCurve3(Array.from({ length: 41 }, (_, k) => {
       const f = k / 40, elevacion = Math.sin(Math.PI * f);
       return punto(lat + (90 - lat) * f, lng + (i % 2 ? 1 : -1) * 20 * elevacion,
-        2.09 + (.36 + i % 4 * .085) * elevacion);
+        2.094 + (.36 + i % 4 * .085) * elevacion);
     }));
     const arco = new T.Mesh(new T.TubeGeometry(curva, 48, .0035, 4, false),
       new T.MeshBasicMaterial({ color: 0xffce66, transparent: true, depthWrite: false }));
@@ -164,7 +164,7 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
   }
   repartir(cartas);
   const polo = brillo();
-  polo.position.set(0, 2.095, 0);
+  polo.position.set(0, 2.099, 0);
   trasLaTierra(mundo);
   let alturaOrigen = .8;
   // Entrada: el globo sube al encuadre y Santa asoma tras el horizonte.
@@ -173,7 +173,7 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
   function ajustar() {
     const w = canvas.clientWidth, h = Math.max(1, canvas.clientHeight), ratio = w / h;
     ajustarRenderVoxel(renderer, canvas, Math.min(devicePixelRatio, 2));
-    cam.left = -5 * ratio; cam.right = 5 * ratio; cam.updateProjectionMatrix();
+    cam.left = -5 * ratio; cam.right = 5 * ratio;
     const vertical = ratio <= 1.15;
     const cima = vertical ? 1.4 : -.18;
 
@@ -181,6 +181,11 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     // Reservar espacio bajo el punto para la tarjeta vertical y el pulso.
     alturaOrigen = Math.max(.69, 1 - (vertical ? 1.65 : 2.4) / radio);
     globo.scale.setScalar(radio / 2.065);
+    const alcance = Math.max(15, radio * 1.6);
+    cam.position.z = alcance + 1;
+    cam.near = .2;
+    cam.far = cam.position.z + alcance;
+    cam.updateProjectionMatrix();
     alturaGlobo = cima - radio;
     const tam = Math.min((4.48 - cima) / 1.235, ratio * (vertical ? 7.1 : 2.52));
     pivote.scale.setScalar(tam);

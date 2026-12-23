@@ -21,7 +21,7 @@ export function modeloSobre() {
   bloque(0, 0, 0, .89, .58, .21, 0xffedc7);
   for (const lado of [-1, 1]) {
     for (let fila = 0; fila < 4; fila++) {
-      bloque(0, .248 - fila * .072, lado * .12, .87 - fila * .19, .075, .041, 0xfff6db);
+      bloque(0, .248 - fila * .072, lado * (.12 + fila * .002), .87 - fila * .19, .075, .041, 0xfff6db);
       for (const signo of [-1, 1]) {
         bloque(signo * (.403 - fila * .095), .19 - fila * .072, lado * .117, .094, .05, .021, 0xbc8053);
       }

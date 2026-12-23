@@ -18,14 +18,14 @@ function observarPantalla(cambio: () => void) {
 }
 
 function montarGlobo(canvas: HTMLCanvasElement) {
-  const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  const renderer = new T.WebGLRenderer({ canvas, powerPreference: "high-performance", alpha: true, antialias: true });
   const ajustar = () => ajustarRenderVoxel(renderer, canvas);
   const medidas = new ResizeObserver(ajustar);
   medidas.observe(canvas);
   ajustar();
   const reducir = matchMedia("(prefers-reduced-motion: reduce)");
   const escena = new T.Scene();
-  const camara = new T.OrthographicCamera(-2.8, 2.8, 2.8, -2.8, .1, 30);
+  const camara = new T.OrthographicCamera(-2.8, 2.8, 2.8, -2.8, .2, 14);
   camara.position.z = 10;
   const inclinacion = new T.Group(), mundo = new T.Group();
   const sol = new T.DirectionalLight(0xfff4d3, 2.4);
@@ -79,7 +79,7 @@ function montarGlobo(canvas: HTMLCanvasElement) {
     const { lat, lng } = destino;
     giro = -lng * rad;
     altura = Math.max(.04, (lat * .62 + 10) * rad);
-    origen.position.copy(punto(lat, lng, 2.13));
+    origen.position.copy(punto(lat, lng, 2.134));
     const ruta = new T.CatmullRomCurve3(Array.from({ length: 41 }, (_, i) => {
       const f = i / 40, curva = Math.sin(Math.PI * f);
       return punto(lat + (90 - lat) * f, lng + 22 * curva, 2.14 + .45 * curva);

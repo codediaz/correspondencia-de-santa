@@ -1,7 +1,7 @@
 import * as T from "three";
 
-export function crearRenderVoxel(alpha = false, antialias = true) {
-  const renderer = new T.WebGLRenderer({ antialias, alpha });
+export function crearRenderVoxel(alpha = false) {
+  const renderer = new T.WebGLRenderer({ antialias: true, alpha, powerPreference: "high-performance" });
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   return renderer;
@@ -10,7 +10,7 @@ export function crearRenderVoxel(alpha = false, antialias = true) {
 export function ajustarRenderVoxel(renderer: T.WebGLRenderer, host: HTMLElement, escala?: number) {
   const ancho = Math.max(1, host.clientWidth), alto = Math.max(1, host.clientHeight);
   const ratio = escala === undefined ? T.MathUtils.clamp(window.devicePixelRatio || 1, 1, 2)
-    : Math.min(escala, Math.sqrt(1800000 / (ancho * alto)));
+    : T.MathUtils.clamp(Math.min(escala, Math.sqrt(1800000 / (ancho * alto))), 1, 2);
   if (renderer.domElement.width === Math.floor(ancho * ratio) &&
       renderer.domElement.height === Math.floor(alto * ratio)) return;
   renderer.setDrawingBufferSize(ancho, alto, ratio);

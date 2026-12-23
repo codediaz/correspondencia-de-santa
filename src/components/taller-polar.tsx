@@ -23,7 +23,8 @@ export function TallerPolar({ ref, puedeRecordar }: { ref: Ref<TallerPolarHandle
   const [foto, setFoto] = useState<"pendiente" | "lista" | "ausente">("pendiente");
   const host = useRef<HTMLDivElement>(null);
   const taller = useRef<ReturnType<typeof import("./taller-voxel").montarTaller>>(null);
-  // Carga diferida de Three.js. La geometría y la paleta sobreviven al cambio de idioma.
+  // Carga diferida de Three.js. El cambio de idioma no vuelve a montar la escena: solo redibuja sus rótulos.
+  const idioma = useRef(locale);
   const recursos = useMemo(() => reservaDeRecursos(), []);
   // La pantalla de carga se desvanece en cuanto la escena 3D dibuja su primer fotograma.
   const [lista, setLista] = useState(false);
@@ -41,7 +42,7 @@ export function TallerPolar({ ref, puedeRecordar }: { ref: Ref<TallerPolarHandle
     // Respaldo: si algo tarda demasiado, no dejamos la pantalla de carga para siempre.
     const respaldo = setTimeout(marcarLista, 15000);
     moduloTaller?.then(({ montarTaller, crearRecursosTaller }) => {
-      if (activo) taller.current = montarTaller(node, recursos.obtener(crearRecursosTaller), marcarLista, locale, () => {
+      if (activo) taller.current = montarTaller(node, recursos.obtener(crearRecursosTaller), marcarLista, idioma.current, () => {
         postal.current?.showModal();
       });
     }).catch(() => {
@@ -54,7 +55,12 @@ export function TallerPolar({ ref, puedeRecordar }: { ref: Ref<TallerPolarHandle
       taller.current?.limpiar();
       taller.current = null;
     };
-  }, [locale, recursos]);
+  }, [recursos]);
+  useEffect(() => {
+    if (idioma.current === locale) return;
+    idioma.current = locale;
+    taller.current?.traducir(locale);
+  }, [locale]);
 
   useEffect(() => () => recursos.liberar(), [recursos]);
 
