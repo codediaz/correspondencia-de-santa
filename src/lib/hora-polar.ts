@@ -95,6 +95,13 @@ export function msHastaNavidad(ahora: Date): number {
   return meta.getTime() - ahora.getTime();
 }
 
+/** Margen tras las 00:00 del 25 en que quien abre la página todavía ve pasar el trineo. */
+export const LLEGADA_TARDIA_MS = 5 * 60_000;
+export function recienPasadaMedianoche(ahora: Date): boolean {
+  const pasado = ahora.getTime() - new Date(ahora.getFullYear(), 11, 25).getTime();
+  return pasado >= 0 && pasado < LLEGADA_TARDIA_MS;
+}
+
 /** Tiempo hasta las 00:00 locales del próximo 25 de diciembre, o `null` durante ese mismo día. */
 export function cuentaNavidad(ahora: Date): Cuenta | null {
   if (ahora.getMonth() === 11 && ahora.getDate() === 25) return null;

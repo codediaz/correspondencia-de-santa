@@ -30,7 +30,7 @@ import { ajustarEfectos, fundirMaestro, burbujaChocolate, campanadaReloj, repiqu
 
 import { CartelTorre, CuentaRegresiva, type EstadoTorre } from "@/components/cuenta-regresiva";
 import { prepararTelon, TelonNavidad, type FaseTelon } from "@/components/telon-navidad";
-import { ahoraLocal, duracionDePrueba, franjaLocal, msHastaNavidad, relojRetenido } from "@/lib/hora-polar";
+import { ahoraLocal, duracionDePrueba, franjaLocal, msHastaNavidad, recienPasadaMedianoche, relojRetenido } from "@/lib/hora-polar";
 import { Autocompletar } from "@/components/autocompletar";
 const GloboOrigen = dynamic(() => import("@/components/globo-origen"), { ssr: false });
 const cargarNavidad = () => import("@/components/navidad");
@@ -47,6 +47,14 @@ const REPIQUE_APLAZADO_MS = 4000;
 const CIERRE_MS = 1450, TRINEO_MS = 4700, SEGURIDAD_MS = 2000, APERTURA_MS = 1650, FUNDIDO_MS = 600;
 /** Tiempo que el trineo se queda volando antes de descubrir la pantalla de Navidad. */
 const TRINEO_SEGUNDOS = 60;
+/** Vuelo corto para quien abre la página recién pasada la medianoche. */
+const TRINEO_TARDIO_SEGUNDOS = 20;
+/** Lo máximo que se espera a que el trineo esté pintado antes de empezar ese vuelo. */
+const ESPERA_TRINEO_MS = 8000;
+/** En esta sesión ya pasó el trineo: al recargar se va directo a la escena de Navidad. */
+const CLAVE_TRINEO = "trineo-visto";
+const trineoVisto = () => { try { return sessionStorage.getItem(CLAVE_TRINEO) === "1"; } catch { return false; } };
+const anotarTrineo = () => { try { sessionStorage.setItem(CLAVE_TRINEO, "1"); } catch {} };
 /** Santa lee la carta en su sillón antes de que suenen las campanas aplazadas. */
 const LECTURA_SANTA_MS = 3200;
 const pruebaNavidad = () => new URLSearchParams(location.search).get("navidad")==="1";
@@ -203,8 +211,37 @@ export default function Home() {
   const celebrando=useRef(false);
   const inicioTelon=useRef(0);
   useEffect(()=>{
-    let timer=0, vispera=false;
+    let timer=0, vispera=false, recienAbierta=true, desmontado=false;
     let actos:number[]=[];
+    /** Cierra el telón y, con la aldea ya cubierta, la desmonta y prepara la escena de Navidad. */
+    const despegar=()=>{
+      anotarTrineo();
+      inicioTelon.current=performance.now();
+      setTelon("cierra");
+      actos.push(window.setTimeout(()=>{
+        window.dispatchEvent(new CustomEvent("sonido-aldea",{detail:"trineo-despega"}));
+        celebrando.current=false;
+        setTorre("");
+        actualizar();
+      },CIERRE_MS));
+    };
+    /** Quien llega recién pasada la medianoche no oye las campanadas, pero sí ve pasar el trineo. */
+    const recibirTarde=()=>{
+      celebrando.current=true;
+      void cargarNavidad();
+      setFotoMs(CIERRE_MS+TRINEO_TARDIO_SEGUNDOS*1000);
+      // El vuelo empieza con el trineo ya pintado, para que en un móvil lento no se pierda parte.
+      let listo=false;
+      const empezar=()=>{
+        if(listo || desmontado) return;
+        listo=true;
+        // Si entretanto se puso a escribir o a leer, la celebración espera a que vuelva a la aldea.
+        if(ocupado.current){ celebrando.current=false; aplazada.current=true; return; }
+        despegar();
+      };
+      actos.push(window.setTimeout(empezar,ESPERA_TRINEO_MS));
+      prepararTelon(true).then(empezar,empezar);
+    };
     /** `falta`: milisegundos hasta la última campanada, que da paso al telón. */
     const celebrar=(falta:number)=>{
       celebrando.current=true;
@@ -220,20 +257,15 @@ export default function Home() {
       window.dispatchEvent(new CustomEvent("medianoche-aldea",{detail:repique}));
       actos=[window.setTimeout(()=>{
         if(matchMedia("(prefers-reduced-motion: reduce)").matches){setTelon("cruza");return;}
-        inicioTelon.current=performance.now();
-        setTelon("cierra");
-        // Con la aldea ya cubierta se desmonta y se prepara la escena de Navidad.
-        actos.push(window.setTimeout(()=>{
-          window.dispatchEvent(new CustomEvent("sonido-aldea",{detail:"trineo-despega"}));
-          celebrando.current=false;
-          setTorre("");
-          actualizar();
-        },CIERRE_MS));
+        despegar();
       },falta)];
     };
     const actualizar=()=>{
       if(celebrando.current || relojRetenido()) return;
-      const es25=esDia25(), visible=document.visibilityState==="visible";
+      const es25=esDia25(), visible=document.visibilityState==="visible", alAbrir=recienAbierta;
+      recienAbierta=false;
+      if(alAbrir && visible && recienPasadaMedianoche(ahoraLocal()) && !pruebaNavidad() && !trineoVisto()
+        && !matchMedia("(prefers-reduced-motion: reduce)").matches){ recibirTarde(); return; }
       if(es25 && vispera && !pruebaNavidad() && (visible || ocupado.current)) aplazada.current=true;
       vispera=!es25;
       if(!es25) aplazada.current=false;
@@ -252,6 +284,7 @@ export default function Home() {
     timer=window.setTimeout(latir,1000);
     window.addEventListener("popstate", actualizar);
     return ()=>{
+      desmontado=true;
       cancelAnimationFrame(frame);
       clearTimeout(timer);
       actos.forEach(clearTimeout);
