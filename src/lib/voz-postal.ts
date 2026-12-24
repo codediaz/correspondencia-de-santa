@@ -1,3 +1,4 @@
+import { conPlazo } from "./plazo";
 import type { Locale } from "./locale";
 import type { CartaRecord } from "./santa";
 
@@ -86,7 +87,7 @@ export function prepararVoz(locale: Locale, estado: (valor: EstadoVoz) => void, 
           const res = await fetch("/api/carta/voz", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: postal.id }),
-            signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(16000)]),
+            signal: conPlazo(ctrl.signal, 16000),
           });
           if (!res.ok) throw new Error("Audio no disponible");
           buffer = await audio.decodeAudioData(await res.arrayBuffer());

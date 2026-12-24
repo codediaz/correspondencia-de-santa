@@ -22,6 +22,7 @@ import { cx } from "@/utils/cx";
 import { FichaCarta } from "@/components/ficha-carta";
 import { prepararVoz, type EstadoVoz, type CacheVoz } from "@/lib/voz-postal";
 import { pulirCarta, pulirNombre } from "@/lib/redaccion";
+import { conPlazo } from "@/lib/plazo";
 import { responderSinIA } from "@/lib/respaldo";
 import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
@@ -584,7 +585,7 @@ export default function Home() {
       const res = await fetch("/api/ubicacion", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lat: Number(coords.latitude.toFixed(2)), lon: Number(coords.longitude.toFixed(2)) }),
-        signal: AbortSignal.any([control.signal, AbortSignal.timeout(10000)]),
+        signal: conPlazo(control.signal, 10000),
       });
       if (!res.ok) throw new Error("Ciudad no encontrada");
       const datos = (await res.json()) as { ciudad: string; pais: string };

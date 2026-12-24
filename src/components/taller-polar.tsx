@@ -28,6 +28,8 @@ export function TallerPolar({ ref, puedeRecordar }: { ref: Ref<TallerPolarHandle
   const recursos = useMemo(() => reservaDeRecursos(), []);
   // La pantalla de carga se desvanece en cuanto la escena 3D dibuja su primer fotograma.
   const [lista, setLista] = useState(false);
+  // Los móviles pueden retirar la memoria gráfica en segundo plano: la aldea se vuelve a montar, con un tope de intentos.
+  const [montaje, setMontaje] = useState(0);
 
   useImperativeHandle(ref, () => ({
     finalizar: () => taller.current?.finalizar(),
@@ -49,13 +51,28 @@ export function TallerPolar({ ref, puedeRecordar }: { ref: Ref<TallerPolarHandle
       // La carta y la postal siguen disponibles si WebGL no se puede iniciar.
       marcarLista();
     });
+    let reintento: ReturnType<typeof setTimeout> | undefined;
+    const remontar = () => {
+      if (document.hidden) return;
+      document.removeEventListener("visibilitychange", remontar);
+      reintento = setTimeout(() => setMontaje(n => n + 1), 600);
+    };
+    const alPerder = () => {
+      if (montaje >= 4) return;
+      document.addEventListener("visibilitychange", remontar);
+      remontar();
+    };
+    node.addEventListener("webglcontextlost", alPerder, { capture: true });
     return () => {
       activo = false;
       clearTimeout(respaldo);
+      clearTimeout(reintento);
+      document.removeEventListener("visibilitychange", remontar);
+      node.removeEventListener("webglcontextlost", alPerder, { capture: true });
       taller.current?.limpiar();
       taller.current = null;
     };
-  }, [recursos]);
+  }, [recursos, montaje]);
   useEffect(() => {
     if (idioma.current === locale) return;
     idioma.current = locale;

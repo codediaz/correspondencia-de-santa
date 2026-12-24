@@ -64,3 +64,15 @@ test("el globo dibuja 40 rutas como máximo e incluye la carta en pantalla", () 
   assert.ok(rutas.includes(lista[70]));
   assert.deepEqual(paraDibujar(lista, lista[3]), lista.slice(0, 40));
 });
+
+test("conPlazo se cancela con su origen o al vencer", async () => {
+  const { conPlazo } = await import("../src/lib/plazo.ts");
+  const origen = new AbortController(), señal = conPlazo(origen.signal, 5000);
+  assert.equal(señal.aborted, false);
+  origen.abort();
+  assert.equal(señal.aborted, true);
+  assert.equal(conPlazo(AbortSignal.abort(), 5000).aborted, true);
+  const corta = conPlazo(new AbortController().signal, 5);
+  await new Promise(r => corta.addEventListener("abort", r));
+  assert.equal(corta.reason.name, "TimeoutError");
+});
