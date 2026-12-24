@@ -1253,7 +1253,43 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
   }
   const luzEstacion = luzExterior("#ffc979", 7, 10);
-  luzEstacion.position.set(0, 3, 2);
+  // Los dos faroles comparten el foco del andén, desplazado hacia el personal.
+  luzEstacion.position.set(1.12, 2.85, 2.65);
+  for (const z of [-.5, 5.25]) {
+    bloque(estacion, 1.2, 3.33, z, .05, .29, .05, bronce);
+    bloque(estacion, 1.2, 3.02, z, .28, .34, .28, "#ffd77a", true);
+    for (const y of [2.83, 3.21]) bloque(estacion, 1.2, y, z, .36, .06, .36, bronce);
+    bloque(estacion, 1.2, 2.76, z, .1, .1, .1, oro);
+  }
+  // Señal de salida en el extremo descubierto, dentro del borde del andén.
+  bloque(estacion, 1.08, 1.69, -4.45, .12, 2.3, .12, bronce);
+  bloque(estacion, 1.08, 2.78, -4.45, .32, .85, .46, "#202835");
+  for (const y of [2.6, 2.96]) {
+    bloque(estacion, 1.25, y, -4.45, .05, .24, .24, "#475153");
+    bloque(estacion, 1.32, y + .14, -4.45, .21, .04, .32, bronce);
+  }
+  const ambar = materialDe("#ffbc53", true), verdeVia = materialDe("#63e5a1", true);
+  const senalSalida = bloqueMovil(estacion, 1.29, 2.96, -4.45, .04, .19, .19, "#ffbc53", true);
+
+  // Carrito postal de nogal, bajo el segundo farol. Piezas en el lote rígido del andén.
+  bloque(estacion, .79, .89, 4.55, .79, .13, 1.65, "#824332");
+  bloque(estacion, 1.19, .89, 4.55, .03, .05, 1.65, oro);
+  for (const x of [.49, 1.09]) {
+    bloque(estacion, x, 1.2, 5.31, .065, .64, .065, bronce);
+    for (const z of [4, 5.1]) {
+      bloque(estacion, x, .7, z, .1, .3, .3, bronce);
+      bloque(estacion, x, .7, z, .13, .12, .12, oro);
+    }
+  }
+  bloque(estacion, .79, 1.51, 5.31, .68, .08, .08, "#995933");
+  for (const [z, tela] of [[4.16, "#dfba83"], [4.89, "#efd6a5"]] as const) {
+    bloque(estacion, .79, 1.23, z, .61, .56, .62, tela);
+    bloque(estacion, .79, 1.56, z, .43, .14, .44, tela);
+    bloque(estacion, .79, 1.67, z, .28, .09, .29, rojo);
+    bloque(estacion, .79, 1.77, z, .37, .12, .35, tela);
+    bloque(estacion, 1.11, 1.32, z, .04, .21, .33, crema);
+    bloque(estacion, 1.14, 1.31, z, .04, .11, .11, "#ab2432").rotation.x = .785;
+  }
   estacion.add(luzEstacion);
   // Bancos, maletas y regalos apilados en el extremo visible del andén
   for (const z of [6.2, -1.2]) {
@@ -1284,6 +1320,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(jefeEstacion.cabeza, 0, .8, 0, .78, .14, .72, "#1c2f4f");
   bloque(jefeEstacion.cabeza, 0, .9, 0, .62, .12, .6, "#2c4a7a");
   bloque(jefeEstacion.cabeza, 0, .82, .37, .3, .07, .03, oro);
+  const horario = jefeEstacion.brazos[0];
+  bloque(horario, 0, -.76, .08, .36, .39, .045, "#76432e");
+  bloque(horario, 0, -.76, .11, .3, .33, .022, crema);
+  for (const y of [-.85, -.76, -.67]) bloque(horario, 0, y, .128, .22, .024, .012, "#405475");
   jefeEstacion.brazos[1].rotation.x = -.85;
   const farolJefe = grupo(jefeEstacion.mano, 0, -.22, .12);
   bloque(farolJefe, 0, .2, 0, .04, .16, .04, "#2b2a2e");
@@ -1428,7 +1468,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       (g) => cabus(g, "#d42f3b", "#e8eef7"),
     ]),
   ];
-  const vaporExpreso = Array.from({ length: 12 }, () => bloqueMovil(escena, 0, -50, 0, .4, .4, .4, "#f4f6fb"));
+  const vaporExpreso = particulas(escena, 9, "#f4f6fb");
+  vaporExpreso.material = traslucido("#f4f6fb", .42);
+  let avanceVapor = 0;
   const chimeneaTren = new T.Vector3();
   // Ciclo de cada pasada: entra (14 s), espera en el andén (30 s), sale (16 s) y tarda un minuto en volver.
   const U_PARADA = 7.6, T_ENTRA = 14, T_ESPERA = 30, T_SALE = 16, T_AUSENTE = 60;
@@ -3149,7 +3191,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return { material, color: new T.Color(color) };
   });
 
-  function animarMundo(a: number) {
+  function animarMundo(a: number, dt: number) {
     // Parpadeo lento del piloto de emisión; con movimiento reducido (a = 0) queda encendido.
     matPiloto.color.lerpColors(PILOTO_APAGADO, PILOTO_ENCENDIDO, T.MathUtils.smoothstep(Math.cos(a * 2.6), -.5, .2));
     animarChocolateria(a);
@@ -3227,15 +3269,31 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         tren.chimenea.getWorldPosition(chimeneaTren);
         tren.halo.scale.setScalar(.7 + Math.sin(a * 3) * .05);
       }
-      const fuerza = detenido ? 1 : .55;
-      vaporExpreso.forEach((p, i) => {
-        const k = (a * (detenido ? .55 : .9) + i / vaporExpreso.length) % 1;
-        p.visible = tren.grupo.visible;
-        p.position.copy(chimeneaTren).addScaledVector(dirVia, -k * (detenido ? .4 : 2.2));
-        p.position.y += k * (detenido ? 3 : 1.6);
-        p.position.x += Math.sin(i * 2.3 + a) * .25 * k;
-        p.scale.setScalar(Math.max(.001, (.35 + k * .9) * (1 - k) * fuerza));
-      });
+      const salida = t >= T_ENTRA + T_ESPERA - 4 && fase !== "fuera";
+      senalSalida.material = salida ? verdeVia : ambar;
+      senalSalida.position.y = salida ? 2.6 : 2.96;
+      // Comprueba la hora al llegar el tren y antes de autorizar su salida.
+      const consulta = Math.min(Math.abs(t - T_ENTRA - 3), Math.abs(t - T_ENTRA - T_ESPERA + 6));
+      const revisar = 1 - suavizar(consulta, 1, 2.2);
+      horario.rotation.set(-.32 - 1.52 * revisar, 0, .38 * revisar);
+      jefeEstacion.cabeza.rotation.set(.34 * revisar, revisar * (-.32 + .06 * Math.sin(a * 4)), -.06 * revisar);
+
+      vaporExpreso.visible = tren.grupo.visible;
+      if (a === 0) avanceVapor = 0;
+      else avanceVapor += dt * (detenido ? .41 : .76);
+      if (vaporExpreso.visible) {
+        for (let i = 0; i < vaporExpreso.count; i++) {
+          const k = (avanceVapor + i / vaporExpreso.count) % 1;
+          const cola = -k * (detenido ? .46 : 1.95);
+          const deriva = Math.sin(i * 2.4 + a * .8) * k * .42;
+          const lado = (.12 + .34 * k) * (1 - suavizar(k, .58, 1)) * suavizar(k, 0, .12);
+          situarParticula(vaporExpreso, i,
+            chimeneaTren.x + dirVia.x * cola + normalVia.x * deriva,
+            chimeneaTren.y + k * (detenido ? 1.85 : 1.32),
+            chimeneaTren.z + dirVia.z * cola + normalVia.z * deriva, lado);
+        }
+        vaporExpreso.instanceMatrix.needsUpdate = true;
+      }
     }
     lucesEstacion.forEach((l, i) => l.scale.setScalar(.115 * (.9 + .15 * Math.sin(a * 2.4 + i * 1.3))));
     llamaJefe.scale.set(.2, .24 * (.9 + .15 * Math.sin(a * 11)), .2);
@@ -3609,6 +3667,17 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(mesaCafe, 0, .43, 0, 1.44, .13, .8, "#ae7956", false, "madera");
   bloqueCapa(mesaCafe, 0, .508, .075, 1.09, .018, .44, "#e4d1ac");
   volumen(mesaCafe);
+  // Dejar libres la bandeja de la Sra. Claus y la esquina de la taza de Santa.
+  bloque(mesaCafe, .51, .535, -.065, .32, .034, .26, "#386357");
+  bloque(mesaCafe, .51, .555, -.065, .29, .017, .23, crema);
+  for (const [x, z, y] of [[.445, -.1, .58], [.57, -.05, .58], [.48, -.04, .612]]) {
+    bloque(mesaCafe, x, y, z, .118, .031, .106, "#ce8844");
+    for (const dx of [-.03, .03]) bloque(mesaCafe, x + dx, y + .017, z + dx * .6, .021, .01, .023, "#542f26");
+  }
+  bloque(mesaCafe, .53, .59, -.29, .137, .19, .137, "#fff5dc");
+  bloque(mesaCafe, .53, .71, -.29, .15, .019, .15, "#c1e3e6");
+  for (const x of [.464, .596]) bloque(mesaCafe, x, .611, -.218, .014, .212, .012, "#d6eff1");
+  const motasHogar = particulas(sala, 12, "#ffd78b");
   // Sitio de la bandeja sobre la mesa y de la taza de Santa, en la esquina que le queda a mano.
   const bandejaMesa = new T.Vector3(-.14, .54, .06), tazaMesa = new T.Vector3(.56, .52, .2);
   const tazaSantaCafe = tazaChocolate(santa.brazos[1], 0, -.61, .12);
@@ -5449,7 +5518,14 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       p.scale.setScalar(.24 + .34 * k);
       p.material.opacity = .52 * Math.min(1, k * 9) * (1 - k);
     });
-    animarMundo(ambiente);
+    for (let i = 0; i < motasHogar.count; i++) {
+      const k = (ambiente * (.045 + .008 * (i % 4)) + i / motasHogar.count) % 1;
+      const fase = i * 2.4 + ambiente * .38;
+      situarParticula(motasHogar, i, -4.7 + (i * 7 % 12 - 5.5) * .24 + .18 * Math.sin(fase),
+        .62 + k * 2.14, -1.6 + .72 * Math.cos(fase), .021 * Math.sin(k * Math.PI));
+    }
+    motasHogar.instanceMatrix.needsUpdate = true;
+    animarMundo(ambiente, dt);
     movilSanta.agente.permitir = sentadoCafeSanta > 0 ||
       (progresoCafeSanta > .5 && Math.hypot(movilSanta.agente.x - asientoSanta.x, movilSanta.agente.z - asientoSanta.z) < 2.2)
       ? "sillon" : undefined;
