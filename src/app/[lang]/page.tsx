@@ -423,7 +423,7 @@ export default function Home() {
   }, [volumen, sonido, nivelEfectos]);
   const [lectura,setLectura] = useState(0);
   // El servidor indica si la lectura en voz alta está habilitada (SANTA_VOICE).
-  const { cartas: cartasRecientes, vozActiva, pendiente: cargandoRecientes, fallo, cargar: cargarCartasRecientes } = useCartas();
+  const { cartas: cartasRecientes, vozActiva, pendiente: cargandoRecientes, fallo, cargar: cargarCartasRecientes } = useCartas(vista === "buzon" || vista === "sentando");
   const luces = useMemo(() => cartasRecientes.map(paraGlobo), [cartasRecientes]);
   const cacheVoz = useRef<CacheVoz>(new Map());
   const [estadoVoz, setEstadoVoz] = useState<EstadoVoz>("lista");

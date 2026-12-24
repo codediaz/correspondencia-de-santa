@@ -12,10 +12,12 @@ function anteriores() {
   } catch { return []; }
 }
 
-/** Cada cuánto se buscan cartas nuevas. Al volver a la pestaña o enviar una se consulta enseguida. */
-const CONSULTA_MS = 30_000;
+/** Cada cuánto se buscan cartas nuevas. Al volver a la pestaña, abrir el buzón o enviar una se consulta enseguida. */
+const CONSULTA_BUZON_MS = 30_000;
+/** Mirando la aldea solo hace falta para el número de cartas nuevas: cada petición cuenta en Cloud Run. */
+const CONSULTA_ALDEA_MS = 120_000;
 
-export function useCartas() {
+export function useCartas(buzonAbierto: boolean) {
   const [cartas, setCartas] = useState<CartaRecord[]>([]);
   const [vozActiva, setVoz] = useState(false);
   const [pendiente, setPendiente] = useState(true);
@@ -38,19 +40,18 @@ export function useCartas() {
     finally { if (turno === secuencia.current) setPendiente(false); }
   }, [aplicar]);
   useEffect(() => {
-    let activo = true, timer = 0;
-    async function vigilar() {
-      if (!document.hidden) await cargar();
-      if (activo) timer = window.setTimeout(vigilar, CONSULTA_MS);
-    }
-    void vigilar();
+    async function vigilarAlVolver() { if (!document.hidden) await cargar(); }
+    void vigilarAlVolver();
     document.addEventListener("visibilitychange", vigilarAlVolver);
-    function vigilarAlVolver() { if (!document.hidden) void cargar(); }
     function invalidar() { secuencia.current++; }
     return () => {
-      activo = false; invalidar(); clearTimeout(timer);
+      invalidar();
       document.removeEventListener("visibilitychange", vigilarAlVolver);
     };
   }, [cargar]);
+  useEffect(() => {
+    const reloj = window.setInterval(() => { if (!document.hidden) void cargar(); }, buzonAbierto ? CONSULTA_BUZON_MS : CONSULTA_ALDEA_MS);
+    return () => window.clearInterval(reloj);
+  }, [cargar, buzonAbierto]);
   return { cartas, vozActiva, pendiente, fallo, cargar };
 }
