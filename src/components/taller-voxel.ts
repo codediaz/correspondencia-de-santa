@@ -459,15 +459,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
 
   escritorio(-3.65, 23.78, 2.18, 1.13, .91, -.18).userData.point = 0;
+  // Puesto del streamer, a tres cuartos de la cámara: entre el banco de empaque y la vía del árbol, sin pisar la alfombra.
   // La caja alineada de la mesa girada cubre también la silla: solo el streamer puede ocuparla.
-  const mesaSanta = escritorio(2.24, .55, 2.83, 1.17, 1.01, 0, -40 * Math.PI / 180, "silla-streamer");
-  const libro = bloque(mesaSanta, -.68, 1.29, .04, .67, .08, .48, "#7a2f3b");
-  libro.rotation.y = -.2;
-  bloque(mesaSanta, -.68, 1.34, .04, .55, .04, .39, crema).rotation.y = -.2;
-  // La vela queda en la esquina, fuera del volumen del monitor.
-  bloque(mesaSanta, -1.24, 1.29, .32, .26, .08, .26, "#70503e");
-  bloque(mesaSanta, -1.24, 1.42, .32, .12, .2, .12, crema);
-  bloque(mesaSanta, -1.24, 1.57, .32, .07, .1, .07, oro, true);
+  const mesaSanta = escritorio(1.95, -.25, 2.1, .98, .85, 0, -20 * Math.PI / 180, "silla-streamer");
+  // Cuaderno y taza bajos, para no tapar a quien transmite.
+  bloque(mesaSanta, .2, 1.085, .2, .46, .05, .3, "#7a2f3b").rotation.y = .12;
+  bloque(mesaSanta, .2, 1.12, .2, .4, .025, .25, crema).rotation.y = .12;
+  bloque(mesaSanta, .84, 1.13, .12, .12, .14, .12, "#a23a4c");
+  bloque(mesaSanta, .84, 1.207, .12, .085, .014, .085, "#f3e6cb");
+  bloque(mesaSanta, .925, 1.13, .12, .05, .07, .035, "#a23a4c");
 
   for (const x of [-3.2, 3.15]) {
     for (let i = 0; i < 8; i++) {
@@ -3015,6 +3015,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   });
 
   function animarMundo(a: number) {
+    // Parpadeo lento del piloto de emisión; con movimiento reducido (a = 0) queda encendido.
+    matPiloto.color.lerpColors(PILOTO_APAGADO, PILOTO_ENCENDIDO, T.MathUtils.smoothstep(Math.cos(a * 2.6), -.5, .2));
     animarChocolateria(a);
     deslizarRegalos(a);
     renos.forEach(({ cuello, cabeza, orejas, patas, nariz, halo, fase }) => {
@@ -3497,11 +3499,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(muebleCafe, -.13, 1.12, .36, .13, .13, .13, "#efe5d4");
   bloque(muebleCafe, .48, 1.13, .04, .2, .28, .23, "#c7a37a");
 
-  const monitor = grupo(mesaSanta, -.49, 1.33, -.094);
-  monitor.rotation.y = Math.PI;
-  bloque(monitor, 0, 0, 0, .38, .08, .22, "#3b444b");
-  bloque(monitor, 0, .18, 0, .12, .29, .11, "#3b444b");
-  bloque(monitor, 0, .53, 0, 1.52, .76, .1, "#29364a");
+  const GRAFITO = "#434d5e", GRAFITO_CLARO = "#5d697c";
+  // A un lado de la mesa y vuelto hacia el duende: su rostro queda libre desde la portada.
+  const monitor = grupo(mesaSanta, -.5, 1.06, .02);
+  monitor.rotation.y = 155 * Math.PI / 180;
+  bloque(monitor, 0, .02, 0, .34, .04, .22, GRAFITO_CLARO);
+  bloque(monitor, 0, .16, -.05, .07, .26, .05, GRAFITO_CLARO);
+  bloque(monitor, 0, .52, 0, 1, .58, .06, GRAFITO);
   const lienzoRutas = document.createElement("canvas");
   lienzoRutas.width = 384;
   lienzoRutas.height = 144;
@@ -3514,67 +3518,75 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     ctx.fillRect(0, 0, 384, 144);
     ctx.fillStyle = "#dbf2df";
     ctx.font = "bold 20px monospace";
-    ctx.fillText(translate(idioma, "Rutas de entrega"), 16, 30);
+    ctx.fillText(translate(idioma, "Rutas de entrega"), 14, 30, 210);
+    // Mapa a la izquierda, chat a la derecha.
+    ctx.fillStyle = "#28505a";
+    for (const [x, y, w, h] of [[20, 58, 52, 34], [60, 80, 36, 40], [116, 50, 66, 28], [140, 74, 60, 44]]) ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = "#69cfaa";
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(24, 110);
+    ctx.moveTo(30, 112);
     ctx.lineTo(74, 73);
     ctx.lineTo(120, 98);
-    ctx.lineTo(182, 55);
+    ctx.lineTo(182, 58);
     ctx.stroke();
-    for (let i = 0; i < 4; i++) {
-      ctx.fillStyle = i % 2 ? "#43717c" : "#9bd2ba";
-      ctx.fillRect(222, 49 + 19 * i, 95 + (i % 3) * 16, 7);
-      ctx.fillRect(208, 49 + 19 * i, 7, 7);
+    ctx.fillStyle = "#e0a850";
+    for (const [x, y] of [[30, 112], [74, 73], [120, 98], [182, 58]]) ctx.fillRect(x - 5, y - 5, 10, 10);
+    ctx.fillStyle = "#122430";
+    ctx.fillRect(238, 0, 146, 144);
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = ["#e0a850", "#69cfaa", "#c98a94"][i % 3];
+      ctx.fillRect(250, 16 + 20 * i, 10, 10);
+      ctx.fillStyle = "#7fa3ab";
+      ctx.fillRect(268, 18 + 20 * i, 56 + i * 29 % 44, 6);
     }
   });
-  const geoRutas = new T.PlaneGeometry(1.39, .62);
+  const geoRutas = new T.PlaneGeometry(.94, .52);
   const matRutas = new T.MeshBasicMaterial({ map: texRutas, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   extras.push(geoRutas, matRutas, texRutas);
   const pantalla = new T.Mesh(geoRutas, matRutas);
-  pantalla.position.set(0, .53, .066);
+  pantalla.position.set(0, .52, .033);
   monitor.add(pantalla);
-  bloqueCapa(mesaSanta, .48, 1.27, -.37, .76, .047, .17, "#49565d");
-  bloqueCapa(mesaSanta, .98, 1.273, -.35, .14, .054, .15, "#bdd0cb");
+  // Trasera oscura con una estrella polar discreta y el piloto de emisión.
+  bloqueCapa(monitor, 0, .52, -.036, .5, .3, .014, "#1d222b");
+  for (const [ancho, alto] of [[.035, .2], [.2, .035], [.085, .085]]) bloqueCapa(monitor, 0, .52, -.046 - ancho * .02, ancho, alto, .012, "#b98d49");
+  const matPiloto = new T.MeshBasicMaterial();
+  extras.push(matPiloto);
+  const piloto = new T.Mesh(cubo, matPiloto);
+  piloto.position.set(-.44, .28, -.034);
+  piloto.scale.set(.035, .035, .014);
+  monitor.add(piloto);
+  const PILOTO_ENCENDIDO = new T.Color("#ff5a4f"), PILOTO_APAGADO = new T.Color("#5a1f25");
+  // Barra LED fina, sujeta con una pinza al borde del monitor.
+  bloque(monitor, 0, .825, .01, .07, .05, .1, laton);
+  bloque(monitor, 0, .862, .05, .74, .03, .06, GRAFITO_CLARO);
+  bloqueCapa(monitor, 0, .842, .055, .68, .014, .04, "#ffe3b0", true);
 
-  // Copo luminoso sobre un fondo propio: se lee desde el porche aunque detrás haya ventana o madera.
-  bloqueCapa(monitor, 0, .53, -.056, 1.42, .66, .014, "#141c2e");
-  for (const lado of [-1, 1]) {
-    bloqueNeon(monitor, 0, .53 + lado * .3, -.068, 1.36, .045, .014);
-    bloqueNeon(monitor, lado * .665, .53, -.068, .045, .6, .014);
-  }
-  for (let i = 0; i < 6; i++) {
-    const ang = i * Math.PI / 3;
-    const eje = grupo(monitor, 0, .53, -.075);
-    eje.rotation.z = ang;
-    bloqueCapa(eje, 0, .115, 0, .055, .23, .016, "#e9fdff", true);
-    for (const lado of [-1, 1]) bloqueNeon(eje, lado * .035, .165, 0, .035, .1, .016).rotation.z = -lado * .8;
-  }
+  // Teclado y ratón frente al duende.
+  bloque(mesaSanta, .35, 1.078, -.24, .56, .035, .17, GRAFITO);
+  bloqueCapa(mesaSanta, .35, 1.098, -.24, .5, .012, .12, "#56616f");
+  bloque(mesaSanta, .76, 1.08, -.24, .08, .04, .12, GRAFITO);
 
-  // Torre blanca sobre el tablero: antes quedaba oculta bajo la mesa.
-  const torrePc = grupo(mesaSanta, .87, 1.25, .2);
-  bloque(torrePc, 0, .03, 0, .36, .06, .42, "#2b3448");
-  bloque(torrePc, 0, .3, 0, .4, .5, .46, "#e4eaf2");
-  bloqueCapa(torrePc, 0, .3, .236, .3, .42, .02, "#1c2538");
-  bloqueNeon(torrePc, 0, .3, .25, .09, .38, .02);
-  for (const lado of [-1, 1]) bloqueNeon(torrePc, lado * .11, .3, .25, .025, .38, .02);
-  bloqueCapa(torrePc, .206, .3, 0, .02, .42, .38, "#1c2538");
-  for (let i = 0; i < 3; i++) bloqueNeon(torrePc, .22, .17 + i * .13, 0, .02, .05, .3);
+  // Torre en el suelo, al costado: grafito con una sola franja cian.
+  const torrePc = grupo(mesaSanta, -1.27, 0, .03);
+  for (const dx of [-.11, .11]) bloque(torrePc, dx, .02, 0, .05, .04, .5, "#1d222b");
+  bloque(torrePc, 0, .4, 0, .31, .72, .58, GRAFITO);
+  bloqueCapa(torrePc, 0, .4, .294, .25, .64, .012, "#1d222b");
+  bloqueNeon(torrePc, -.07, .4, .303, .022, .54, .012);
+  bloqueCapa(torrePc, .06, .67, .303, .07, .02, .012, laton);
+  bloqueCapa(torrePc, 0, .764, 0, .22, .012, .44, "#1d222b");
+  huella(torrePc, 0, 0, .33, .6);
 
-  // Brazo articulado: la cápsula queda entre el rostro y el monitor, sin tocar ninguno.
-  const micro = grupo(mesaSanta, .1, 1.25, -.3);
-  micro.scale.setScalar(1.2);
-  bloque(micro, 0, .04, 0, .2, .08, .18, "#2b3448");
-  bloque(micro, 0, .32, 0, .055, .56, .055, "#aeb9ca");
-  bloqueNeon(micro, 0, .61, 0, .1, .1, .1);
-  const brazoMicro = grupo(micro, 0, .61, 0);
-  brazoMicro.rotation.x = .32;
-  bloque(brazoMicro, 0, 0, -.13, .05, .05, .28, "#aeb9ca");
-  const capsulaMicro = grupo(micro, 0, .5, -.27);
-  bloque(capsulaMicro, 0, .06, 0, .07, .12, .07, "#aeb9ca");
-  bloque(capsulaMicro, 0, -.08, 0, .15, .2, .15, "#eef2f8");
-  bloqueNeon(capsulaMicro, 0, -.03, 0, .165, .06, .165);
+  // Brazo de micrófono delgado: sale del borde de la mesa y se queda por debajo y a un lado del rostro.
+  const micro = grupo(mesaSanta, -.02, 1.06, -.1);
+  bloque(micro, 0, .03, 0, .09, .06, .09, GRAFITO);
+  const tramoBajo = bloque(micro, -.045, .21, 0, .028, .34, .028, GRAFITO_CLARO);
+  tramoBajo.rotation.z = .26;
+  bloque(micro, -.09, .375, 0, .05, .05, .05, laton);
+  const tramoAlto = bloque(micro, .015, .345, 0, .22, .026, .026, GRAFITO_CLARO);
+  tramoAlto.rotation.z = -.29;
+  bloque(micro, .125, .27, 0, .085, .15, .085, GRAFITO);
+  bloque(micro, .125, .325, 0, .092, .02, .092, laton);
 
   // Adornos suspendidos. Los remates y luces comparten los lotes del interior.
   for (const z of [2.71, 8.06]) {
@@ -3701,18 +3713,6 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     cajaRegalo(rincon, .52, 0, .18, .37, "#b67d52", crema);
     volumen(rincon);
   }
-  const aroStreamer = grupo(mesaSanta, .2, 1.25, .1);
-  aroStreamer.rotation.y = -.23;
-  bloque(aroStreamer, 0, .028, 0, .28, .056, .24, "#383d53");
-  bloque(aroStreamer, 0, .299, 0, .063, .53, .073, "#37445b");
-  const anillo = grupo(aroStreamer, 0, .745, 0);
-  for (let i = 0; i < 8; i++) {
-    const angulo = i * Math.PI / 4;
-    const x = Math.cos(angulo) * .226, y = Math.sin(angulo) * .226;
-    bloque(anillo, x, y, 0, .184, .086, .09, "#46526b").rotation.z = angulo + Math.PI / 2;
-    bloqueCapa(anillo, x, y, .062, .164, .047, .023, "#fff2d1", true).rotation.z = angulo + Math.PI / 2;
-  }
-
   const camaBlacky = grupo(sala, -5.57, 0, 2.48);
   bloque(camaBlacky, 0, .11, 0, 2.17, .22, 1.39, "#66584e");
   bloque(camaBlacky, 0, .25, 0, 1.98, .15, 1.22, "#e1c9a8");
@@ -3750,32 +3750,40 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const brillo = grupo(cartaAbierta,.39,.24,.05);
   bloque(brillo,0,0,0,.18,.035,.035,oro,true);
   bloque(brillo,0,0,0,.035,.18,.035,oro,true);
-  const sillaStreamer = grupo(mesaSanta, .50, 0, -1.13);
-  bloque(sillaStreamer, 0, .34, 0, .69, .15, .63, "#364253");
-  bloque(sillaStreamer, 0, .85, -.294, .686, .84, .132, "#333d4d");
-  bloque(sillaStreamer, 0, .89, -.212, .49, .64, .059, "#725c98");
-  bloque(sillaStreamer, 0, .165, 0, .105, .27, .109, "#78848d");
-  bloque(sillaStreamer, 0, .05, 0, .65, .074, .22, "#3a4758");
+  const sillaStreamer = grupo(mesaSanta, .35, 0, -.87);
+  bloque(sillaStreamer, 0, .05, 0, .6, .06, .1, GRAFITO);
+  bloque(sillaStreamer, 0, .05, 0, .1, .058, .6, GRAFITO);
+  bloque(sillaStreamer, 0, .22, 0, .09, .3, .09, "#78848d");
+  bloque(sillaStreamer, 0, .44, 0, .66, .14, .6, GRAFITO_CLARO);
+  bloque(sillaStreamer, 0, 1, -.29, .54, 1.02, .1, GRAFITO);
+  for (const lado of [-1, 1]) {
+    bloque(sillaStreamer, lado * .3, .96, -.26, .1, .74, .16, GRAFITO_CLARO);
+    bloqueCapa(sillaStreamer, lado * .2, 1, -.236, .03, .84, .014, laton);
+  }
+  bloque(sillaStreamer, 0, 1.42, -.225, .34, .14, .05, "#2f7f7a");
   huella(sillaStreamer, 0, 0, .71, .69, "silla-streamer");
   const asientoStreamer = aMundo(sillaStreamer, 0, 0, .07);
   const ayudante = personaje(asientoStreamer.x, asientoStreamer.z, false, "#397d76");
   ayudante.raiz.rotation.y = mesaSanta.rotation.y;
   ayudante.raiz.scale.setScalar(.75);
-  ayudante.raiz.position.y = .14;
-  ayudante.piernas.forEach(pierna => { pierna.rotation.x = -1.42; });
-  ayudante.brazos[0].rotation.x = -.96;
-  const audifonos = grupo(ayudante.cabeza, 0, .44, -.02);
-  audifonos.scale.set(1.08, 1.09, 1.13);
-  bloque(audifonos, 0, .37, -.016, .86, .12, .24, "#eef2f8");
-  bloqueNeon(audifonos, 0, .37, .112, .7, .05, .02);
+  ayudante.raiz.position.y = .25;
+  ayudante.piernas.forEach(pierna => { pierna.rotation.x = -1.2; });
+  ayudante.brazos[0].rotation.x = -1.2;
+  // La punta del gorro cae hacia atrás y deja sitio a la diadema.
+  const [puntaGorro, borlaGorro] = ayudante.cabeza.children.slice(-2);
+  puntaGorro.position.set(.08, .87, -.32);
+  puntaGorro.scale.set(.42, .2, .36);
+  borlaGorro.position.set(.12, .8, -.55);
+  // Audífonos de copa cerrada: diadema fina sobre el gorro, aro cian y centro dorado.
+  const audifonos = grupo(ayudante.cabeza, 0, 0, 0);
+  bloque(audifonos, 0, .965, 0, .84, .05, .12, GRAFITO);
+  bloqueCapa(audifonos, 0, .992, 0, .5, .012, .08, laton);
   for (const lado of [-1, 1]) {
-    bloque(audifonos, lado * .455, .2, 0, .09, .36, .2, "#eef2f8");
-    bloque(audifonos, lado * .5, -.03, 0, .2, .42, .38, "#2b3448");
-    // Aro cian por delante y por fuera: se ve de frente y al girar la cabeza.
-    bloqueNeon(audifonos, lado * .5, -.03, .2, .13, .32, .02);
-    bloqueNeon(audifonos, lado * .608, -.03, 0, .022, .34, .3);
-    bloqueCapa(audifonos, lado * .624, -.03, 0, .022, .19, .16, "#2b3448");
-    bloqueNeon(audifonos, lado * .638, -.03, 0, .02, .09, .08);
+    bloque(audifonos, lado * .447, .75, 0, .05, .48, .1, GRAFITO);
+    bloque(audifonos, lado * .5, .4, 0, .17, .34, .32, GRAFITO);
+    bloqueNeon(audifonos, lado * .588, .4, 0, .014, .24, .22);
+    bloqueCapa(audifonos, lado * .598, .4, 0, .014, .17, .15, GRAFITO);
+    bloqueCapa(audifonos, lado * .608, .4, 0, .014, .07, .07, laton);
   }
 
   // Estación de empaque del fondo: caja apoyada en el banco y cinta que avanza con la mano.
@@ -5086,14 +5094,14 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     archivista.brazos[1].rotation.set(-.86 - .14 * levantar, 0, -.3 + .11 * trazo);
     archivista.cabeza.rotation.set(.3 - .3 * levantar, -.05 + .06 * trazo + .26 * levantar, 0);
 
-    // Streamer: gira entre pantalla y cámara con curvas continuas y asiente al hablar.
+    // Streamer: habla casi siempre a cámara, asiente y de vez en cuando consulta el monitor.
     const turnoStream = ambiente % 14;
-    const aCamara = suavizar(turnoStream, 4.2, 5.8) * (1 - suavizar(turnoStream, 11.6, 13.2));
-    const asentirStream = suavizar(turnoStream, 6.2, 7) * (1 - suavizar(turnoStream, 9.8, 10.6));
-    ayudante.cuerpo.rotation.y = T.MathUtils.lerp(-.2, .18, aCamara);
-    ayudante.cabeza.rotation.y = T.MathUtils.lerp(-.42, .42, aCamara);
-    ayudante.cabeza.rotation.x = .05 + .1 * Math.sin((turnoStream - 6.2) * 3.4) * asentirStream;
-    ayudante.brazos[1].rotation.x = -.98 + .07 * Math.sin(ambiente * 2.4);
+    const aPantalla = suavizar(turnoStream, 6.4, 7.8) * (1 - suavizar(turnoStream, 10.4, 11.8));
+    const asentirStream = suavizar(turnoStream, 1, 1.8) * (1 - suavizar(turnoStream, 4.6, 5.4));
+    ayudante.cuerpo.rotation.y = T.MathUtils.lerp(.12, -.14, aPantalla);
+    ayudante.cabeza.rotation.y = T.MathUtils.lerp(.26, -.42, aPantalla);
+    ayudante.cabeza.rotation.x = .03 + .09 * Math.sin((turnoStream - 1) * 3.4) * asentirStream;
+    ayudante.brazos[1].rotation.x = -1.2 + .06 * Math.sin(ambiente * 2.4);
 
     // Pies sobre las losas, sin rebote en reposo ni un segundo ciclo de pasos.
     mensajero.raiz.position.y = -.045 + .095 * suavizar(avance - regreso, .88, 1);
