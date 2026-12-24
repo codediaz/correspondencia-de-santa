@@ -4879,8 +4879,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
   // En el teléfono, los pasos de la guía encuadran su tema en el hueco que deja el panel (debajo o al lado).
   const guiaMovil = { clave: "", x: 0, y: 0, ancho: 1, alto: 1 };
-  // Semiancho, semialto y altura del centro de cada tema: escritorio, mensajero, Santa y torre.
-  const temasGuia = [[1.9, 1.35, 1.2], [1.15, 1.75, 1.6], [1.15, 1.75, 1.65], [2.5, 4.4, 5]];
+  // Semiancho, semialto y altura del centro de cada tema: escritorio, Santa y torre. El paso 2 encuadra el tejado, con el globo delante.
+  const temasGuia: Record<number, [number, number, number]> = { 0: [1.9, 1.35, 1.2], 2: [1.15, 1.75, 1.65], 3: [2.5, 4.4, 5] };
   /** Centro y tamaño, en píxeles del lienzo, de la zona que el panel de la guía no tapa. */
   function medirHuecoGuia(clave: string, ancho: number, alto: number) {
     const panel = game?.querySelector(".polar-guide")?.getBoundingClientRect();
@@ -4888,10 +4888,14 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     guiaMovil.clave = clave;
     const { top, left } = host.getBoundingClientRect();
     const barra = Math.min((game?.querySelector(".game-hud")?.getBoundingClientRect().bottom ?? top) - top, alto * .16);
-    const alLado = ancho > alto;
+    const alLado = movil.matches && ancho > alto;
     const derecha = alLado ? Math.max(ancho * .3, panel.left - left) : ancho;
     const abajo = alLado ? alto : Math.max(barra + alto * .25, panel.top - top);
     Object.assign(guiaMovil, { x: derecha / 2, y: (barra + abajo) / 2, ancho: derecha, alto: abajo - barra });
+    // El globo del paso 2 se coloca en ese mismo hueco.
+    game?.style.setProperty("--guia-x", `${guiaMovil.x}px`);
+    game?.style.setProperty("--guia-y", `${guiaMovil.y}px`);
+    game?.style.setProperty("--guia-lado", `${Math.min(guiaMovil.ancho, guiaMovil.alto) * .94}px`);
   }
   function dibujar(ahora: number) {
     frame = 0;
@@ -5502,14 +5506,19 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       cafe.peso = alternar ? 0 : T.MathUtils.clamp(cafe.peso + (enCafe ? dt / 4.6 : -dt / (view === "inicio" && !enTorre ? 3.8 : .6)), 0, 1);
       const guiaEnMovil = guide >= 0 && view === "inicio" && movil.matches;
       const claveGuia = `${guide}x${ancho}x${alto}`;
-      if (guiaEnMovil && guiaMovil.clave !== claveGuia) medirHuecoGuia(claveGuia, ancho, alto);
-      if (guiaEnMovil && guide <= 3) {
+      if ((guiaEnMovil || guide === 1) && guiaMovil.clave !== claveGuia) medirHuecoGuia(claveGuia, ancho, alto);
+      if (guide === 1) {
+        // El viaje de la carta: la portada, con el tejado de la cabaña centrado detrás del globo.
+        cameraTarget.set(0, 7.6, 11);
+        if (movil.matches) cameraPosition.set(3.6, 7.4, wide ? 31 : 34);
+        else cameraPosition.set(7, 9.6, wide ? 36 : Math.min(47, 36 + (1 - camara.aspect) * 20));
+      }else if (guiaEnMovil && guide <= 3) {
         const [semiancho, semialto, centro] = temasGuia[guide];
         cameraTarget.copy(anchors[[0, 1, 3, 6][guide]]).y = centro;
         const mitad = Math.tan(T.MathUtils.degToRad(camara.fov / 2));
         const lejos = 1.08 * Math.max(semialto * alto / (mitad * guiaMovil.alto), semiancho * alto / (mitad * guiaMovil.ancho));
         if (guide === 3) desfaseOrbita.copy(frenteTorre).setY(.1);
-        else desfaseOrbita.set(guide === 1 ? -2 : 2.5, 1.7, guide === 0 ? 6 : 5);
+        else desfaseOrbita.set(2.5, 1.7, guide === 0 ? 6 : 5);
         cameraPosition.copy(cameraTarget).addScaledVector(desfaseOrbita.normalize(), lejos);
       }else if(guide === 3){
         // Paso de la aldea: encuadra la Torre del Reloj de frente.
@@ -5525,7 +5534,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         cameraTarget.copy(anchors[[0,1,3][guide]]);
         cameraTarget.y = 1.3;
         cameraPosition.copy(cameraTarget);
-        cameraPosition.x += guide===1?-2:2.5;
+        cameraPosition.x += 2.5;
         cameraPosition.y += 1.7;
         cameraPosition.z += guide===0?6:5;
       }else if(lectura || (entrega>0 && (enViaje || view==="buzon"))){
@@ -5594,10 +5603,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       camara.position.lerp(cameraPosition,blend);
       objetivo.lerp(cameraTarget,blend);
       camara.lookAt(objetivo);
-      const marcoX = guiaEnMovil ? ancho / 2 - guiaMovil.x : sidePanel ? offsetX*move : 0;
+      const marcoX = guiaEnMovil || guide === 1 ? ancho / 2 - guiaMovil.x : sidePanel ? offsetX*move : 0;
       // Desde el paso 5 se ve la portada: solo sube lo justo para que el panel no tape a Santa.
       const marcoGuia = guide <= 3 ? alto / 2 - guiaMovil.y : wide ? 0 : Math.max(0, alto * .665 - guiaMovil.y - guiaMovil.alto / 2);
-      const marcoY = guiaEnMovil ? marcoGuia : (sidePanel || movil.matches ? 0 : alto*(desdeMesa?.3:.32)*move) + suavizar(cafe.peso, 0, 1) * (alto - cafe.arriba - cafe.abajo) / 2;
+      const marcoY = guiaEnMovil || guide === 1 ? marcoGuia : (sidePanel || movil.matches ? 0 : alto*(desdeMesa?.3:.32)*move) + suavizar(cafe.peso, 0, 1) * (alto - cafe.arriba - cafe.abajo) / 2;
       // Al cerrar un panel el encuadre se recentra al mismo ritmo que la cámara, sin salto lateral.
       const recentrar = view === "inicio" && !enViaje ? blend : 1;
       cafe.marcoX += (marcoX - cafe.marcoX) * recentrar;

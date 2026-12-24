@@ -1456,6 +1456,15 @@ body>.globo-origen {
   left:calc(var(--espacio) / 2);top:48%;translate:-50% -50%;
   background:radial-gradient(circle,#f6cc7361 46%,transparent 69%);
 }
+/* Paso 2 de la guía: el hueco libre lo mide la escena. */
+.globo-guia {
+  position:absolute;z-index:4;pointer-events:none;left:var(--guia-x,50%);top:var(--guia-y,34%);translate:-50% -50%;
+  width:min(var(--guia-lado,60vw),38rem);height:auto;background:radial-gradient(circle,#f6cc7361 46%,transparent 69%);
+}
+@media(prefers-reduced-motion:no-preference){
+  .globo-guia {animation:sube-globo .9s .35s cubic-bezier(.2,.7,.3,1) backwards}
+  @keyframes sube-globo {from {opacity:0;transform:translateY(18%) scale(.8)}}
+}
 @media(max-width:930px){body>.globo-origen {--espacio:calc(304px - 2vw)}}
 @media(orientation:portrait) and (min-width:768px) and (max-width:1024px){body>.globo-origen {--espacio:38vw}}
 .cabecera-hoja .globo-origen {order:-1;justify-self:center;width:min(64%,26dvh);height:auto;margin:-.55rem auto}

@@ -86,6 +86,8 @@ const SUGERENCIAS_RAPIDAS = [
 
 /** Silencio elegido por el visitante. Dura lo que la pestaña: en la siguiente visita vuelve a sonar. */
 const CLAVE_SILENCIO = "sonido-silenciado";
+// Paso de la guía que enseña el globo.
+const PASO_VIAJE = 1;
 // Pasos de la guía. `resalta` ilumina un botón del HUD.
 // El índice también mueve la cámara 3D (0 escritorio, 1 mensajero, 2 Santa, 3 Torre del Reloj, 4 giro de cámara).
 const pasos: { titulo: string; texto: string; resalta?: "recientes" | "sonido" | "guia" }[] = [
@@ -994,6 +996,9 @@ export default function Home() {
             {/* La clave hace que el sello vuelva a saltar cada vez que cambia el número. */}
             {sinVer > 0 && <span key={sinVer} className="aviso-buzon" aria-hidden="true">{textoNovedades(sinVer)}</span>}</button>}
         </div></header>
+        {paso === PASO_VIAJE && vista === "inicio" && (
+          <GloboOrigen enGuia destino={null} buscando={false} />
+        )}
         {paso >= 0 && (
           <aside className="polar-guide" aria-label={t("Guía del taller")} onKeyDown={e => { if (e.key === "Escape") setPaso(-1); }}>
             <small>{t("GUÍA DEL TALLER ·")} {paso + 1}/{pasos.length}</small>

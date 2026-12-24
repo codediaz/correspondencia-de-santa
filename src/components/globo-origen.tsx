@@ -3,6 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import * as T from "three";
+import { paises } from "@/lib/origen";
 import { pantallaMovil } from "@/lib/pantalla";
 import { useLanguage } from "./language";
 import { punto, texturaHalo, tierraVoxel } from "./tierra-voxel";
@@ -17,7 +18,7 @@ function observarPantalla(cambio: () => void) {
   return () => media.removeEventListener("change", cambio);
 }
 
-function montarGlobo(canvas: HTMLCanvasElement) {
+function montarGlobo(canvas: HTMLCanvasElement, enGuia: boolean) {
   const renderer = new T.WebGLRenderer({ canvas, powerPreference: "high-performance", alpha: true, antialias: true });
   const ajustar = () => ajustarRenderVoxel(renderer, canvas);
   const medidas = new ResizeObserver(ajustar);
@@ -68,6 +69,49 @@ function montarGlobo(canvas: HTMLCanvasElement) {
   function puntoVisible() {
     inclinacion.updateMatrixWorld(true);
     return mundo.worldToLocal(new T.Vector3((Math.random() - .5) * 1.5, (Math.random() - .5) * 1.3, 1.5));
+  }
+  // En la guía salen destellos de países al azar: una chispa que despega y un aro que se abre a sus pies.
+  const lugares = enGuia ? Object.values(paises).map(([lat, lng]) => punto(lat, lng, 1)) : [];
+  const destellos = Array.from({ length: enGuia ? 7 : 0 }, (_, i) => {
+    const chispa = luz([0xffd98a, 0xfff4d6, 0x9fe6ec][i % 3]);
+    const brillo = chispa.children[0] as T.Sprite;
+    const aroPais = new T.Mesh(aro, new T.MeshBasicMaterial({ color: 0xffdd84, transparent: true, depthWrite: false }));
+    chispa.visible = aroPais.visible = false;
+    mundo.add(aroPais);
+    return { chispa, brillo, aroPais, lugar: new T.Vector3(), edad: 1, duracion: 1 };
+  });
+  let esperaDestello = .3;
+  const mirada = new T.Vector3();
+  /** Un país de la cara visible que no esté destellando ya. */
+  function paisVisible() {
+    for (let intento = 0; intento < 24; intento++) {
+      const lugar = lugares[Math.floor(Math.random() * lugares.length)];
+      if (mundo.localToWorld(mirada.copy(lugar)).z > .35 && !destellos.some(d => d.edad < 1 && d.lugar.distanceTo(lugar) < .25)) return lugar;
+    }
+  }
+  function animarDestellos(dt: number) {
+    esperaDestello -= dt;
+    if (esperaDestello <= 0) {
+      const libre = destellos.find(d => d.edad >= 1), lugar = libre && paisVisible();
+      if (libre && lugar) {
+        libre.lugar.copy(lugar);
+        libre.edad = 0;
+        libre.duracion = 1.5 + Math.random() * .8;
+        libre.aroPais.quaternion.setFromUnitVectors(frente, lugar);
+      }
+      esperaDestello = .15 + Math.random() * .3;
+    }
+    for (const d of destellos) {
+      d.edad = Math.min(1, d.edad + dt / d.duracion);
+      d.chispa.visible = d.aroPais.visible = d.edad < 1;
+      const salida = 1 - (1 - d.edad) ** 2;
+      d.chispa.position.copy(d.lugar).multiplyScalar(2.13 + .5 * salida);
+      d.chispa.scale.setScalar(Math.max(.001, .13 * Math.sin(Math.PI * Math.sqrt(d.edad))));
+      d.brillo.material.opacity = 1 - d.edad;
+      d.aroPais.position.copy(d.lugar).multiplyScalar(2.12);
+      d.aroPais.scale.setScalar(.04 + .26 * salida);
+      d.aroPais.material.opacity = .9 * (1 - d.edad);
+    }
   }
   let buscando = false, velocidad = .15, espera = 0, ritmo = 4.8;
   let giro = .55, altura = .29, automatico = true;
@@ -129,13 +173,14 @@ function montarGlobo(canvas: HTMLCanvasElement) {
     const dt = Math.min(.1, Math.max(0, (ahora - anterior) / 1000));
     anterior = ahora;
     const onda = reducir.matches ? 0 : Math.sin(ahora * .004);
-    velocidad += ((buscando ? 1.15 : .15) - velocidad) * (1 - Math.exp(-dt * 3));
+    velocidad += ((buscando ? 1.15 : enGuia ? .32 : .15) - velocidad) * (1 - Math.exp(-dt * 3));
     if (automatico && !reducir.matches) giro += velocidad * dt;
     espera -= dt;
     if (buscando && !reducir.matches && espera <= 0) {
       const libre = ondas.find(o => o.edad >= 1);
       if (libre) { lanzar(libre, puntoVisible()); espera = .75; }
     }
+    if (enGuia && !reducir.matches) animarDestellos(dt);
     for (const o of ondas) {
       o.edad = Math.min(1, o.edad + dt / 1.5);
       o.malla.visible = o.edad < 1;
@@ -172,7 +217,8 @@ function montarGlobo(canvas: HTMLCanvasElement) {
   };
 }
 
-export default function GloboOrigen({ destino, buscando }: { destino: Destino; buscando: boolean }) {
+/** `enGuia`: adorno que gira solo, dentro de la escena y en el hueco que deja el panel de la guía. */
+export default function GloboOrigen({ destino, buscando, enGuia = false }: { destino: Destino; buscando: boolean; enGuia?: boolean }) {
   const { locale } = useLanguage();
   const movil = useSyncExternalStore(observarPantalla, esMovil, () => true);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -181,16 +227,17 @@ export default function GloboOrigen({ destino, buscando }: { destino: Destino; b
   useEffect(() => {
     const nodo = canvas.current!;
     try {
-      globo.current = montarGlobo(nodo);
+      globo.current = montarGlobo(nodo, enGuia);
     } catch {
       nodo.hidden = true;
       return;
     }
     return () => { globo.current?.limpiar(); globo.current = null; };
-  }, [movil]);
+  }, [movil, enGuia]);
   useEffect(() => {
     globo.current?.buscar(buscando, lat !== undefined && lng !== undefined ? { lat, lng } : null);
-  }, [lat, lng, buscando, movil]);
+  }, [lat, lng, buscando, movil, enGuia]);
+  if (enGuia) return <canvas className="globo-origen globo-guia" ref={canvas} aria-hidden="true" />;
   const planeta = <canvas className="globo-origen" ref={canvas} tabIndex={0}
     aria-label={locale === "es" ? "Ruta al Polo Norte. Arrastra o usa las flechas para girar el globo." : "Route to the North Pole. Drag or use the arrow keys to rotate the globe."} />;
   return movil ? planeta : createPortal(planeta, document.body);
