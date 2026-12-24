@@ -3530,7 +3530,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       c.scale.setScalar(.08 * (1 - p) + .02);
     });
   }
-  const cameraTarget=new T.Vector3(), cameraPosition=new T.Vector3();
+  const puntoVista=new T.Vector3(), cameraTarget=new T.Vector3(), cameraPosition=new T.Vector3();
   const santa = personaje(2.55, 10.2, true);
   santa.raiz.scale.setScalar(1.14);
   const gafas = grupo(santa.cabeza,0,.42,.364);
@@ -3822,12 +3822,56 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const camaBlacky = grupo(sala, -5.57, 0, 2.48);
   bloque(camaBlacky, 0, .11, 0, 2.17, .22, 1.39, "#66584e");
   bloque(camaBlacky, 0, .25, 0, 1.98, .15, 1.22, "#e1c9a8");
-  for (const z of [-.59, .59]) bloque(camaBlacky, 0, .32, z, 2.12, .29, .18, "#af8971");
+  bloque(camaBlacky, 0, .32, -.59, 2.12, .29, .18, "#af8971");
+  // El costado de delante baja casi hasta el suelo: es la franja que lleva su nombre.
+  bloque(camaBlacky, 0, .265, .605, 2.17, .4, .21, "#af8971");
   bloque(camaBlacky, -.99, .32, 0, .19, .29, 1.03, "#af8971");
   bloqueCapa(camaBlacky, -.26, .347, .04, 1.27, .044, .96, "#a5303a");
   bloque(camaBlacky, -.28, .382, .035, .37, .03, .115, oro);
   for (const x of [-.48, -.08]) bloque(camaBlacky, x, .385, .035, .126, .033, .246, oro);
   huella(camaBlacky, 0, 0, 2.17, 1.39, "cama-blacky");
+  // Su nombre y una huella, dorados, en la franja clara del costado que mira a la cámara.
+  // Va hacia la derecha: en el teléfono vertical el borde izquierdo de la cama queda fuera de la pantalla.
+  {
+    const dibujo = [
+      "#######..###.................###....................##.##...",
+      ".##..##...##..................##....................##.##...",
+      ".##...##..##..................##.................##.##.##.##",
+      ".##...##..##..................##.................##.......##",
+      ".##..##...##...####....####...##.###.###..###.......#####...",
+      ".#####....##..##..##..##..##..##.##...##..##.......#######..",
+      ".##..##...##....####..##......####....##..##.......#######..",
+      ".##...##..##...##.##..##......####.....####........###.###..",
+      ".##...##..##..##..##..##..##..##.##....####.................",
+      "#######..####..###.##..####..###.####...##..................",
+      "........................................##..................",
+      ".....................................##.##..................",
+      "......................................###...................",
+    ];
+    const lienzo = document.createElement("canvas");
+    lienzo.width = dibujo[0].length + 2;
+    lienzo.height = dibujo.length + 2;
+    const ctx = lienzo.getContext("2d");
+    const pintar = (color: (y: number) => string, borde: number) => dibujo.forEach((fila, y) => {
+      if (!ctx) return;
+      ctx.fillStyle = color(y);
+      for (let x = 0; x < fila.length; x++) if (fila[x] === "#") ctx.fillRect(x + 1 - borde, y + 1 - borde, 1 + 2 * borde, 1 + 2 * borde);
+    });
+    // El filo oscuro separa el dorado de la franja, que también es clara.
+    pintar(() => "#4b2620", 1);
+    pintar(y => y < 3 ? "#ffe08a" : y < 8 ? "#ffc64f" : "#e8a02e", 0);
+    const textura = texturaPixel(lienzo);
+    textura.colorSpace = T.SRGBColorSpace;
+    const material = new T.MeshBasicMaterial({ map: textura, transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    // De lejos se promedia: sin esto las letras parpadean al moverse la cámara.
+    textura.minFilter = T.LinearMipmapLinearFilter;
+    textura.generateMipmaps = true;
+    const punto = .0235, geometria = new T.PlaneGeometry(lienzo.width * punto, lienzo.height * punto);
+    extras.push(textura, material, geometria);
+    const nombreBlacky = new T.Mesh(geometria, material);
+    nombreBlacky.position.set(.97 - lienzo.width * punto / 2, .262, .713);
+    camaBlacky.add(nombreBlacky);
+  }
 
   const lienzoSiesta = document.createElement("canvas");
   lienzoSiesta.width = lienzoSiesta.height = 64;
@@ -4168,7 +4212,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
 
   let tiempoBlacky = 0, distanciaBlacky = 0, cicloBlacky = 0;
-  const puntoSiesta = new T.Vector3();
+  const puntoSiesta = new T.Vector3(), hocicoBlacky = new T.Vector3();
   let rutaSiesta: T.CurvePath<T.Vector3> | undefined;
   let faseSiesta: "paseo" | "entrada" | "cama" | "salida" = "paseo";
   let progresoSiesta = 0, relojSiesta = 0;
@@ -4249,14 +4293,6 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const sobreCama = enCasa ? 1 - suavizar(Math.hypot(x - camaBlacky.position.x, z - camaBlacky.position.z), .27, .81) : 0;
     blacky.position.y = .015 + (z < 13.4 ? .12 * sobrePiedras : 0)
       + (enCasa ? .15 * suavizar(10.9 - z, 0, .8) + .31 * sobreCama : 0);
-    suenoBlacky.forEach((sprite, i) => {
-      const fase = (ambiente * .48 + i / 3) % 1;
-      sprite.visible = siesta > .72;
-      sprite.position.set(-.48 + .29 * fase, .87 + .71 * fase, -.15);
-      sprite.material.opacity = siesta * .75 * Math.sin(fase * Math.PI);
-      sprite.scale.setScalar(.155 + .12 * fase);
-    });
-
     const ritmo = cicloBlacky * 2*Math.PI;
     const impulso = correr * pasoBlacky.marcha * .067 * Math.max(0, Math.sin(2*ritmo));
     for (const { pata, rodilla, pie, extremo, desfase } of patas) {
@@ -4302,6 +4338,19 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     cola.rotation.y = .31*(1-dormir)*Math.sin(t*3) + .72*reposo;
     punta.rotation.x = .12 + .53*reposo;
     punta.rotation.y = .26*(1-dormir)*Math.sin(t*3 - .65) + .48*reposo;
+
+    // Las Z nacen en el hocico, esté como esté girado, y suben hacia la sala.
+    if (siesta > .72) {
+      cabeza.updateWorldMatrix(true, false);
+      camaBlacky.worldToLocal(cabeza.localToWorld(hocicoBlacky.set(0, .06, .42)));
+    }
+    suenoBlacky.forEach((sprite, i) => {
+      const fase = (ambiente * .48 + i / 3) % 1;
+      sprite.visible = siesta > .72;
+      sprite.position.set(hocicoBlacky.x + .22 * fase, hocicoBlacky.y + .12 + .71 * fase, hocicoBlacky.z);
+      sprite.material.opacity = siesta * .75 * Math.sin(fase * Math.PI);
+      sprite.scale.setScalar(.155 + .12 * fase);
+    });
   }
 
   // El taller oculta parte del circuito. Un clic sobre su pared debe pasar de largo.
@@ -5478,8 +5527,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
           const lejos = Math.max(3.1 / (mitad * camara.aspect * .94), (movil.matches ? 1.28 : 1.62) * alto / (mitad * (cafe.abajo - cafe.arriba)));
           const subida = Math.min(.28, Math.asin(Math.min(1, 2.7 / lejos))), llano = lejos * Math.cos(subida);
           cafe.camara.set(cafe.foco.x + llano * Math.sin(.36), cafe.foco.y + lejos * Math.sin(subida), cafe.foco.z + llano * Math.cos(.36));
+          // En vertical se corre un poco a la izquierda para que entre el nombre de la cama de Blacky.
+          const corrido = camara.aspect < .7 ? .3 : 0;
+          cafe.camara.x -= corrido;
           const k = suavizar(cafe.peso, 0, 1);
-          cameraTarget.lerp(cafe.foco, k);
+          cameraTarget.lerp(puntoVista.copy(cafe.foco).setX(cafe.foco.x - corrido), k);
           cameraPosition.lerp(cafe.camara, k);
         }
         // Tras unos segundos sin tocar, la órbita vuelve suavemente al encuadre principal.
