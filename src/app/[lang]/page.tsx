@@ -22,7 +22,8 @@ import { cx } from "@/utils/cx";
 import { FichaCarta } from "@/components/ficha-carta";
 import { prepararVoz, type EstadoVoz, type CacheVoz } from "@/lib/voz-postal";
 import { pulirCarta, pulirNombre } from "@/lib/redaccion";
-import { generarRespuesta, sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
+import { responderSinIA } from "@/lib/respaldo";
+import { sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
 import { ajustarEfectos, fundirMaestro, burbujaChocolate, campanadaReloj, repiqueMedianoche, campanillaRetorno, cascabeles, firmaMensajero, rocePergamino, trazoPluma, plegarPapel, golpeTecla, iniciarFogata, iniciarMusica, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico, type Repique } from "@/lib/audio-polar";
 
@@ -896,7 +897,9 @@ export default function Home() {
       if (ctrl.signal.aborted && ctrl.signal.reason !== "plazo") return;
       if (process.env.NODE_ENV === "development") console.warn("[Santa] Flujo interrumpido. Usando plantilla local.");
       const local = { ...registro, nombre: pulirNombre(registro.nombre), ciudad: pulirNombre(registro.ciudad), carta: pulirCarta(registro.carta) };
-      await presentar({ ...local, respuesta: generarRespuesta(local, locale) });
+      // Sin servidor rige el mismo filtro: una carta delicada no recibe una postal alegre.
+      const { motivo, respuesta } = responderSinIA(registro, locale);
+      await presentar({ ...local, guardada: false, motivo, rechazada: Boolean(motivo), respuesta });
     } finally {
       clearTimeout(limite);
       alSellar.current = null;
@@ -1243,9 +1246,9 @@ export default function Home() {
                   <div className="consejo-globo" role="status">
                     {postalActual.respuesta.split(/\n+/).map((parrafo, i) => <p key={i}>{parrafo}</p>)}
                   </div>
-                  <p className="consejo-nota">{t("Esta carta no se guardó. Aquí tienes una hoja nueva.")}</p>
+                  <p className="consejo-nota">{t(postalActual.motivo === "ayuda" ? "Tu carta es privada: no se guardó ni se publicó." : "Esta carta no se guardó. Aquí tienes una hoja nueva.")}</p>
                   <button type="button" className="sello-boton" onClick={() => { setModoEntrega(false); setVista("mesa"); requestAnimationFrame(() => document.getElementById("carta")?.focus()); }}>
-                    {t("Escribir una carta de buenos deseos")}
+                    {t(postalActual.motivo === "ayuda" ? "Escribir otra carta" : "Escribir una carta de buenos deseos")}
                   </button>
                 </div>
               ) : postalActual && !abierta ? (

@@ -234,6 +234,38 @@ test("cartas no aptas: Santa responde y no se guardan; las demás se corrigen", 
   for (const l of ["es", "en-US"]) for (const m of ["ajena", "cruel"]) assert.ok(load("../src/lib/santa.ts").respuestaModeradaSanta(l, m).length <= 300);
 });
 
+test("sin Gemini, las cartas de peligro, odio o tristeza no reciben una postal alegre", async t => {
+  const previo = { ...process.env };
+  t.after(() => { for (const k in process.env) if (!(k in previo)) delete process.env[k]; Object.assign(process.env, previo); });
+  const { responderSinIA } = load("../src/lib/respaldo.ts");
+  const clase = carta => {
+    const { motivo, respuesta } = responderSinIA({ nombre: "Ana", ciudad: "Quito", pais: "EC", carta }, /[a-z] (?:my|you|to|me|the)\b/i.test(carta) ? "en-US" : "es");
+    return motivo ?? (/tristeza|feel sad/.test(respuesta) ? "triste" : "alegre");
+  };
+  const casos = {
+    ayuda: ["me quiero matar", "me quieor matar", "Me kiero m4tar", "me quiero m a t a r", "Santa, ya no quiero vivir", "quiero morir", "Quiero morirme", "pienso en suicidarme", "voy a quitarme la vida",
+      "mi papá me pega siempre", "me golpean en casa", "abusan de mí", "I want to die", "I want to kill myself", "I don’t want to live anymore", "my dad hits me", "puta vida, me quiero morir"],
+    cruel: ["quiero asesinar por odio", "quiero asesinae por odio", "voy a matarlos a todos", "ojalá te mueras", "muérete Santa", "odio a mi vecino", "te odio", "Eres un idiota", "quiero una bomba", "I will kill you", "I hate you", "Hitler"],
+    triste: ["Mi abuelito murió este año y lo extraño", "Estoy muy triste", "mi mamá está en el hospital", "My grandma passed away", "I feel lonely"],
+    alegre: ["Quiero una bici", "Me quiero morir de risa con mis primos", "Casi me muero de ganas de verte", "Quiero vivir en el Polo Norte", "No quiero vivir sin mi perrito nunca", "ya no quiero vivir lejos de mi abuela",
+      "Quiero un tomate y un mate", "Odio las verduras pero me las como", "Quiero cortarme el pelo", "Quiero que mi familia esté unida", "I love you Santa, bring me a kite to fly"],
+  };
+  for (const [esperado, cartas] of Object.entries(casos)) for (const carta of cartas) assert.equal(clase(carta), esperado, carta);
+  assert.match(responderSinIA({ nombre: "Ana", ciudad: "Quito", pais: "EC", carta: "me quiero matar" }).respuesta, /llama al 911/);
+  assert.match(responderSinIA({ nombre: "Ana", ciudad: "Oslo", pais: "NO", carta: "me quiero matar" }).respuesta, /número de emergencias de tu país/);
+
+  // Con Gemini activo o caído, una carta en peligro no llega a Gemini ni se guarda.
+  Object.assign(process.env, { SANTA_STORAGE: "memory", SANTA_VOICE: "off", SANTA_DAILY_LIMIT: "100", SANTA_TEXT: "gemini", GEMINI_API_KEY: "prueba" });
+  const llamadas = t.mock.method(globalThis, "fetch", async () => { throw new Error("caído"); });
+  t.mock.method(console, "error", () => {});
+  const enviar = async mensaje => (await (await POST(req({ ...carta, mensaje }))).json()).carta;
+  let r = await enviar("me quiero matar");
+  assert.ok(r.rechazada && r.motivo === "ayuda" && !r.guardada && llamadas.mock.callCount() === 0);
+  r = await enviar("quiero asesinar por odio");
+  assert.ok(r.rechazada && r.motivo === "cruel" && !r.guardada && llamadas.mock.callCount() > 0);
+  assert.ok(!(await buzon()).some(c => /matar|asesinar/.test(c.carta)));
+});
+
 test("la ubicación se convierte en ciudad y país", async () => {
   const { POST: ubicar } = load("../src/app/api/ubicacion/route.ts");
   const pedir = datos => ubicar(new Request("https://example.org", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(datos) }));

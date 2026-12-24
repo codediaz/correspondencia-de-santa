@@ -11,8 +11,8 @@ export interface CartaInput {
   carta: string;
 }
 
-/** "ajena": no es una carta para Santa (cuentas, tareas…). "cruel": ofensiva o dañina. */
-export type MotivoRechazo = "ajena" | "cruel";
+/** "ajena": no es una carta para Santa (cuentas, tareas…). "cruel": ofensiva o dañina. "ayuda": alguien podría estar en peligro. */
+export type MotivoRechazo = "ajena" | "cruel" | "ayuda";
 
 export interface CartaRecord extends CartaInput {
   pais?: string;
@@ -50,6 +50,27 @@ export function respuestaDatosPersonales(locale: Locale = "es") {
   return locale === "en-US"
     ? "Thank you for writing to me! Your letter has a phone number, email or address, and anyone can read this mailbox. I set it aside to keep you safe. Will you write it again without those details?\n\nWith love,\nSanta Claus"
     : "¡Gracias por escribirme! Tu carta lleva un teléfono, un correo o una dirección, y este buzón lo puede leer cualquiera. La dejé a un lado para cuidarte. ¿Me la escribes de nuevo sin esos datos?\n\nCon cariño,\nSanta Claus";
+}
+
+/** Emergencias por país. Donde no hay seguridad del número, se pide marcar el del país sin citarlo. */
+const EMERGENCIAS: Record<string, string> = {
+  AR: "911", AU: "000", CA: "911", CO: "123", CR: "911", DO: "911", EC: "911", ES: "112", GB: "999", HN: "911", IE: "112",
+  MX: "911", NZ: "111", PA: "911", PR: "911", PY: "911", SV: "911", US: "911", UY: "911", VE: "911",
+};
+
+/** Alguien habla de hacerse daño o de que se lo hacen: sin magia ni bromas, acompañar y llevarle a pedir ayuda. */
+export function respuestaApoyo(locale: Locale = "es", pais?: string) {
+  const numero = pais && Object.hasOwn(EMERGENCIAS, pais) ? EMERGENCIAS[pais] : undefined;
+  return locale === "en-US"
+    ? `Thank you for telling me. What you feel matters, and so do you. You don't have to go through this alone.\n\nPlease talk right now with someone you trust, such as family, a teacher, or a friend, and stay close to them. If you are in danger, call ${numero ?? "your local emergency number"}. There are people ready to listen and help you.\n\nWith all my love,\nSanta Claus`
+    : `Gracias por contármelo. Lo que sientes importa, y tú también. No tienes que pasar por esto a solas.\n\nPor favor, habla ahora mismo con alguien de confianza, como tu familia, una profesora o un amigo, y quédate cerca de esa persona. Si estás en peligro, llama al ${numero ?? "número de emergencias de tu país"}. Hay personas listas para escucharte y ayudarte.\n\nCon todo mi cariño,\nSanta Claus`;
+}
+
+/** Carta triste sin IA: compañía en vez de fiesta. */
+export function respuestaConsuelo({ nombre, ciudad }: CartaInput, locale: Locale = "es") {
+  return locale === "en-US"
+    ? `Dear ${nombre},\n\nI read your letter from ${ciudad} slowly, sitting by the fire. Thank you for trusting me with something so important. It is okay to feel sad or afraid, even at Christmas.\n\nShare what you feel with someone who loves you, and let them give you a long hug. I am sending you one too, all the way from the North Pole.\n\nWith all my love,\nSanta Claus`
+    : `${saludar(nombre)}:\n\nLeí tu carta desde ${ciudad} despacio, junto a la chimenea. Gracias por confiarme algo tan importante. Está bien sentir tristeza o miedo, también en Navidad.\n\nCuéntale lo que sientes a alguien que te quiera y deja que te dé un abrazo largo. Yo te mando otro desde el Polo Norte, de los que abrigan por dentro.\n\nCon todo mi cariño,\nSanta Claus`;
 }
 
 type PlantillaSanta = (input: CartaInput & { expresion: string }) => string;

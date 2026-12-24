@@ -5,9 +5,10 @@ import { preferredLocale, translate } from "@/lib/locale";
 import { type NextRequest, NextResponse } from "next/server";
 import { atenderCarta } from "@/lib/gemini";
 import { pulirCarta, pulirNombre } from "@/lib/redaccion";
-import { generarRespuesta, respuestaDatosPersonales, respuestaModeradaSanta, type CartaRecord } from "@/lib/santa";
+import { enPeligro, responderSinIA } from "@/lib/respaldo";
+import { generarRespuesta, type CartaRecord } from "@/lib/santa";
 import { guardar, nube, recientes, reservar, vozActiva } from "@/lib/buzon";
-import { datosPersonales, esAjena, esPeticionPropia, esquemaCarta, leerCuerpo, limitar, moderar, redCliente } from "@/lib/seguridad";
+import { esPeticionPropia, esquemaCarta, leerCuerpo, limitar, redCliente } from "@/lib/seguridad";
 
 const MAX_BYTES_CUERPO = 8 * 1024;
 
@@ -90,10 +91,11 @@ export async function POST(request: NextRequest) {
   let luz: Luz | undefined;
   async function* eventos() {
     yield { inicio: registro, ...cupo };
-    const conGemini = process.env.SANTA_TEXT === "gemini";
+    // Si alguien puede estar en peligro, la respuesta es fija y la carta no sale de aquí: ni Gemini ni buzón.
+    const conGemini = process.env.SANTA_TEXT === "gemini" && !enPeligro(carta);
     // Sin IA decide el filtro de palabras. Con IA decide el contexto ("Rob" es un nombre, no un robo).
-    const sospecha = moderar(nombre, ciudad, carta) ? "cruel" : esAjena(carta) ? "ajena" : undefined;
-    let disponible = conGemini || !sospecha;
+    const sinIA = responderSinIA({ nombre, ciudad, carta, pais }, locale);
+    let disponible = conGemini || !sinIA.motivo;
     if (disponible) {
       try {
         disponible = await reservar(red);
@@ -110,9 +112,7 @@ export async function POST(request: NextRequest) {
       yield { respuesta: registro.respuesta };
     } else {
       Object.assign(registro, { nombre: pulirNombre(nombre), ciudad: pulirNombre(ciudad), carta: pulirCarta(carta) });
-      registro.motivo = sospecha;
-      registro.respuesta = !sospecha ? generarRespuesta(registro, locale)
-        : datosPersonales(nombre, ciudad, carta) ? respuestaDatosPersonales(locale) : respuestaModeradaSanta(locale, sospecha);
+      Object.assign(registro, sinIA);
       yield { local: registro.respuesta };
     }
     registro.rechazada = Boolean(registro.motivo);
