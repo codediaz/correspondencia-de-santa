@@ -126,27 +126,28 @@ test("sin voz, Firestore guarda la carta sin exigir bucket", async t => {
   assert.equal((await voz(req({ id: postal.id }))).status, 404);
 });
 
-test("respuestas de Santa de 350 a 400 caracteres, con jerga del país", async t => {
+test("cincuenta postales por idioma sin jerga asignada al país", async t => {
   const { atenderCarta, MAX_RESPUESTA, recortarRespuesta } = load("../src/lib/gemini.ts");
   const { generarRespuesta } = load("../src/lib/santa.ts");
-  const { jergaDe } = load("../src/lib/jerga.ts");
   const { impublicable } = load("../src/lib/seguridad.ts");
-  const { paises } = load("../src/lib/origen.ts");
   assert.equal(recortarRespuesta(" Hola, Ana. "), "Hola, Ana.");
   const larga = recortarRespuesta("Una frase amable para Ana. ".repeat(20));
   assert.ok(larga.length <= MAX_RESPUESTA && larga.endsWith("Ana."));
   assert.ok(recortarRespuesta("palabra ".repeat(80)).length <= MAX_RESPUESTA);
-  for (const locale of ["es", "en-US"]) for (const pais of [undefined, ...Object.keys(paises)]) for (let i = 0; i < 4; i++) {
+  for (const locale of ["es", "en-US"]) {
     for (const [nombre, ciudad] of [["Ana", "Lima"], ["Sebastián", "Guayaquil"]]) {
-      const texto = generarRespuesta({ nombre, ciudad, pais, carta: "x".repeat(5 + i) }, locale);
-      assert.ok(texto.length >= 350 && texto.length <= 400, `${locale} ${pais} ${i} ${nombre}: ${texto.length}`);
-      assert.ok(!impublicable(texto), `${locale} ${pais}: ${texto}`);
+      const mensajes = new Set();
+      for (let i = 0; i < 50; i++) {
+        const texto = generarRespuesta({ nombre, ciudad, pais: "CL", carta: "Hola" }, locale);
+        assert.ok(texto.length >= 350 && texto.length <= 400, texto);
+        assert.ok(!impublicable(texto));
+        assert.doesNotMatch(texto, /bacán/i);
+        assert.ok(texto.includes(nombre) && texto.includes(ciudad));
+        mensajes.add(texto);
+      }
+      assert.equal(mensajes.size, 50);
     }
-    assert.ok(!impublicable(...jergaDe(pais, locale)), `${locale} ${pais}`);
-    assert.ok(generarRespuesta({ nombre: "N".repeat(40), ciudad: "C".repeat(30), pais, carta: "x".repeat(i) }, locale).length <= 470);
   }
-  assert.match(generarRespuesta({ nombre: "Ana", ciudad: "Quito", pais: "EC", carta: "Hola" }), /¡Qué bacán!/);
-  // Gemini recibe el nombre del país y ejemplos; sin país, ninguno de los dos.
   const previo = process.env.GEMINI_API_KEY;
   t.after(() => { if (previo === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previo; });
   process.env.GEMINI_API_KEY = "prueba";
@@ -158,7 +159,7 @@ test("respuestas de Santa de 350 a 400 caracteres, con jerga del país", async t
   const pedir = pais => atenderCarta({ nombre: "Ana", ciudad: "Quito", carta: "Quiero paz.", pais });
   assert.equal((await pedir("EC")).respuesta, "Hola, Ana.");
   assert.equal(datos.pais, "Ecuador");
-  assert.ok(datos.jerga.includes("¡Qué bacán!"));
+  assert.ok(!("jerga" in datos));
   await pedir();
   assert.ok(!("pais" in datos) && !("jerga" in datos));
 });
@@ -564,6 +565,21 @@ test("una carta con datos personales no se publica aunque Gemini la apruebe", as
   assert.equal((await buzon()).length, antes + 1);
   const { respuestaDatosPersonales } = load("../src/lib/santa.ts");
   for (const l of ["es", "en-US"]) assert.ok(respuestaDatosPersonales(l).length <= 300);
+});
+
+test("Gemini amplía el cupo de Navidad y vuelve al habitual el día 26 UTC", t => {
+  const { consumir } = load("../src/lib/buzon.ts");
+  const previo = process.env.SANTA_TEXT;
+  process.env.SANTA_TEXT = "gemini";
+  t.after(() => { process.env.SANTA_TEXT = previo; });
+  for (const [dia, permite] of [["2026-12-23", false], ["2026-12-24", true], ["2026-12-25", true], ["2026-12-26", false]]) {
+    assert.equal(Boolean(consumir({ dia, usadas: 100 }, dia, "red")), permite);
+    let cuota;
+    for (let i = 0; i < (permite ? 60 : 10); i++) cuota = consumir(cuota, dia, "familias");
+    assert.ok(cuota);
+    assert.equal(consumir(cuota, dia, "familias"), null);
+    assert.equal(consumir({ dia, usadas: permite ? 3000 : 100 }, dia, "otra"), null);
+  }
 });
 
 test("cupo por red: una conexión no agota el de todos y no se guarda su IP", () => {

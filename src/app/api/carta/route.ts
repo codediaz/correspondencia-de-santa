@@ -94,8 +94,8 @@ export async function POST(request: NextRequest) {
     // Si alguien puede estar en peligro, la respuesta es fija y la carta no sale de aquí: ni Gemini ni buzón.
     const conGemini = process.env.SANTA_TEXT === "gemini" && !enPeligro(carta);
     // Sin IA decide el filtro de palabras. Con IA decide el contexto ("Rob" es un nombre, no un robo).
-    const sinIA = responderSinIA({ nombre, ciudad, carta, pais }, locale);
-    let disponible = conGemini || !sinIA.motivo;
+    const sinIA = conGemini ? undefined : responderSinIA({ nombre, ciudad, carta, pais }, locale);
+    let disponible = conGemini || !sinIA?.motivo;
     if (disponible) {
       try {
         disponible = await reservar(red);
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
       yield { respuesta: registro.respuesta };
     } else {
       Object.assign(registro, { nombre: pulirNombre(nombre), ciudad: pulirNombre(ciudad), carta: pulirCarta(carta) });
-      Object.assign(registro, sinIA);
+      Object.assign(registro, sinIA ?? responderSinIA({ nombre, ciudad, carta, pais }, locale));
       yield { local: registro.respuesta };
     }
     registro.rechazada = Boolean(registro.motivo);

@@ -82,7 +82,10 @@ export function consumir(actual: Cuota | undefined, dia: string, red: string): C
   const { usadas, sal = randomUUID(), redes = {} }: Partial<Cuota> & { usadas: number } = actual?.dia === dia ? actual : { usadas: 0 };
   const clave = createHash("sha256").update(sal + red).digest("hex").slice(0, 24);
   const propias = redes[clave] ?? 0;
-  if (usadas >= limiteDiario() || propias >= limitePorRed()) return null;
+  const navidad = process.env.SANTA_TEXT === "gemini" && /^\d{4}-12-2[45]$/.test(dia);
+  const total = limiteDiario() * (navidad ? 30 : 1);
+  const porRed = limitePorRed() * (navidad ? 6 : 1);
+  if (usadas >= total || propias >= porRed) return null;
   return { dia, usadas: usadas + 1, sal, redes: { ...redes, [clave]: propias + 1 } };
 }
 

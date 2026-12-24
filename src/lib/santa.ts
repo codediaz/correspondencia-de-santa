@@ -1,4 +1,3 @@
-import { expresionDe } from "./jerga";
 import type { Locale } from "./locale";
 
 export const sellosNavidenos = ["Muñeco de nieve", "Duende navideño", "Rodolfo"] as const;
@@ -73,76 +72,62 @@ export function respuestaConsuelo({ nombre, ciudad }: CartaInput, locale: Locale
     : `${saludar(nombre)}:\n\nLeí tu carta desde ${ciudad} despacio, junto a la chimenea. Gracias por confiarme algo tan importante. Está bien sentir tristeza o miedo, también en Navidad.\n\nCuéntale lo que sientes a alguien que te quiera y deja que te dé un abrazo largo. Yo te mando otro desde el Polo Norte, de los que abrigan por dentro.\n\nCon todo mi cariño,\nSanta Claus`;
 }
 
-type PlantillaSanta = (input: CartaInput & { expresion: string }) => string;
+// Diez escenas del taller y cinco deseos forman cincuenta postales por idioma.
+const postales = {
+  es: {
+    escenas: [
+      "Abrí tu sobre junto a la ventana del taller. Un copo se quedó en el cristal y, por un momento, tuve la impresión de que también él se había detenido a leer conmigo.",
+      "Rodolfo oyó el crujido del papel y asomó la nariz por encima de mi hombro. Le acerqué una silla y allí nos quedamos los dos, compartiendo un rato de lectura.",
+      "Estaba remendando un bolsillo de mi abrigo cuando llegó el correo. Guardé la aguja, encendí la lámpara de mi mesa y me tomé un momento para leer tus palabras.",
+      "La campana de la estación acababa de sonar cuando un duende me acercó tu sobre. Todavía llevaba las manoplas puestas y tuve que quitármelas para abrirlo con cuidado.",
+      "Hoy encontré tu carta encima de mi cuaderno de rutas. Aparté los mapas, acerqué mi sillón al fuego y disfruté de ese pequeño viaje que se puede hacer leyendo.",
+      "La señora Claus estaba sacando pan del horno cuando abrí tu carta. Me guardó una rebanada y se sentó a mi lado mientras yo terminaba de leer junto a la cocina.",
+      "Tu sobre llegó mientras colgábamos una estrella de papel. Dejé la escalera junto al árbol y me senté en el último peldaño para dedicarle un rato a tu carta.",
+      "Esta tarde el viento hizo bailar los cascabeles del trineo. Cerré la puerta del taller, puse tu carta bajo la luz de mi lámpara y disfruté de leerte en calma.",
+      "Había un lápiz detrás de mi oreja y otro entre mis dedos cuando empecé a contestarte. Los duendes se echaron a reír al verme buscar por todas partes con qué escribir.",
+      "Me llevé tu carta al rincón donde guardo los libros. Allí hay una manta de cuadros y una silla que cruje un poquito cada vez que me inclino para leer una línea.",
+    ],
+    deseos: [
+      "Deseo que esta Navidad alguien te escuche con tiempo, como yo he podido hacer hoy. A veces lo más bonito que podemos regalarnos es un rato de compañía.",
+      "Ojalá el año que empieza te traiga algo que aprender por puro gusto y una persona con quien compartir tu primer intento. Me alegrará pensar en ti ese día.",
+      "Te deseo un día con sitio para las cosas pequeñas, desde una conversación tranquila hasta una risa inesperada. Aquí tienes un amigo que se acuerda de ti.",
+      "Mi deseo para ti es que encuentres un lugar donde puedas ser tú y contar lo que sientes. Desde este rincón nevado te mando un abrazo para cuando lo necesites.",
+      "Espero que estas fiestas te dejen un recuerdo sencillo y bonito, de esos que vuelven a la memoria mucho después y todavía consiguen dibujarnos una sonrisa.",
+    ],
+  },
+  "en-US": {
+    escenas: [
+      "I opened your envelope by the workshop window. A snowflake caught on the glass, and for a moment it looked as though it had stopped there to read along with me.",
+      "Rudolph heard the paper rustle and poked his nose over my shoulder. I pulled up a chair and the two of us spent a quiet moment together with your letter.",
+      "I was mending a pocket in my red coat when the mail arrived. I put my needle away, turned on my desk lamp and took a little time to enjoy the words you sent.",
+      "The station bell had just rung when an elf brought me your envelope. I still had my mittens on and had to slip them off so I could open your letter carefully.",
+      "I found your letter on top of my book of sleigh routes. I set my maps aside and pulled my chair up to the fire for the kind of journey you can take by reading.",
+      "Mrs. Claus was taking bread out of the oven when I opened your letter. She saved me a warm slice and sat beside me while I finished reading at the kitchen table.",
+      "Your envelope arrived while we were hanging a paper star. I left the ladder by the tree and perched on the bottom step to give your letter my full attention.",
+      "This afternoon the wind set the sleigh bells ringing all by itself. I shut the workshop door, set your letter under my lamp and enjoyed a quiet moment with it.",
+      "I had a pencil behind my ear and another in my hand as I sat down to answer you. The elves had a good laugh when I asked if anyone had seen something to write with.",
+      "I took your letter over to the corner where I keep my books. There is a checked blanket there and a chair that creaks a little whenever I lean in to read a line.",
+    ],
+    deseos: [
+      "My Christmas wish is that someone takes the time to listen to you, just as I got to do today. A little time together is one of the loveliest gifts I know.",
+      "May the new year bring you something to learn just for the fun of it and someone to share your very first try. I will be smiling at the thought of you that day.",
+      "I wish you a day with room for the little things, from a quiet conversation to a laugh you never saw coming. You have a friend up here who is thinking of you.",
+      "My wish for you is a place where you can be yourself and say how you feel. From this snowy corner of the world I am sending a hug for whenever you need one.",
+      "I hope these holidays leave you with a lovely little memory, the kind that comes back to you long afterwards and still manages to put a smile on your face.",
+    ],
+  },
+};
 
-// Con un nombre y una ciudad corrientes, cada plantilla queda entre 350 y 400 caracteres.
-const PLANTILLAS_SANTA: PlantillaSanta[] = [
-  ({ nombre, ciudad, expresion }) =>
-    `${saludar(nombre)}:\n\n` +
-    `${expresion} Tu carta llegó desde ${ciudad} hasta el Polo Norte y acabo de leerla junto a la chimenea, con una taza de chocolate caliente. Los elfos se asomaron para escucharla y terminaron aplaudiendo.\n\n` +
-    `Rodolfo ya está puliendo su nariz brillante. Sigue compartiendo tu alegría con quienes más quieres, que esa es la verdadera magia.\n\n` +
-    `Con todo mi cariño,\nSanta Claus`,
+const turnos = { es: Math.floor(Math.random() * 50), "en-US": Math.floor(Math.random() * 50) };
 
-  ({ nombre, ciudad, expresion }) =>
-    `¡Hola, ${nombre}!\n\n` +
-    `${expresion} Hoy sonó la campanita del buzón mágico y era tu carta, recién llegada de ${ciudad}. La leí en voz alta en el taller y nos sacó una gran sonrisa a mí y a todos los elfos.\n\n` +
-    `Ya marqué tu ciudad en el gran mapa del trineo. Esta Navidad regala muchos abrazos, de esos que calientan mucho más que mi abrigo rojo.\n\n` +
-    `Un abrazo gigante,\nSanta Claus`,
-
-  ({ nombre, ciudad, expresion }) =>
-    `${saludar(nombre)}:\n\n` +
-    `${expresion} ¡Gracias por escribirme desde ${ciudad}! Afuera nevaba mucho cuando llegó tu carta, y en el taller hicimos una pausa para leerla juntos. Hasta los renos levantaron las orejas para no perderse nada.\n\n` +
-    `Nunca dejes de creer en la magia de estas fiestas: vive en cada gesto amable que tienes con los demás.\n\n` +
-    `Con afecto navideño,\nSanta Claus`,
-
-  ({ nombre, ciudad, expresion }) =>
-    `¡Jo, jo, jo! Saludos, ${nombre}:\n\n` +
-    `${expresion} Recibí tu hermosa carta desde ${ciudad} y la guardé en mi cajón favorito, el de las que me alegran el día. Mensajes como el tuyo llenan de energía y de risas a todo el taller.\n\n` +
-    `Rodolfo y yo estamos dejando listo el trineo. Mira al cielo en Nochebuena y piensa muy fuerte en tu deseo más bonito.\n\n` +
-    `¡Feliz Navidad!\nSanta Claus`,
-];
-
-const englishReplies: PlantillaSanta[] = [
-  ({ nombre, ciudad, expresion }) => `Dear ${nombre},
-
-${expresion} Your letter made it all the way from ${ciudad} to the North Pole! I read it by the fire with a mug of hot cocoa while the elves wrapped the last presents. Rudolph poked his shiny nose over my shoulder to peek.
-
-Keep sharing your joy with the people you love most. That is where the real magic of Christmas lives.
-
-Merry Christmas!
-Santa Claus`,
-  ({ nombre, ciudad, expresion }) => `Ho, ho, ho, ${nombre}!
-
-${expresion} Guess what landed in my magic mailbox today? A letter from you! I read it out loud in the workshop, and all the elves clapped until their hats fell off.
-
-We are sending a great big Christmas hug all the way to ${ciudad}. Pass it on to someone who needs one, because hugs always grow bigger when you share them.
-
-Your friend,
-Santa Claus`,
-  ({ nombre, ciudad, expresion }) => `Dear ${nombre},
-
-${expresion} Snow was falling on my workshop when your letter from ${ciudad} arrived. We took a cozy little cocoa break to read it, and even the reindeer perked up their ears to listen in. Thank you for thinking of us!
-
-Never stop believing in the magic of this season. It shines in every kind thing you do, even the smallest ones.
-
-With love,
-Santa Claus`,
-  ({ nombre, ciudad, expresion }) => `Hello, ${nombre}!
-
-${expresion} Thank you for writing to me from ${ciudad}. I put your letter in my favorite drawer, the one for the letters that brighten my whole day.
-
-An elf just rang the sleigh bells outside my window, so it is time to check the sleigh with Rudolph. Look up at the sky on Christmas Eve and think of your very happiest wish.
-
-With love,
-Santa Claus`,
-];
-
-/** Respuesta de Santa sin IA, a partir de los datos de la carta y con una expresión del país. */
-export function generarRespuesta({ nombre, ciudad, carta, pais }: CartaInput & { pais?: string }, locale: Locale = "es"): string {
-  const replies = locale === "en-US" ? englishReplies : PLANTILLAS_SANTA;
-  const indice =
-    (nombre.length + ciudad.length + carta.length) % replies.length;
-  return replies[indice]({ nombre, ciudad, carta, expresion: expresionDe(pais, locale) });
+export function generarRespuesta({ nombre, ciudad }: CartaInput & { pais?: string }, locale: Locale = "es"): string {
+  const { escenas, deseos } = postales[locale];
+  const turno = turnos[locale];
+  // Siete es coprimo con cincuenta: se recorren todas las combinaciones antes de repetir.
+  turnos[locale] = (turno + 7) % (escenas.length * deseos.length);
+  const saludo = locale === "es" ? saludar(nombre) + ":" : "Dear " + nombre + ",";
+  const firma = locale === "es" ? `Un abrazo hasta ${ciudad},` : `Sending love to ${ciudad},`;
+  return `${saludo}\n\n${escenas[turno % escenas.length]}\n\n${deseos[Math.floor(turno / escenas.length)]}\n\n${firma}\nSanta Claus`;
 }
 
 /** Mensaje de cariño cuando una carta no se guarda y no hay respuesta de la IA. */
