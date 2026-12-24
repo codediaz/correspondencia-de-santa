@@ -469,6 +469,10 @@ main > section {background-color:#fffbef;}
 }
 
 .control-musica {position:relative;display:inline-flex}
+.aviso-sonido {position:absolute;top:calc(100% + .5rem);right:0;width:max-content;padding:.55rem .8rem;border:1px solid #bc9866;border-radius:1rem;background:#302922;color:#ffeac5;font:600 .8rem/1.3 system-ui;box-shadow:0 3px 12px #0004}
+.noche .aviso-sonido {left:0;right:auto}
+@media(prefers-reduced-motion:no-preference){.aviso-sonido {animation:invitar-sonido 1.4s ease-in-out 3}}
+@keyframes invitar-sonido {50%{translate:0 3px}}
 .volumen-musica {position:absolute;z-index:4;top:100%;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:.55rem;padding:.65rem .85rem;color:#ffeac5;background:#302922;border:1px solid #bc9866;border-radius:.6rem;font-size:.8rem}
 /* En pantallas estrechas el volumen se alinea a la derecha para no salirse. */
 @media(max-width:600px){.game-hud .volumen-musica {left:auto;right:-3rem;transform:none}}

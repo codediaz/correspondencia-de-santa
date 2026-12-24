@@ -974,6 +974,9 @@ export default function Home() {
         title={t(suena ? "Silenciar" : sonido ? "El sonido empezará con tu primer toque" : "Activar sonido")}
         onClick={e => { alternarSonido(); e.currentTarget.focus(); }}>
         <IconoSonido aria-hidden="true" />
+        {cookiesDespejadas && !guiaAbierta && sonido && motor && !corriendo && (
+          <span className="aviso-sonido">{t("Toca para escuchar la Navidad")}</span>
+        )}
       </button>
       <label className="volumen-musica">{t("Música")}
         <input type="range" min="0" max="100" value={volumen} aria-label={t("Volumen de la música")}
