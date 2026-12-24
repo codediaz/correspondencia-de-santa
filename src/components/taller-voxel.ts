@@ -1204,68 +1204,183 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     panel.scale.set(ancho, alto, largo);
     panel.position.set(x, y, z);
     padre.add(panel);
+    return panel;
   }
   const pisoPostal = 3.94, nogalPostal = "#70412e";
+  const centroNave = -4.8, broncePostal = "#47332c";
   const ANDEN_Z0 = -6, ANDEN_Z1 = 7.5;
   {
-    const largo = ANDEN_Z1 - ANDEN_Z0, medio = (ANDEN_Z0 + ANDEN_Z1) / 2;
+    const inicioNave = -17.25, largo = ANDEN_Z1 - inicioNave, medio = (inicioNave + ANDEN_Z1) / 2;
     for (let z = ANDEN_Z0 - .6; z < ANDEN_Z1 + .6; z += .5) huella(estacion, 0, z + .25, 3.05, .5, "anden");
     for (const x of [-1.2, 1.2]) for (const z of [6.6, 2, -2.6]) huella(estacion, x, z, .3, .3);
     bloque(estacion, 0, .28, medio, 3, .5, largo, "#8a5638");
-    for (let z = ANDEN_Z0 + .4; z < ANDEN_Z1; z += .8) bloqueCapa(estacion, 0, .535, z, 3.02, .02, .05, "#6b3f2a");
+    for (let z = inicioNave + .4; z < ANDEN_Z1; z += .8) bloqueCapa(estacion, 0, .535, z, 3.02, .02, .05, "#6b3f2a");
     bloque(estacion, 1.46, .545, medio, .08, .03, largo, oro);
     bloque(estacion, -1.42, .57, medio, .16, .07, largo, "#f4f9ff");
-    for (const z of [ANDEN_Z0 - .3, ANDEN_Z1 + .3]) bloque(estacion, 0, .12, z, 2.6, .24, .6, "#7a4b33");
-    // Andén abierto sobre los seis apoyos originales.
-    for (const x of [-1.2, 1.2]) for (const z of [6.6, 2, -2.6]) {
-      bloque(estacion, x, 2.08, z, .22, 3.1, .22, aceroPostal);
-      bloque(estacion, x, 3.44, z, .3, .11, .3, latonPostal);
-      bloque(estacion, x, .78, z, .28, .46, .28, cantoPostal);
+    for (const z of [inicioNave - .3, ANDEN_Z1 + .3]) bloque(estacion, 0, .12, z, 2.6, .24, .6, "#7a4b33");
+    // Tres cuerpos sobre la misma plataforma: cuatro vanos centrales y tres por ala.
+    const modulo = 2.4, largoNave = 10 * modulo, semiArco = 2 * modulo;
+    const marfil = "#e2cba4", piedra = "#bc9f79", filete = "#efcd88";
+    // Las molduras siguen el plano YZ de la fachada y se agrupan con la fábrica fija.
+    function moldura(x: number, y: number, z: number, radio: number, alto: number,
+      fondo: number, espesor: number, color: string, pasos = 10) {
+      for (let i = 0; i < pasos; i++) {
+        const a = i * Math.PI / pasos, b = (i + 1) * Math.PI / pasos;
+        const y0 = alto * Math.sin(a), y1 = alto * Math.sin(b);
+        const z0 = radio * Math.cos(a), z1 = radio * Math.cos(b);
+        bloque(estacion, x, y + (y0 + y1) / 2, z + (z0 + z1) / 2,
+          fondo, espesor, Math.hypot(y1 - y0, z1 - z0) + espesor * .14, color)
+          .rotation.x = Math.atan2(y1 - y0, z0 - z1);
+      }
     }
-    for (let i = 0; i < 15; i++) {
-      bloque(estacion, -1.39, 2.07, -3.13 + i * .71, .09, 3.02, .67, i % 2 ? nogalPostal : "#85533c");
+    bloque(estacion, 0, 3.74, centroNave, 3.26, .24, largoNave + .3, broncePostal);
+    bloque(estacion, 0, pisoPostal - .04, centroNave, 3.04, .08, largoNave, nogalPostal);
+    bloque(estacion, -1.41, 3.57, centroNave, .16, 6.08, largoNave, nogalPostal);
+    for (const [y, ancho, alto, color] of [[3.65, .25, .14, piedra], [3.79, .34, .13, marfil],
+      [3.9, .38, .055, latonPostal], [6.48, .29, .15, marfil], [6.6, .34, .078, filete]] as const) {
+      bloque(estacion, 1.56, y, centroNave, ancho, alto, largoNave + .08, color);
     }
-    bloque(estacion, 0, 3.74, 1.86, 3.26, .24, 10.88, aceroPostal);
-    for (const x of [-1.41, 1.41]) {
-      bloque(estacion, x, 3.573, 1.86, .12, .07, 10.72, "#fff1c2", true);
-      bloque(estacion, x, 3.905, 1.86, .13, .08, 10.79, latonPostal);
+    // Globos opalinos compartidos, sin luces puntuales por vano.
+    const globos = new T.InstancedMesh(geoEsfera, materialDe("#ffe4a4", true), 20);
+    estacion.add(globos);
+    mallasInstanciadas.push(globos);
+    const formaGlobo = new T.Matrix4();
+    for (let i = 0; i <= 10; i++) {
+      const z = centroNave + (5 - i) * modulo;
+      const principal = i === 3 || i === 7;
+      const ancho = principal ? .31 : .21;
+      // Fustes con basa, capitel y estría iluminada; el borde no invade la vía.
+      bloque(estacion, 1.18, 1.95, z, .29, 2.8, ancho, marfil);
+      bloque(estacion, 1.19, .8, z, .4, .52, ancho + .15, piedra);
+      bloque(estacion, 1.19, 2.65, z, .42, .19, ancho + .16, marfil);
+      for (const y of [1.08, 2.51, 2.78]) bloque(estacion, 1.21, y, z, .39, .062, ancho + .12, broncePostal);
+      bloque(estacion, 1.34, 1.78, z, .036, 1.31, .058, "#ffd77a", true);
+      bloque(estacion, 1.43, 5.19, z, principal ? .5 : .23, 2.61, ancho, marfil);
+      bloque(estacion, principal ? 1.7 : 1.57, 5.21, z, .038, 2.23, .07, latonPostal);
+      for (const y of [4.08, 5.65, 6.35]) bloque(estacion, 1.45, y, z, principal ? .6 : .32, .115, ancho + .12, piedra);
+      bloque(estacion, -1.2, 2.05, z, .22, 3.04, .22, broncePostal);
+      if (i === 10) continue;
+      const eje = z - modulo / 2;
+      moldura(1.18, 2.74, eje, 1.19, .79, .28, .2, marfil);
+      moldura(1.357, 2.74, eje, 1.12, .67, .06, .055, broncePostal);
+      bloque(estacion, 1.35, 3.48, eje, .14, .28, .21, latonPostal);
+      bloque(estacion, -.06, 3.586, eje, 2.53, .055, 2.34, nogalPostal);
+      bloque(estacion, -1.292, 5.36, eje, .056, 2.16, 2.24, i % 2 ? "#f6ab60" : "#ffbf75", true);
+      bloque(estacion, -1.292, 1.95, eje, .057, 2.6, 2.18, "#83533e");
+      // El primer vano queda libre para la entrada diagonal del puente.
+      if (i !== 0) {
+        moldura(1.49, 5.62, eje, 1.12, .79, .11, .105, broncePostal);
+        moldura(1.56, 5.62, eje, 1.05, .71, .046, .043, filete);
+        bloque(estacion, 1.54, 6.32, eje, .14, .19, .15, latonPostal);
+      }
+      for (let planta = 0; planta < 2; planta++) {
+        const y = planta ? 5.94 : 2.81;
+        const colgar = planta ? eje + .48 : eje;
+        bloque(estacion, .33, y + .48, colgar, .04, .63, .04, broncePostal);
+        bloque(estacion, .33, y + .19, colgar, .23, .1, .23, broncePostal);
+        globos.setMatrixAt(i * 2 + planta, formaGlobo.makeScale(.64, .64, .64).setPosition(.33, y, colgar));
+      }
     }
-    // Sala alta: el fondo luminoso, los montantes y el vidrio están en planos distintos.
-    bloque(estacion, 0, pisoPostal - .04, 1.86, 3.04, .08, 10.74, nogalPostal);
-    bloque(estacion, -1.37, 5.26, 1.86, .16, 2.78, 10.6, nogalPostal);
+    panelVidrio(estacion, 1.386, 5.32, -6, .032, 2.42, 21.55);
+    bloque(estacion, 1.43, 4.05, -6, .18, .28, 21.6, nogalPostal);
+    bloque(estacion, 1.46, 4.23, -6, .21, .054, 21.61, latonPostal);
+    // Marquesina suspendida sobre el andén. Termina antes de la boca del puente.
+    panelVidrio(estacion, 2.06, 3.51, -6, 1.37, .047, 21.55);
+    bloque(estacion, 2.76, 3.51, -6, .092, .13, 21.6, broncePostal);
+    bloque(estacion, 2.77, 3.428, -6, .067, .046, 21.57, "#ffd77a", true);
     for (let i = 0; i < 10; i++) {
-      const z = -2.91 + i * 1.06;
-      bloque(estacion, -1.27, 5.35, z, .055, 2.04, .97, "#ffac55", true);
-      bloque(estacion, -1.21, 6.11, z, .09, .06, .98, "#fff1c2", true);
+      const z = 4.8 - i * modulo;
+      bloque(estacion, 2.06, 3.5, z, 1.44, .09, .071, broncePostal);
+      bloque(estacion, 2.12, 3.98, z, 1.54, .045, .045, latonPostal).rotation.z = -.65;
     }
-    for (const z of [-3.41, 7.14]) {
-      panelVidrio(estacion, 0, 5.21, z, 2.85, 2.56, .036);
-      bloque(estacion, 0, 4.05, z, 2.93, .32, .12, nogalPostal);
-      bloque(estacion, 0, 5.25, z, .08, 2.7, .11, aceroPostal);
+
+    // Alas de dos aguas. Las dos crujías interiores suben respecto al pabellón extremo.
+    for (const lado of [-1, 1]) {
+      const borde = centroNave + lado * 12;
+      panelVidrio(estacion, 0, 5.25, borde, 2.83, 2.56, .036);
+      bloque(estacion, 0, 4.05, borde, 2.94, .3, .12, nogalPostal);
+      bloque(estacion, 0, 5.29, borde, .1, 2.71, .13, broncePostal);
+      for (let nivel = 0; nivel < 2; nivel++) {
+        const largo = nivel ? 2.67 : 4.8;
+        const eje = centroNave + lado * (nivel ? 10.94 : 7.2);
+        const alero = nivel ? 6.71 : 7.02;
+        const subida = nivel ? .96 : 1.46;
+        const inclinacion = Math.atan2(subida, 1.94);
+        bloque(estacion, 0, (6.46 + alero) / 2, eje, 3.33, alero - 6.45, largo, piedra);
+        bloque(estacion, 0, alero - .06, eje, 3.85, .16, largo + .035, broncePostal);
+        bloque(estacion, 0, alero + .045, eje, 3.92, .075, largo + .055, latonPostal);
+        for (const vertiente of [-1, 1]) {
+          const giro = -vertiente * inclinacion, ancho = Math.hypot(1.94, subida);
+          bloque(estacion, vertiente * .97, alero + subida / 2, eje, ancho, .17, largo, broncePostal).rotation.z = giro;
+          bloque(estacion, vertiente * .99, alero + subida / 2 + .146, eje, ancho + .054, .134, largo + .044, nevado).rotation.z = giro;
+        }
+        // Hastial retranqueado bajo la nieve, cerrado en ambos extremos.
+        for (let k = 0; k < 7; k++) {
+          bloque(estacion, 0, alero + subida * (k + .5) / 7, eje, 3.72 * (1 - (k + .5) / 7),
+            subida / 7 + .015, largo - .13, nogalPostal);
+        }
+        bloque(estacion, 0, alero + subida + .14, eje, .18, .13, largo + .065, nevado);
+      }
     }
-    for (const z of [-3.41, -1.57, .53, 2.83, 4.53, 7.14]) {
-      bloque(estacion, 1.41, 5.2, z, .13, 2.7, .105, aceroPostal);
+    // Gran luneta orientada hacia la aldea. La bóveda corre perpendicular a las vías.
+    const arranque = 6.92, flecha = 3.35, facetas = 18;
+    const luneta = new T.CircleGeometry(1, facetas, 0, Math.PI);
+    extras.push(luneta);
+    const cristalArco = new T.Mesh(luneta, vidrioPostal);
+    cristalArco.rotation.y = Math.PI / 2;
+    cristalArco.scale.set(semiArco, flecha, 1);
+    cristalArco.position.set(1.96, arranque, centroNave);
+    estacion.add(cristalArco);
+    // El contraluz ámbar se enfría hacia la parte alta de la bóveda.
+    const paño = document.createElement("canvas");
+    paño.width = 512;
+    paño.height = 256;
+    const cristal = paño.getContext("2d");
+    if (cristal) {
+      const reflejo = cristal.createLinearGradient(0, 0, 0, paño.height / 2);
+      reflejo.addColorStop(0, "#17364b");
+      reflejo.addColorStop(.48, "#34616b");
+      reflejo.addColorStop(.78, "#be8759");
+      reflejo.addColorStop(1, "#ffdc91");
+      cristal.fillStyle = reflejo;
+      cristal.fillRect(0, 0, 512, 256);
     }
-    // El último vano queda abierto al puente.
-    panelVidrio(estacion, 1.4, 5.3, .56, .036, 2.25, 7.87);
-    bloque(estacion, 1.43, 4.05, .56, .18, .32, 7.94, nogalPostal);
-    bloque(estacion, 1.44, 4.24, .56, .2, .05, 7.94, latonPostal);
-    bloque(estacion, 1.44, 6.46, 1.85, .22, .24, 10.74, aceroPostal);
-    // Cubierta a un agua con un pequeño vuelo y nieve sobre el canto.
-    const cubierta = grupo(estacion, 0, 6.91, 1.85);
-    cubierta.rotation.z = .21;
-    bloque(cubierta, 0, 0, 0, 3.79, .23, 11.44, aceroPostal);
-    bloque(cubierta, 0, .18, 0, 3.85, .15, 11.54, nevado);
-    bloque(cubierta, 1.79, -.15, 0, .1, .065, 11.29, "#fff1c2", true);
-    for (const z of [-5.28, 5.3]) bloque(cubierta, 0, -.22, z, 3.15, .23, .15, nogalPostal);
-    bloque(estacion, 1.37, 6.81, 1.86, .16, .59, 10.58, nogalPostal);
-    bloque(estacion, 1.47, 6.57, 1.86, .06, .045, 10.63, "#ffd77a", true);
+    const tinteArco = texturaPixel(paño);
+    const fondoTintado = new T.MeshBasicMaterial({ map: tinteArco });
+    extras.push(tinteArco, fondoTintado);
+    const fondoArco = new T.Mesh(luneta, fondoTintado);
+    fondoArco.rotation.y = Math.PI / 2;
+    fondoArco.scale.set(semiArco, flecha, 1);
+    fondoArco.position.set(1.12, arranque, centroNave);
+    estacion.add(fondoArco);
+    moldura(2.073, arranque, centroNave, 2.74, 1.96, .06, .058, latonPostal, facetas);
+    for (let i = 0; i < facetas; i++) {
+      const a = Math.PI * i / facetas, b = Math.PI * (i + 1) / facetas;
+      const dy = flecha * (Math.sin(b) - Math.sin(a)), dz = semiArco * (Math.cos(a) - Math.cos(b));
+      const y = arranque + flecha * Math.sin(a) + dy / 2, z = centroNave + semiArco * Math.cos(a) - dz / 2;
+      panelVidrio(estacion, .21, y, z, 3.86, .056, Math.hypot(dy, dz) - .012).rotation.x = Math.atan2(dy, dz);
+      if (i % 2 === 1) {
+        const alto = flecha * Math.sin(a), fondo = semiArco * Math.cos(a);
+        bloque(estacion, 2.005, arranque + alto / 2, centroNave + fondo / 2, .073, .069, Math.hypot(alto, fondo), latonPostal)
+          .rotation.x = -Math.atan2(alto, fondo);
+      }
+    }
+    for (const x of [-1.66, -.42, .82, 2.12]) moldura(x, arranque, centroNave, semiArco, flecha, .14, .18, broncePostal, facetas);
+    moldura(2.22, arranque, centroNave, semiArco, flecha, .097, .126, latonPostal, facetas);
+    moldura(2.16, arranque, centroNave, 4.56, 3.1, .085, .075, filete, facetas);
+    for (const lado of [-1, 1]) {
+      const z = centroNave + lado * semiArco;
+      bloque(estacion, 1.66, 5.38, z, .56, 2.88, .36, marfil);
+      bloque(estacion, 1.97, 5.34, z, .06, 2.45, .1, latonPostal);
+      bloque(estacion, 1.81, 6.78, z, .82, .28, .64, piedra);
+    }
     // Banco de espera y casilleros de correspondencia.
     bloque(estacion, -.36, 4.31, -2.5, .66, .16, 1.44, "#27625c");
     bloque(estacion, -.67, 4.58, -2.5, .11, .75, 1.44, "#27625c");
     for (const z of [-3, -2]) bloque(estacion, -.37, 4.04, z, .5, .35, .09, aceroPostal);
-    for (const z of [-.57, 1.81]) {
+    for (const z of [-.57, 1.81, -4.09, -8.58]) {
       bloque(estacion, .8, 4.63, z, .64, .11, 1.75, nogalPostal);
+      bloque(estacion, 1.13, 4.62, z, .036, .046, 1.68, "#ffd77a", true);
       for (const lado of [-1, 1]) bloque(estacion, .8, 4.22, z + lado * .72, .49, .7, .09, aceroPostal);
     }
     for (let i = 0; i < 5; i++) {
@@ -1276,32 +1391,86 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     for (let i = 0; i < 4; i++) {
       bloque(estacion, 1.096, 5.16 - i * .12, 1.22, .032, .055, .48 - i * .061, i === 2 ? "#ffd77a" : "#88ddd1", true);
     }
-    bloque(estacion, 1.55, 6.79, .6, .18, 1.05, 4.87, aceroPostal);
-    // Rótulo del Expreso Polar colgado del frente del techo
+    // Friso con letras de latón y frontón triangular sobre la clave de la bóveda.
+    bloque(estacion, .2, 6.77, centroNave, 3.93, .41, 9.64, nogalPostal);
+    bloque(estacion, 2.22, 6.96, centroNave, .32, .98, 9.54, broncePostal);
+    for (const y of [6.46, 7.46]) {
+      bloque(estacion, 2.24, y, centroNave, .45, .087, 9.72, latonPostal);
+    }
+    for (const lado of [-1, 1]) {
+      bloque(estacion, 2.42, 6.96, centroNave + lado * 4.09, .1, .29, .29, filete).rotation.x = Math.PI / 4;
+      bloque(estacion, 2.43, 6.96, centroNave + lado * 3.63, .09, .054, .5, latonPostal);
+    }
+    const perfilFronton = new T.Shape();
+    perfilFronton.moveTo(-2.67, 0);
+    perfilFronton.lineTo(0, 1.91);
+    perfilFronton.lineTo(2.67, 0);
+    perfilFronton.closePath();
+    const talla = new T.ExtrudeGeometry(perfilFronton, { depth: .32, bevelEnabled: false });
+    extras.push(talla);
+    const fronton = new T.Mesh(talla, materialDe(nogalPostal));
+    fronton.position.set(2.41, 9.76, centroNave);
+    fronton.rotation.y = Math.PI / 2;
+    estacion.add(fronton);
+    bloque(estacion, 2.5, 9.75, centroNave, .59, .18, 5.53, marfil);
+    bloque(estacion, 2.55, 9.61, centroNave, .49, .093, 5.31, latonPostal);
+    for (const lado of [-1, 1]) {
+      const z = centroNave + lado * 1.36;
+      bloque(estacion, 2.62, 10.73, z, .53, .21, 3.46, latonPostal).rotation.x = lado * .62;
+      bloque(estacion, 2.6, 10.92, z, .58, .15, 3.48, nevado).rotation.x = lado * .62;
+    }
+    bloque(estacion, 2.58, 11.94, centroNave, .17, .54, .17, broncePostal);
+    bloque(estacion, 2.58, 12.21, centroNave, .26, .26, .26, filete).rotation.x = Math.PI / 4;
     const lienzoEstacion = document.createElement("canvas");
-    lienzoEstacion.width = 512; lienzoEstacion.height = 112;
+    lienzoEstacion.width = 1024; lienzoEstacion.height = 144;
     const texEstacion = texturaPixel(lienzoEstacion);
     rotular(texEstacion, idioma => {
-      const c2 = lienzoEstacion.getContext("2d");
-      if (!c2) return;
-      c2.fillStyle = aceroPostal; c2.fillRect(0, 0, 512, 112);
-      c2.strokeStyle = "#e5c17b"; c2.lineWidth = 6; c2.strokeRect(8, 8, 496, 96);
-      c2.fillStyle = "#ffe8b0"; c2.textAlign = "center"; c2.textBaseline = "middle";
-      c2.font = "bold 50px sans-serif";
-      c2.fillText(translate(idioma, "EXPRESO POLAR"), 256, 58);
+      const ctx = lienzoEstacion.getContext("2d");
+      if (!ctx) return;
+      ctx.fillStyle = "#192f30";
+      ctx.fillRect(0, 0, 1024, 144);
+      ctx.strokeStyle = "#c79650";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(6, 6, 1012, 132);
+      const dorado = ctx.createLinearGradient(0, 18, 0, 126);
+      dorado.addColorStop(0, "#ffedb2");
+      dorado.addColorStop(.55, "#fcd689");
+      dorado.addColorStop(1, "#ce914b");
+      ctx.fillStyle = dorado;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "bold 102px Georgia, serif";
+      ctx.letterSpacing = "5px";
+      ctx.fillText(translate(idioma, "EXPRESO POLAR"), 512, 78, 964);
     });
     texEstacion.colorSpace = T.SRGBColorSpace;
     const matRotuloEstacion = new T.MeshBasicMaterial({ map: texEstacion });
     extras.push(texEstacion, matRotuloEstacion);
-    const rotuloEstacion = new T.Mesh(new T.PlaneGeometry(4.76, 1.01), matRotuloEstacion);
+    const rotuloEstacion = new T.Mesh(new T.PlaneGeometry(6.62, .91), matRotuloEstacion);
     extras.push(rotuloEstacion.geometry);
-    rotuloEstacion.position.set(1.67, 6.79, .6);
+    rotuloEstacion.position.set(2.415, 6.96, centroNave);
     rotuloEstacion.rotation.y = Math.PI / 2;
     estacion.add(rotuloEstacion);
-
   }
+  // La esfera comparte la referencia horaria de la torre, incluida la hora de prueba.
+  const relojAnden = grupo(estacion, 2.97, 10.06, centroNave);
+  relojAnden.scale.setScalar(1.26);
+  relojAnden.rotation.y = Math.PI / 2;
+  const discoReloj = new T.CircleGeometry(.78, 40);
+  const bisel = new T.TorusGeometry(.813, .075, 8, 48);
+  extras.push(discoReloj, bisel);
+  relojAnden.add(new T.Mesh(bisel, materialDe("#edbc64", true)));
+  relojAnden.add(new T.Mesh(discoReloj, materialDe("#132332", true)));
+  for (let i = 0; i < 12; i++) {
+    const ang = i * Math.PI / 6;
+    bloque(relojAnden, .65 * Math.sin(ang), .65 * Math.cos(ang), .022, .044, i % 3 ? .07 : .14, .022, "#eac074", true).rotation.z = -ang;
+  }
+  const horaAnden = grupo(relojAnden, 0, 0, .058), minutoAnden = grupo(relojAnden, 0, 0, .092);
+  bloque(horaAnden, 0, .19, 0, .075, .38, .02, "#fff3ce", true);
+  bloque(minutoAnden, 0, .276, 0, .046, .552, .02, "#fff3ce", true);
+  bloque(relojAnden, 0, 0, .12, .11, .11, .026, latonPostal);
   // Puestos interiores independientes de los agentes que circulan por la nieve.
-  function duendePostal(padre: T.Group, x: number, y: number, z: number, color: string) {
+  function duendePostal(padre: T.Object3D, x: number, y: number, z: number, color: string) {
     const d = personaje(0, 0, false, color);
     padre.add(d.raiz);
     d.raiz.position.set(x, y, z);
@@ -1320,6 +1489,84 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(listaPostal, 0, 0, 0, .35, .44, .05, nogalPostal);
   bloque(listaPostal, 0, 0, .033, .28, .36, .026, crema);
 
+  const sellador = duendePostal(estacion, .14, pisoPostal, -4.09, "#98502c");
+  const coordinadora = duendePostal(estacion, .47, pisoPostal, -6.18, "#365698");
+  const expedidor = duendePostal(estacion, .11, pisoPostal, -8.58, "#38643b");
+  sellador.raiz.rotation.y = expedidor.raiz.rotation.y = Math.PI / 2;
+  coordinadora.raiz.rotation.y = 1.23;
+  const selloEnvio = grupo(sellador.mano, 0, -.07, .03);
+  bloque(selloEnvio, 0, 0, 0, .12, .15, .15, nogalPostal);
+  bloque(selloEnvio, 0, 0, -.105, .21, .19, .08, latonPostal);
+  bloque(estacion, .79, 4.87, -4.44, .46, .37, .42, "#cc9352");
+  bloque(estacion, .79, 5.08, -4.44, .28, .08, .25, rojo);
+  bloque(estacion, .79, 5.17, -4.44, .37, .1, .32, "#eac891");
+  const banderaSalida = grupo(coordinadora.mano, 0, -.22, 0);
+  bloque(banderaSalida, 0, 0, 0, .06, .59, .06, nogalPostal);
+  bloque(banderaSalida, 0, -.27, 0, .36, .32, .09, "#89d6a0", true);
+  const paqueteEnvio = cajaRegalo(expedidor.cuerpo, 0, 1.3, .72, .46, "#b04739", latonPostal);
+  // Estantes de expedición en el extremo nuevo.
+  for (const z of [-12, -14.4]) {
+    bloque(estacion, -.67, 5.05, z, .21, 2.18, 2.1, nogalPostal);
+    for (let fila = 0; fila < 3; fila++) {
+      bloque(estacion, -.39, 4.18 + fila * .63, z, .62, .085, 2.12, latonPostal);
+      for (let col = 0; col < 3; col++) {
+        bloque(estacion, -.32, 4.43 + fila * .63, z + (col - 1) * .63, .45, .4, .54, (col + fila) % 2 ? "#38625a" : "#b95746");
+        bloque(estacion, -.083, 4.47 + fila * .63, z + (col - 1) * .63, .036, .12, .26, crema);
+      }
+    }
+  }
+  // Cada empleado alterna su tarea con comprobaciones y gestos hacia el andén.
+  const equipoPostal = [clasificadorPostal, supervisor, sellador, coordinadora, expedidor].map((d, i) => ({
+    d, turno: rutina([["trabajo", 7, 2.5, 5.3], ["mirar", 2, 1.4, 3], ["avisar", 2, 1.5, 2.6], ["pausa", 1, 1.3, 2.2]]),
+    ritmo: 2.15 + i * .31, fase: i * 1.73,
+  }));
+  const cargadores = [-1.76, -9.03].map((z, i) => {
+    const d = duendePostal(estacion, .43, .55, z, i ? "#985139" : "#275970");
+    d.raiz.rotation.y = Math.PI / 2;
+    const bulto = cajaRegalo(d.cuerpo, 0, 1.16, .71, .58, i ? "#a73839" : "#35796a", crema);
+    return { d, bulto, turno: rutina([["cargar", 6, 2.4, 4.4], ["buscar", 3, 1.7, 3], ["saludar", 1, 1.6, 2.1]]) };
+  });
+  let cargaAnden = 0;
+  function trabajoPostal(a: number, dt: number) {
+    for (const { d, turno, ritmo, fase } of equipoPostal) {
+      turno.avanzar(dt);
+      const tarea = turno.gesto("trabajo"), mirar = turno.gesto("mirar"), avisar = turno.gesto("avisar");
+      const mover = Math.sin(a * ritmo + fase), pulso = Math.sin(a * ritmo * 2 + fase);
+      d.cuerpo.rotation.y = .26 * mover * tarea + .53 * mirar;
+      d.cabeza.rotation.set(.23 * tarea - .1 * avisar, -.39 * mirar + .15 * mover, .08 * pulso * avisar);
+      d.brazos[0].rotation.set(-.91 - .42 * tarea, 0, .22);
+      d.brazos[1].rotation.set(-1.1 - 1.56 * avisar, 0, -.18 + avisar * (.58 + .19 * pulso));
+      if (d === clasificadorPostal) {
+        d.brazos[1].rotation.x -= (.41 + .44 * pulso) * tarea;
+        d.brazos[1].rotation.z += .44 * mover * tarea;
+        sobrePostal.rotation.x = 1.3 + .36 * pulso;
+      } else if (d === supervisor) {
+        d.cabeza.rotation.y += .4 * tarea;
+        d.brazos[0].rotation.x -= .36 * mirar;
+        d.brazos[1].rotation.x -= (.62 + .12 * pulso) * tarea;
+      } else if (d === sellador) {
+        d.brazos[1].rotation.x -= (.87 + .29 * pulso) * tarea;
+      } else if (d === coordinadora) {
+        d.brazos[1].rotation.x -= (1.25 + .32 * mover) * tarea;
+        d.brazos[1].rotation.z += .54 * tarea * mover;
+      } else {
+        paqueteEnvio.position.y = 1.21 + .19 * tarea * (1 + mover);
+        d.brazos[1].rotation.x = d.brazos[0].rotation.x = -1.27 - .26 * tarea * mover;
+      }
+    }
+    for (const { d, bulto, turno } of cargadores) {
+      turno.avanzar(dt);
+      const dar = cargaAnden * turno.gesto("cargar");
+      const recoger = turno.gesto("buscar"), saludo = turno.gesto("saludar");
+      // Con la caja extendida, el borde permanece dentro del ancho del andén.
+      d.raiz.position.x = .43 + .22 * dar;
+      d.cuerpo.rotation.y = -1.38 * recoger;
+      d.cabeza.rotation.x = .33 * recoger - .14 * saludo;
+      d.brazos[0].rotation.x = -1.18 - .47 * dar;
+      d.brazos[1].rotation.x = -1.18 - .47 * dar - 1.39 * saludo;
+      bulto.position.set(0, 1.15 + .33 * dar, .68 + .09 * dar);
+    }
+  }
   // Panel del lado de la aldea, visible incluso con el expreso detenido.
   const salidas = document.createElement("canvas");
   salidas.width = 512;
@@ -1385,18 +1632,23 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const senalSalida = bloqueMovil(estacion, 1.29, 2.96, -4.45, .04, .19, .19, "#ffbc53", true);
 
   // Carros situados enteramente dentro del borde dorado del andén.
-  for (const zCarro of [4.55, .66]) {
+  for (const zCarro of [3.6, 1.2, -6, -10.8, -15.6]) {
     const carro = grupo(estacion, 0, 0, zCarro);
-    bloque(carro, .79, .89, 0, .79, .13, 1.65, "#824332");
+    bloque(carro, .79, .89, 0, .79, .13, 1.65, nogalPostal);
+    for (const lado of [-1, 1]) {
+      bloque(carro, .79 + lado * .375, 1.05, 0, .044, .048, 1.59, latonPostal);
+      bloque(carro, .79 + lado * .375, .99, -.77, .046, .2, .05, latonPostal);
+    }
     bloque(carro, 1.19, .89, 0, .03, .05, 1.65, oro);
     for (const x of [.49, 1.09]) {
-      bloque(carro, x, 1.2, .76, .065, .64, .065, bronce);
+      bloque(carro, x, 1.2, .76, .065, .64, .065, latonPostal);
       for (const z of [-.55, .55]) {
         bloque(carro, x, .7, z, .1, .3, .3, bronce);
         bloque(carro, x, .7, z, .13, .12, .12, oro);
       }
     }
-    bloque(carro, .79, 1.51, .76, .68, .08, .08, "#995933");
+    bloque(carro, .79, 1.51, .76, .68, .08, .08, nogalPostal);
+    for (const x of [.46, 1.12]) bloque(carro, x, 1.51, .76, .093, .112, .112, latonPostal);
     for (const [z, tela] of [[-.39, "#dfba83"], [.34, "#efd6a5"]] as const) {
       bloque(carro, .79, 1.23, z, .61, .56, .62, tela);
       bloque(carro, .79, 1.56, z, .43, .14, .44, tela);
@@ -2188,6 +2440,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     segundero.rotation.z = vuelta * (segundos % 60) / 60;
     manecillaMinuto.rotation.z = vuelta * (segundos % 3600) / 3600;
     manecillaHora.rotation.z = vuelta * (segundos % 43200) / 43200;
+    horaAnden.rotation.z = manecillaHora.rotation.z;
+    minutoAnden.rotation.z = manecillaMinuto.rotation.z;
   }
   // Destello dorado de las agujas al tocar la torre
   const matDestelloReloj = traslucido("#ffd36b", 0);
@@ -2555,12 +2809,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const pendientePostal = Math.atan2(desnivel, largoEscalera);
   // El tablero salva la vía en un solo vano: cara inferior a 3.62, cabús a 2.85.
   // Prolongar el umbral por debajo del suelo de la sala para cubrir el encuentro en diagonal.
-  bloque(puente, 0, pisoPostal - .165, (rellano - .72) / 2, 1.85, .31, rellano + .72, aceroPostal);
-  bloque(puente, 0, pisoPostal + 2.36, rellano / 2, 1.94, .13, rellano, aceroPostal);
+  bloque(puente, 0, pisoPostal - .165, (rellano - .72) / 2, 1.85, .31, rellano + .72, broncePostal);
+  bloque(puente, 0, pisoPostal + 2.36, rellano / 2, 1.94, .13, rellano, broncePostal);
   bloque(puente, 0, pisoPostal + 2.465, rellano / 2, 1.97, .09, rellano, nevado);
   const centroEscalera = rellano + largoEscalera / 2;
   const medioNivel = (pisoPostal + cotaPlaza) / 2;
-  bloque(puente, 0, medioNivel + 2.36, centroEscalera, 1.94, .13, largoInclinado + .055, aceroPostal).rotation.x = pendientePostal;
+  bloque(puente, 0, medioNivel + 2.36, centroEscalera, 1.94, .13, largoInclinado + .055, broncePostal).rotation.x = pendientePostal;
   bloque(puente, 0, medioNivel + 2.455, centroEscalera, 1.975, .08, largoInclinado, nevado).rotation.x = pendientePostal;
   bloque(puente, 0, cotaPlaza / 2, pieEscalera + .41, 1.8, cotaPlaza, .82, cantoPostal);
   for (let i = 0; i < peldaños; i++) {
@@ -2574,12 +2828,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const arranque = -x / Math.tan(puente.rotation.y - estacion.rotation.y);
     const centro = (arranque + rellano) / 2, largo = rellano - arranque;
     panelVidrio(puente, x, pisoPostal + 1.15, centro, .032, 2.29, largo);
-    for (const [alto, color] of [[.13, latonPostal], [2.21, "#fff1c2"]] as const) {
+    for (const [alto, color] of [[.13, latonPostal], [.93, latonPostal], [2.21, "#fff1c2"]] as const) {
       bloque(puente, x, pisoPostal + alto, centro, .1, .06, largo, color, alto > 2);
       bloque(puente, x, medioNivel + alto, centroEscalera, .1, .06, largoInclinado, color, alto > 2).rotation.x = pendientePostal;
     }
     for (let i = 0; i < 4; i++) {
-      bloque(puente, x, pisoPostal + 1.15, arranque + largo * i / 4, .092, 2.32, .086, aceroPostal);
+      bloque(puente, x, pisoPostal + 1.15, arranque + largo * i / 4, .092, 2.32, .086, broncePostal);
     }
     // Cristal en paralelogramo: los extremos siguen verticales en los descansillos.
     const lateral = new T.Mesh(cubo, vidrioPostal);
@@ -2589,12 +2843,19 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     puente.add(lateral);
     for (let i = 0; i <= peldaños; i += 2) {
       const z = rellano + i * huellaPostal, y = pisoPostal - i * alzada;
-      bloque(puente, x, y + 1.06, z, .11, 2.52, .085, aceroPostal);
-      if (i % 6 === 0) bloque(puente, x, y / 2, z, .145, y, .15, aceroPostal);
+      bloque(puente, x, y + 1.06, z, .11, 2.52, .085, broncePostal);
+      if (i % 6 === 0) bloque(puente, x, y / 2, z, .145, y, .15, broncePostal);
     }
-    bloque(puente, x, medioNivel - .21, centroEscalera, .15, .39, largoInclinado, aceroPostal).rotation.x = pendientePostal;
+    bloque(puente, x, medioNivel - .21, centroEscalera, .15, .39, largoInclinado, broncePostal).rotation.x = pendientePostal;
   }
 
+  // Pórtico de la torre de escaleras: vidrio entre los montantes del tramo alto.
+  for (const lado of [-1, 1]) {
+    const x = lado * .86;
+    panelVidrio(puente, x, 1.07, rellano + huellaPostal * 3, .028, 1.84, huellaPostal * 6 - .16);
+    bloque(puente, x, 1.99, rellano + huellaPostal * 3, .16, .08, huellaPostal * 6, latonPostal);
+    bloque(puente, x, .13, rellano + huellaPostal * 3, .19, .26, huellaPostal * 6, broncePostal);
+  }
   const correoPuente = duendePostal(puente, 0, pisoPostal, 0, "#265386");
   correoPuente.raiz.name = "mensajero-expreso";
   const sacoPuente = grupo(correoPuente.cuerpo, 0, 1.2, -.48);
@@ -2607,9 +2868,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
 
   // Puntos de paso privados: salida, rellano, escalones y plaza. No existe un agente
   // de navegación sobre las vías ni se consulta la red de caminos de la aldea.
-  const rutaPostal = [{ z: -.83, y: pisoPostal, t: 0 }, { z: rellano, y: pisoPostal, t: (rellano + .83) / 1.65 }];
+  const rutaPostal = [{ z: -.83, y: pisoPostal, t: 0 }, { z: rellano, y: pisoPostal, t: (rellano + .83) / 2.15 }];
   for (let i = 1; i <= peldaños; i++) {
-    rutaPostal.push({ z: rellano + i * huellaPostal, y: pisoPostal - i * alzada, t: rutaPostal[1].t + i * .35 });
+    rutaPostal.push({ z: rellano + i * huellaPostal, y: pisoPostal - i * alzada, t: rutaPostal[1].t + i * .29 });
   }
   const viajePostal = rutaPostal[peldaños + 1].t + .65;
   function alturaPeldaño(indice: number) {
@@ -2617,18 +2878,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
   rutaPostal.push({ z: finPostal, y: cotaPlaza, t: viajePostal });
   function animarTerminal(a: number) {
-    const clasificar = Math.sin(a * 2.25), levantar = Math.sin(a * 4.5);
-    clasificadorPostal.cuerpo.rotation.y = .36 * clasificar;
-    clasificadorPostal.cabeza.rotation.set(.26 + .09 * levantar, .25 * clasificar, 0);
-    clasificadorPostal.brazos[1].rotation.set(-1.51 - .47 * levantar, 0, -.34 + .41 * clasificar);
-    clasificadorPostal.brazos[0].rotation.x = -1.23 + .16 * levantar;
-    sobrePostal.rotation.x = 1.3 + .36 * levantar;
-    const consultar = suavizar(Math.sin(a * 1.36), -.53, .66);
-    supervisor.cabeza.rotation.set(.32 - .23 * consultar, -.41 + .93 * consultar, -.07 * consultar);
-    supervisor.brazos[0].rotation.set(-1.74 + .37 * consultar, 0, .26);
-    supervisor.brazos[1].rotation.x = -.64 - consultar * (1.12 + .11 * Math.sin(a * 7));
-
-    const tramo = viajePostal + 1.6, reloj = (a + 2.3) % (2 * tramo);
+    const tramo = viajePostal + .68, reloj = (a + 2.3) % (2 * tramo);
     const vuelve = reloj >= tramo, fase = reloj % tramo;
     const tiempo = T.MathUtils.clamp(vuelve ? viajePostal - fase : fase, 0, viajePostal);
     let indice = 1;
@@ -2638,7 +2888,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const z = T.MathUtils.lerp(p.z, q.z, avance);
     const escalon = p.y !== q.y;
     const y = T.MathUtils.lerp(p.y, q.y, escalon ? suavizar(avance, .06, .84) : avance);
-    const gira = suavizar(fase, viajePostal + .35, viajePostal + 1.38);
+    const gira = suavizar(fase, viajePostal + .05, viajePostal + .61);
     const huellas = (z - rellano) / huellaPostal;
     const paso = huellas * Math.PI;
     const enEscalera = suavizar(huellas, -1, .5) * (1 - suavizar(huellas, peldaños - .5, peldaños + 1));
@@ -3005,6 +3255,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     [24, -1, 5], [26, 10, 5], [20, 20, 6], [17, 31, 4], [-19, 32, 4], [30, 24, 4], [-34, 22, 5], [-33, -4, 4],
   ];
   const matrizRama = new T.Matrix4();
+  const localPino = new T.Vector3();
   bosques.forEach(([cx, cz, n], ci) => {
     const arboles: { matriz: T.Matrix4; piezas: PiezaPino[] }[] = [];
     for (let j = 0; j < n; j++) {
@@ -3019,7 +3270,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         new T.Vector3(x, -.18, z), new T.Quaternion().setFromAxisAngle(ejeY, semilla * Math.PI * 2),
         new T.Vector3(escala * (.95 + semilla * .1), escala, escala * (1.05 - semilla * .1)));
       const piezas = plantillasPino[semilla > .5 ? 1 : 0];
-      arboles.push({ matriz, piezas });
+      // Despejar únicamente el volumen visual de la nave. Conservar las cajas del
+      // bosque tras la barrera de la vía para no modificar la navegación existente.
+      estacion.worldToLocal(localPino.set(x, -.18, z));
+      if (localPino.x < -3.5 || localPino.x > 2 || localPino.z < -18.6 || localPino.z > 8.8) {
+        arboles.push({ matriz, piezas });
+      }
       for (const pieza of piezas) {
         // Las ramas bajas también ocupan espacio. Las copas altas dejan paso debajo.
         limites.min.set(-.5, -.5, -.5);
@@ -3564,6 +3820,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         tren.chimenea.getWorldPosition(chimeneaTren);
         tren.halo.scale.setScalar(.5 + Math.sin(a * 3) * .018);
       }
+      cargaAnden = detenido ? suavizar(Math.min(t - T_ENTRA, T_ENTRA + T_ESPERA - t), 0, .65) : 0;
+      trabajoPostal(a, a > 0 ? dt : 0);
       const salida = t >= T_ENTRA + T_ESPERA - 4 && fase !== "fuera";
       senalSalida.material = salida ? verdeVia : ambar;
       senalSalida.position.y = salida ? 2.6 : 2.96;
@@ -3874,6 +4132,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const pasoAndantes = T.MathUtils.clamp(a - anteriorAndantes, 0, .05);
     anteriorAndantes = a;
     animarReparto(a, pasoAndantes);
+    repartirCorreo(pasoAndantes, a);
     andantes.forEach(turno => {
       // El del Taller de Juguetes sigue su propio guion.
       if (turno.guion) return;
@@ -4150,18 +4409,21 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   cuadroVoxel(-7.62, 3.86, 1.21, Math.PI / 2, 3.46, 1.77, mapaTierra[0].length, mapaTierra.length, ctx => {
     ctx.fillStyle = "#203d46";
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    mapaTierra.forEach((fila, y) => {
+    // La cuadrícula va de oeste a este y de sur a norte. El lienzo empieza arriba.
+    mapaTierra.forEach((fila, surANorte) => {
+      const y = mapaTierra.length - 1 - surANorte;
       for (let x = 0; x < fila.length; x++) {
         if (fila[x] !== "1") continue;
         ctx.fillStyle = (x + 2 * y) % 8 < 3 ? "#6b9f85" : "#517c6e";
         ctx.fillRect(x, y, 1, 1);
       }
     });
-    const poloX = ctx.canvas.width * .52, poloY = 3;
+    const poloX = ctx.canvas.width / 2, poloY = 1;
     ctx.strokeStyle = "#e6b870";
     ctx.fillStyle = "#ffdb8a";
-    for (const [u, v] of [[.17, .31], [.28, .68], [.50, .45], [.72, .35], [.87, .73]]) {
-      const x = Math.round(ctx.canvas.width * u), y = Math.round(ctx.canvas.height * v);
+    // Centros de celda de tierra.json, a intervalos de cuatro grados.
+    for (const [lat, lon] of [[40, -100], [-16, -60], [8, 0], [24, 80], [-24, 132]]) {
+      const x = (lon + 180) / 4, y = (88 - lat) / 4;
       ctx.beginPath();
       ctx.moveTo(poloX, poloY);
       ctx.quadraticCurveTo((poloX + x) / 2, y * .23, x, y);
@@ -4950,6 +5212,66 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     });
     return suave;
   }
+  // Relevo al pie de la escalera. El cartero de calle usa el mismo resolvedor
+  // y la misma vigilancia de atascos que los demás duendes, sin permisos de vía o hielo.
+  const radioCartero = .41;
+  const recogida = new T.Vector3(-3.8, .05, 12.8);
+  const intercambio = new T.Vector3(plazoletaPostal.x + .28, .05, plazoletaPostal.z + .73);
+  const rutaCartero = (desde: T.Vector3, puntos: [number, number][], hasta: T.Vector3) =>
+    rutaComprobada([desde, ...puntos.map(([x, z]) => new T.Vector3(x, .05, z)), hasta], radioCartero);
+  // Los dos carriles rodean el hielo y pasan al oeste de la torre. En el
+  // estrechamiento entre pinos el resolvedor valida de nuevo cada segmento.
+  const haciaTerminal = rutaCartero(recogida, [
+    [-4.12, 14.65], [-4.52, 17.7], [-6.51, 20.25], [-10.91, 22.44],
+    [-12.38, 22.89], [-13.48, 22.1], [-13.92, 20.43], [-15.71, 18.47],
+    [-15.96, 15.04], [-16.72, 13.4], [-16.94, 11.45], [-16.9, 9.32],
+  ], intercambio);
+  const haciaBuzon = rutaCartero(intercambio, [
+    [-18.39, 10.88], [-18.4, 13], [-17.37, 14.56], [-17.24, 18.66],
+    [-15.97, 20.48], [-14.2, 20.84], [-13.54, 22.24], [-12.67, 22.94],
+    [-10.5, 21.45], [-8.46, 20.47], [-6.37, 18.85], [-5.39, 16.64],
+    [-5.32, 14.44],
+  ], recogida);
+  const cartero = duendePostal(escena, recogida.x, recogida.y, recogida.z, "#21508a");
+  cartero.raiz.name = "cartero-aldea";
+  const sacoCartero = grupo(cartero.cuerpo, 0, 1.2, -.48);
+  bloque(sacoCartero, 0, 0, 0, .71, .74, .44, "#bc8449");
+  bloque(sacoCartero, 0, .44, 0, .42, .14, .3, rojo);
+  bloque(sacoCartero, 0, .56, 0, .52, .12, .4, "#eac88e");
+  bloque(sacoCartero, 0, .03, -.24, .43, .24, .045, crema);
+  const cartasCartero = grupo(cartero.cuerpo, 0, 1.15, .54);
+  for (let i = 0; i < 3; i++) bloque(cartasCartero, 0, i * .044, i * .052, .77, .43, .052, i === 1 ? latonPostal : crema);
+  bloque(cartasCartero, 0, .09, .15, .13, .13, .04, rojo).rotation.z = Math.PI / 4;
+  let trayectoCartero = haciaTerminal, metrosCartero = 0, esperaCartero = 0;
+  const destinoCartero = recogida.clone();
+  function repartirCorreo(dt: number, a: number) {
+    const pos = cartero.raiz.position;
+    const distancia = Math.hypot(pos.x - destinoCartero.x, pos.z - destinoCartero.z);
+    const largo = trayectoCartero.getLength();
+    if (metrosCartero === largo && distancia < .22) {
+      esperaCartero += dt;
+      if (esperaCartero >= .48) {
+        trayectoCartero = trayectoCartero === haciaTerminal ? haciaBuzon : haciaTerminal;
+        metrosCartero = esperaCartero = 0;
+      }
+    } else {
+      metrosCartero = Math.min(largo, metrosCartero + dt * 2.55 * ritmoRuta(pos, destinoCartero));
+    }
+    trayectoCartero.getPoint(metrosCartero / trayectoCartero.getLength(), destinoCartero);
+    pos.copy(destinoCartero);
+    const paso = Math.sin(a * 10.6), entregar = Math.sin(Math.PI * esperaCartero / .48);
+    cartero.piernas[0].rotation.x = .47 * paso;
+    cartero.piernas[1].rotation.x = -.47 * paso;
+    // De ida porta los sobres sellados; de vuelta trae la saca y deja libres las manos.
+    const conCartas = trayectoCartero === haciaTerminal;
+    const sostener = conCartas ? 1 : 0;
+    cartasCartero.visible = conCartas;
+    cartero.brazos[0].rotation.set(conCartas ? -1.32 - .29 * entregar : -.31 + .37 * paso, 0, .29 * sostener);
+    cartero.brazos[1].rotation.set(conCartas ? -1.32 - .29 * entregar : -.31 - .37 * paso, 0, -.29 * sostener);
+    cartasCartero.position.z = .54 + .22 * entregar;
+    cartero.cabeza.rotation.x = .2 * entregar;
+    sacoCartero.rotation.z = .05 * paso;
+  }
   const rutaBlacky = rutaComprobada([...paradasBlacky, paradasBlacky[0]], .67);
   const largoRutaBlacky = rutaBlacky.getLength() || 1;
   rutaBlacky.getTangent(0, direccionBlacky);
@@ -5044,9 +5366,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const pasosPinguinos = pinguinos.map(({ g }, i) => registrarMovil(g, .245, PRIORIDAD.pinguinos - i, 2.2, "hielo"));
   // Juegan juntos: se acercan sin esquivarse.
   [1, 2, 0, 0].forEach((otro, i) => { pasosPinguinos[i].agente.interlocutor = pasosPinguinos[otro].agente; });
+  const pasoCartero = registrarMovil(cartero.raiz, radioCartero, PRIORIDAD.duendes + 1, 2.75, undefined, cartero.piernas);
   const moviles = [
     pasoMensajero, pasoBlacky, movilSanta,
-    pasoClaus,
+    pasoClaus, pasoCartero,
     ...andantes.map(({ d }, i) => registrarMovil(d.raiz, .44, PRIORIDAD.duendes - i, 1.65, undefined, d.piernas)),
     registrarMovil(chocolatero.raiz, .45, PRIORIDAD.duendes - andantes.length, 1.7, undefined, chocolatero.piernas),
     ...zorros.map(({ g }, i) => registrarMovil(g, .43, PRIORIDAD.zorros - i, 1.45)),
@@ -5907,6 +6230,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
     // Los duendes de la nieve se encaran al detenerse y los pingüinos miran a lo que hacen.
     const llegado = ({ x, z, destino }: typeof movilSanta.agente) => Math.hypot(x - destino.x, z - destino.z) < .16;
+    if (esperaCartero > 0) {
+      const mira = trayectoCartero === haciaTerminal ? plazoletaPostal : buzon.position;
+      const { agente } = pasoCartero;
+      orientarPose(agente, cartero.raiz, Math.atan2(mira.x - agente.x, mira.z - agente.z), 1, 6);
+    }
     if (llegado(pasoReparto.agente) && (reparto.fase === "abrir" || reparto.fase === "dejar")) {
       const { agente } = pasoReparto, mira = reparto.fase === "abrir" ? reparto.entrada.curves[1].getPoint(1) : cajonesEntregados[reparto.entrega % 2];
       orientarPose(agente, carpinteroExterior.raiz, Math.atan2(mira.x - agente.x, mira.z - agente.z), .8, 7);
