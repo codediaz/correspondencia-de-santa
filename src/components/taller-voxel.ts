@@ -16,6 +16,8 @@ const verde = "#31885d";
 const madera = "#76452f";
 const piel = "#ffbd92";
 const nogalFino = "#4b2d21", laton = "#e0a850", luzCalida = "#ffdca3", borgona = "#7b2233", marfil = "#f3e6cb";
+// Santa lleva el rojo más vivo y el blanco más limpio de la aldea: nadie más los usa.
+const rojoSanta = "#d02733", armino = "#fff8ec";
 /** Colores brillantes de faroles, ventanas y guirnaldas: se apagan con la luz del día. */
 const tonosFarol = new Set(["#ffd27a", "#ffd77a", "#ffb347", "#fff2b0", "#ffd36b", "#ff8a5c", "#fff1c2", "#ffcf6a", "#fff1c8", "#ff7a4a"]);
 
@@ -129,6 +131,17 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return pieza;
   }
 
+  // Acento frío con emisión limitada: conserva el tono en vez de quemarse hacia el blanco.
+  const matNeon = new T.MeshLambertMaterial({
+    color: "#0d5560", emissive: "#17c3d2", emissiveIntensity: .8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  });
+  extras.push(matNeon);
+  function bloqueNeon(padre: T.Object3D, x: number, y: number, z: number, ancho: number, alto: number, fondo: number) {
+    const pieza = bloque(padre, x, y, z, ancho, alto, fondo, "#0d5560");
+    pieza.material = matNeon;
+    return pieza;
+  }
+
   function bloqueMovil(...args: Parameters<typeof bloque>) {
     const pieza = bloque(...args);
     fijas.delete(pieza);
@@ -144,7 +157,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       if (!padre || pieza.children.length) continue;
       const material = pieza.material;
       const farol = brillantes.has(material);
-      const clave = [pieza.geometry.id, material.type, material.map?.id, pieza.castShadow, farol, material.polygonOffset].join("/");
+      const clave = [pieza.geometry.id, material.type, material.map?.id, pieza.castShadow, farol, material.polygonOffset, material instanceof T.MeshLambertMaterial && material.emissive.getHex()].join("/");
       let lotes = grupos.get(padre);
       if (!lotes) grupos.set(padre, lotes = new Map());
       const piezas = lotes.get(clave);
@@ -467,14 +480,14 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   function personaje(x: number, z: number, papaNoel = false, traje = verde) {
     const raiz = grupo(escena, x, .05, z);
     const cuerpo = grupo(raiz, 0, 0, 0);
-    const color = papaNoel ? rojo : traje;
+    const color = papaNoel ? rojoSanta : traje;
     bloque(cuerpo, 0, 1.15, 0, .89, .79, .55, color);
     bloque(cuerpo, 0, .96, 0, .91, .15, .57, "#40303b");
     bloque(cuerpo, 0, .96, .306, .22, .16, .05, oro);
     bloque(cuerpo, 0, .96, .334, .11, .075, .018, "#40303b");
     if (papaNoel) {
-      bloque(cuerpo, 0, .78, 0, .92, .14, .59, crema);
-      bloque(cuerpo, 0, 1.29, .284, .14, .42, .04, crema);
+      bloque(cuerpo, 0, .78, 0, .92, .14, .59, armino);
+      bloque(cuerpo, 0, 1.29, .284, .14, .42, .04, armino);
     }
     const cabeza = grupo(cuerpo, 0, 1.51, 0);
     rostroTaller(cabeza, bloque, papaNoel, color);
@@ -482,13 +495,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const brazos = [-1, 1].map((lado) => {
       const brazo = grupo(cuerpo, lado * .54, 1.46, 0);
       bloque(brazo, 0, -.25, 0, .22, .52, .24, color);
-      bloque(brazo, 0, -.49, 0, .23, .12, .25, papaNoel ? crema : rojo);
+      bloque(brazo, 0, -.49, 0, .23, .12, .25, papaNoel ? armino : rojo);
       bloque(brazo, 0, -.592, 0, .21, .14, .24, papaNoel ? "#51313b" : piel);
       return brazo;
     });
     const piernas = [-1, 1].map((lado) => {
       const pierna = grupo(raiz, lado * .235, .76, 0);
-      bloque(pierna, 0, -.29, 0, .28, .58, .32, papaNoel ? rojo : "#355b45");
+      bloque(pierna, 0, -.29, 0, .28, .58, .32, papaNoel ? rojoSanta : "#355b45");
       bloque(pierna, 0, -.665, .055, .33, .19, .48, "#372a32");
       return pierna;
     });
@@ -565,14 +578,17 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const game = host.closest<HTMLElement>(".polar-game");
   // Suelo de nieve blanco-azulada luminosa; se extiende hasta perderse en la niebla.
   const suelo = bloqueMovil(escena,0,-.48,-5,180,.6,130,"#eef6ff");
-  const matSuelo = new T.MeshLambertMaterial({ color: "#eef6ff", emissive: "#2b3a52" });
+  const matSuelo = new T.MeshLambertMaterial({ color: "#d9e5f5", emissive: "#2b3a52" });
   suelo.material = matSuelo;
-  const matMonticulo = new T.MeshLambertMaterial({ color: "#f4f9ff", emissive: "#2b3a52" });
+  const matMonticulo = new T.MeshLambertMaterial({ color: "#e4edf9", emissive: "#2b3a52" });
   const extrasSuelo: T.Material[] = [matSuelo, matMonticulo];
   const coposAldea = particulas(escena, 95, crema);
   const origenCopos = Array.from({ length: coposAldea.count }, (_, i) => ({
     x: Math.sin(i * 38) * 15, y: i * 3.71, z: 8 + i * 19 % 22,
   }));
+  // 1 fuera de la portada; baja detrás del título para que las letras queden limpias.
+  let calmaTitulo = 0;
+  const puntoCopo = new T.Vector3();
   const chispasEntrega = particulas(escena, 28, oro);
   function cuboHumo() {
     const pieza = new T.Mesh(cubo, traslucido("#b4b1ba", .52));
@@ -901,8 +917,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // ---- Casita del duende con ventanas iluminadas (derecha) ----
   const casita = grupo(fuera, 16.2, 0, 3.2);
   casita.rotation.y = -.55;
-  bloque(casita, 0, 1.05, 0, 3, 2.1, 2.4, "#7a4b33");
-  for (let i = 0; i < 5; i++) bloque(casita, 0, .2 + i * .42, 1.21, 3.02, .04, .02, "#5f3826");
+  bloque(casita, 0, 1.05, 0, 3, 2.1, 2.4, "#5d4a48");
+  for (let i = 0; i < 5; i++) bloque(casita, 0, .2 + i * .42, 1.21, 3.02, .04, .02, "#443536");
   for (let k = 0; k < 4; k++) {
     bloque(casita, 0, 2.25 + k * .3, 0, 3.4 - k * .82, .3, 2.7, k % 2 ? "#9b2f35" : "#b8323d");
     bloque(casita, 0, 2.42 + k * .3, 0, 3.3 - k * .82, .08, 2.75, "#f4f9ff");
@@ -982,6 +998,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
 
   // ==== Aldea de Santa: cabañas, establo, torre del reloj, cercas, senderos y pinos ====
   const claros: [number, number, number][] = [];
+  // Los cuatro faroles del camino quedan detrás del título: su halo es más tenue.
+  const matBrilloCamino = traslucido("#ffc979", .12);
+  matBrilloCamino.blending = T.AdditiveBlending;
   const matBrilloFarol = traslucido("#ffc979", .28);
   matBrilloFarol.blending = T.AdditiveBlending;
   const geoCartel = new T.PlaneGeometry(1.8, .36);
@@ -1360,7 +1379,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(sraClaus, 0, 1.15, 0, .66, .6, .46, vestido);
     bloqueCapa(sraClaus, 0, 1.025, .247, .48, .46, .035, "#f8efdc");
     bloque(sraClaus, 0, 1.28, .24, .5, .1, .03, "#f8efdc");
-    bloque(sraClaus, 0, 1.47, 0, .7, .1, .5, crema);
+    // Chal verde pino: separa el vestido rojo del pelo blanco, y a ella de la nieve.
+    bloque(sraClaus, 0, 1.4, 0, .74, .16, .54, "#1f5a4a");
+    bloque(sraClaus, 0, 1.25, -.02, .72, .16, .5, "#1f5a4a");
+    bloque(sraClaus, 0, 1.49, 0, .5, .06, .42, crema);
 
   }
   const piernasClaus = [-1, 1].map(lado => {
@@ -1373,11 +1395,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   });
   const cabezaClaus = grupo(sraClaus, 0, 1.52, 0);
   bloque(cabezaClaus, 0, .3, 0, .56, .56, .5, piel);
-  bloque(cabezaClaus, 0, .58, -.02, .62, .14, .56, "#f2f0ec");
-  bloque(cabezaClaus, 0, .42, -.22, .6, .4, .14, "#f2f0ec");
-  bloque(cabezaClaus, 0, .72, -.12, .3, .22, .3, "#f2f0ec");
+  bloque(cabezaClaus, 0, .58, -.02, .62, .14, .56, "#d3d0d6");
+  bloque(cabezaClaus, 0, .42, -.22, .6, .4, .14, "#d3d0d6");
+  bloque(cabezaClaus, 0, .72, -.12, .3, .22, .3, "#d3d0d6");
   for (const lado of [-1, 1]) {
-    bloque(cabezaClaus, lado * .3, .4, -.02, .06, .28, .4, "#f2f0ec");
+    bloque(cabezaClaus, lado * .3, .4, -.02, .06, .28, .4, "#d3d0d6");
     bloque(cabezaClaus, lado * .13, .36, .26, .09, .1, .02, "#1b1b1f");
     bloque(cabezaClaus, lado * .2, .22, .26, .08, .05, .02, "#e78c77");
   }
@@ -1619,7 +1641,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // Galería de juguetes: nace en el Taller, rodea la sala apoyada en las paredes y termina junto al árbol.
   const ALTO_CINTA = 1.92, X_PARED = 7.28, Z_FONDO = -4, Z_VANO = 8.77, Z_EMPAQUE = .62;
   const galeria = grupo(sala, 0, 0, 0);
-  const matCristal = traslucido("#ffe3b3", .14);
+  const matCristal = traslucido("#e9eef2", .055);
   function cristal(padre: T.Object3D, x: number, y: number, z: number, ancho: number, alto: number, fondo: number) {
     const m = new T.Mesh(cubo, matCristal);
     m.position.set(x, y, z);
@@ -1657,7 +1679,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const escaner = grupo(vitrinaFondo, 3.1, 0, 0);
   bloque(escaner, 0, 2.25, .44, .13, 1.12, .07, laton);
   bloque(escaner, 0, 2.8, 0, .13, .07, .95, laton);
-  bloqueCapa(escaner, 0, 2.25, .48, .035, 1, .012, "#fff0c8", true);
+  bloqueCapa(escaner, 0, 2.25, .48, .035, 1, .012, "#d9b98a", true);
   const luzBarrido = traslucido("#ffd27a", .25);
   const barrido = new T.Mesh(cubo, luzBarrido);
   barrido.scale.set(.02, .66, .7);
@@ -1692,7 +1714,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
   bloque(pasadizo, 0, 1.8, 0, 1.2, .16, largoPaso, nogalFino);
   bloque(pasadizo, -.63, 2.3, 0, .1, 1.2, largoPaso, nogalFino);
-  bloqueCapa(pasadizo, -.56, 2.32, 0, .02, 1, largoPaso - .1, "#ffcf8c", true);
+  bloqueCapa(pasadizo, -.56, 2.32, 0, .02, 1, largoPaso - .1, "#a8733f", true);
   bloque(pasadizo, .67, 1.72, 0, .13, .08, largoPaso, laton);
   for (let i = 0; i <= 4; i++) {
     const z = (i / 4 - .5) * (largoPaso - .2);
@@ -1716,7 +1738,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(cuello, 0, 3, 0, .7, .14, 1.7, "#38211a");
   for (const lado of [-1, 1]) {
     bloque(cuello, 0, 2.3, lado * .78, .7, 1.3, .1, nogalFino);
-    bloqueCapa(cuello, 0, 2.32, lado * .835, .4, .86, .02, "#ffcf8c", true);
+    bloqueCapa(cuello, 0, 2.32, lado * .835, .4, .86, .02, "#c08a52", true);
     bloque(cuello, 0, 2.32, lado * .85, .05, .9, .03, laton);
   }
   for (let k = 0; k < 4; k++) {
@@ -1865,7 +1887,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const piezas = Array.from({ length: JUGUETES }, (_, k) => moldes[k % moldes.length]
       .filter(m => (m.material instanceof T.MeshBasicMaterial) === brillante)
       .map(m => ({ juguete: k, base: m.matrixWorld, sentido: m.userData.sentido as number | undefined, color: m.material.color }))).flat();
-    const material = brillante ? new T.MeshBasicMaterial() : new T.MeshLambertMaterial();
+    // El factor evita que los pilotos y las carcasas blancas se quemen bajo las luces de la sala.
+    const material = brillante ? new T.MeshBasicMaterial({ color: "#cfcfcf" }) : new T.MeshLambertMaterial({ color: "#dadde2" });
     const lote = new T.InstancedMesh(cubo, material, piezas.length);
     lote.instanceMatrix.setUsage(T.DynamicDrawUsage);
     lote.frustumCulled = false;
@@ -1885,12 +1908,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // Establo de los renos (derecha, detrás del trineo)
   const establo = grupo(fuera, 12.2, 0, -2.5);
   establo.rotation.y = -.13;
-  bloque(establo, 0, 1.4, 0, 5.2, 2.8, 3.6, "#7a3b2a");
-  for (let i = 0; i < 9; i++) bloque(establo, -2.3 + i * .575, 1.4, 1.81, .04, 2.7, .02, "#5e2c20");
-  bloque(establo, 0, 1, 1.83, 1.8, 2, .06, "#5b3826");
-  for (const lado of [-1, 1]) bloque(establo, 0, 1, 1.88, 2.62, .14, .04, "#e8dcc4").rotation.z = lado * Math.atan2(2, 1.8);
-  bloque(establo, 0, 2.05, 1.88, 1.96, .14, .04, "#e8dcc4");
-  for (const lado of [-1, 1]) bloque(establo, lado * .95, 1, 1.88, .14, 2.1, .04, "#e8dcc4");
+  bloque(establo, 0, 1.4, 0, 5.2, 2.8, 3.6, "#56302f");
+  for (let i = 0; i < 9; i++) bloque(establo, -2.3 + i * .575, 1.4, 1.81, .04, 2.7, .02, "#3b2021");
+  bloque(establo, 0, 1, 1.83, 1.8, 2, .06, "#3f2725");
+  for (const lado of [-1, 1]) bloque(establo, 0, 1, 1.88, 2.62, .14, .04, "#fbf3e2").rotation.z = lado * Math.atan2(2, 1.8);
+  bloque(establo, 0, 2.05, 1.88, 1.96, .14, .04, "#fbf3e2");
+  for (const lado of [-1, 1]) bloque(establo, lado * .95, 1, 1.88, .14, 2.1, .04, "#fbf3e2");
   techoDosAguas(establo, 6, 4.2, 2.8, 2.2, 7, "#4a2e1b");
   bloque(establo, 0, 3.4, 2.1, .7, .55, .05, "#ffd77a", true);
   for (const lado of [-1, 1]) {
@@ -2015,7 +2038,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const fabrica = grupo(fuera, 18.75, 0, -3.6);
   fabrica.rotation.y = -.25;
   claros.push([18.75, -3.6, 3.7]);
-  const cacao = "#542d26", jengibre = "#a45c39", glaseado = "#fff0d2", caramelo = "#b62f46";
+  const cacao = "#4a241f", jengibre = "#cf8a55", glaseado = "#fffaf0", caramelo = "#b62f46";
   bloque(fabrica, 0, .15, 0, 5.4, .3, 4.05, cacao);
   bloque(fabrica, 0, 1.76, 0, 5, 2.94, 3.7, jengibre);
   for (let i = 0; i < 8; i++) {
@@ -2346,7 +2369,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         for (const dx of [-1, 1]) for (const dz of [-1, 1]) bloque(farolito, dx * .1, 1.92, dz * .1, .03, .36, .03, bronce);
         bloque(farolito, 0, 2.12, 0, .3, .06, .3, bronce);
         bloque(farolito, 0, 2.18, 0, .22, .05, .22, nevado);
-        const brillo = new T.Mesh(cubo, matBrilloFarol);
+        const brillo = new T.Mesh(cubo, matBrilloCamino);
         brillo.position.set(0, 1.92, 0);
         brillo.scale.setScalar(.62);
         farolito.add(brillo);
@@ -2751,7 +2774,17 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const puntoTren = new T.Vector3();
 
   // Estanterías de madera con juguetes voxel en las paredes laterales
+  // Los adornos de fondo se acercan al tono de la madera para no competir con los personajes.
+  const bloqueBase = bloque;
+  const tonoApagado = new T.Color(), tonoMadera = new T.Color("#8d6b4c");
+  function apagado(color: string) {
+    return "#" + tonoApagado.set(color).lerp(tonoMadera, .38).getHexString();
+  }
   function juguete(padre: T.Object3D, x: number, y: number, z: number, tipo: number) {
+    const bloque = (...args: Parameters<typeof bloqueCapa>) => {
+      args[7] = apagado(args[7]);
+      return bloqueBase(...args);
+    };
     const g = grupo(padre, x, y, z);
     g.rotation.y = (tipo * 1.3) % .8 - .4;
     switch (tipo % 6) {
@@ -2824,9 +2857,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       bloque(clasificador, x, y, .135, .065, .54, .29, madera);
       if (col === 4 || (col === 2 && y > 0)) continue;
       const sobre = bloque(clasificador, x + .4, y - .09, .19, .53, .27, .07,
-        [crema, "#b86960", "#85a8a0", "#d5ad79"][col]);
+        [crema, "#b86960", "#85a8a0", "#d5ad79"].map(apagado)[col]);
       sobre.rotation.z = (col % 2 ? 1 : -1) * .09;
-      bloque(clasificador, x + .4, y - .08, .238, .08, .08, .025, rojo).rotation.z = Math.PI / 4;
+      bloque(clasificador, x + .4, y - .08, .238, .08, .08, .025, apagado(rojo)).rotation.z = Math.PI / 4;
     }
   }
 
@@ -3079,7 +3112,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
     const inspeccion = (a * .45) % 1;
     barrido.position.set(-.16 + inspeccion * .32, 2.29, 0);
-    luzBarrido.opacity = .3 * Math.sin(Math.PI * inspeccion);
+    luzBarrido.opacity = .1 * Math.sin(Math.PI * inspeccion);
     // Cada juguete que llega al empaque produce exactamente un regalo.
     const llegada = recorrido / separacion, faseCaja = llegada % 1;
     cajasEmpaque.forEach((caja, i) => {
@@ -3164,8 +3197,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(gafas,0,.018,0,.1,.025,.035,oro);
   const asiento = grupo(sala,-2.45,0,-1.55);
   asiento.rotation.y = -.84;
-  bloque(asiento,0,.49,0,1.52,.75,1.18,"#793c37");
-  bloque(asiento,0,1.22,-.47,1.56,1.55,.28,"#934b42");
+  bloque(asiento,0,.49,0,1.52,.75,1.18,"#365468");
+  bloque(asiento,0,1.22,-.47,1.56,1.55,.28,"#466a80");
   for(const lado of [-1,1]) bloque(asiento,lado*.71,.95,0,.24,.45,1.12,madera);
   // Sala nórdica junto al fuego. El corredor interior queda al este de la mesa baja.
   const sofaNordico = grupo(sala, -6.18, 0, -.28);
@@ -3232,7 +3265,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   monitor.rotation.y = Math.PI;
   bloque(monitor, 0, 0, 0, .38, .08, .22, "#3b444b");
   bloque(monitor, 0, .18, 0, .12, .29, .11, "#3b444b");
-  bloque(monitor, 0, .53, 0, 1.52, .76, .1, "#d3dce9");
+  bloque(monitor, 0, .53, 0, 1.52, .76, .1, "#29364a");
   const lienzoRutas = document.createElement("canvas");
   lienzoRutas.width = 384;
   lienzoRutas.height = 144;
@@ -3270,18 +3303,17 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloqueCapa(mesaSanta, .98, 1.273, -.35, .14, .054, .15, "#bdd0cb");
 
   // Copo luminoso sobre un fondo propio: se lee desde el porche aunque detrás haya ventana o madera.
-  const gamaRGB = ["#5ff4ff", "#a98aff", "#ff7fb0"];
   bloqueCapa(monitor, 0, .53, -.056, 1.42, .66, .014, "#141c2e");
   for (const lado of [-1, 1]) {
-    bloqueCapa(monitor, 0, .53 + lado * .3, -.068, 1.36, .035, .014, gamaRGB[0], true);
-    bloqueCapa(monitor, lado * .665, .53, -.068, .035, .6, .014, gamaRGB[lado > 0 ? 1 : 2], true);
+    bloqueNeon(monitor, 0, .53 + lado * .3, -.068, 1.36, .045, .014);
+    bloqueNeon(monitor, lado * .665, .53, -.068, .045, .6, .014);
   }
   for (let i = 0; i < 6; i++) {
     const ang = i * Math.PI / 3;
     const eje = grupo(monitor, 0, .53, -.075);
     eje.rotation.z = ang;
     bloqueCapa(eje, 0, .115, 0, .055, .23, .016, "#e9fdff", true);
-    for (const lado of [-1, 1]) bloqueCapa(eje, lado * .035, .165, 0, .035, .1, .016, gamaRGB[0], true).rotation.z = -lado * .8;
+    for (const lado of [-1, 1]) bloqueNeon(eje, lado * .035, .165, 0, .035, .1, .016).rotation.z = -lado * .8;
   }
 
   // Torre blanca sobre el tablero: antes quedaba oculta bajo la mesa.
@@ -3289,24 +3321,24 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(torrePc, 0, .03, 0, .36, .06, .42, "#2b3448");
   bloque(torrePc, 0, .3, 0, .4, .5, .46, "#e4eaf2");
   bloqueCapa(torrePc, 0, .3, .236, .3, .42, .02, "#1c2538");
-  bloqueCapa(torrePc, 0, .3, .25, .07, .38, .02, gamaRGB[0], true);
-  for (const lado of [-1, 1]) bloqueCapa(torrePc, lado * .1, .3, .25, .03, .38, .02, gamaRGB[lado > 0 ? 1 : 2], true);
+  bloqueNeon(torrePc, 0, .3, .25, .09, .38, .02);
+  for (const lado of [-1, 1]) bloqueNeon(torrePc, lado * .11, .3, .25, .025, .38, .02);
   bloqueCapa(torrePc, .206, .3, 0, .02, .42, .38, "#1c2538");
-  for (const [i, color] of gamaRGB.entries()) bloqueCapa(torrePc, .22, .17 + i * .13, 0, .02, .07, .3, color, true);
+  for (let i = 0; i < 3; i++) bloqueNeon(torrePc, .22, .17 + i * .13, 0, .02, .05, .3);
 
   // Brazo articulado: la cápsula queda entre el rostro y el monitor, sin tocar ninguno.
   const micro = grupo(mesaSanta, .1, 1.25, -.3);
   micro.scale.setScalar(1.2);
   bloque(micro, 0, .04, 0, .2, .08, .18, "#2b3448");
   bloque(micro, 0, .32, 0, .055, .56, .055, "#aeb9ca");
-  bloque(micro, 0, .61, 0, .1, .1, .1, gamaRGB[1], true);
+  bloqueNeon(micro, 0, .61, 0, .1, .1, .1);
   const brazoMicro = grupo(micro, 0, .61, 0);
   brazoMicro.rotation.x = .32;
   bloque(brazoMicro, 0, 0, -.13, .05, .05, .28, "#aeb9ca");
   const capsulaMicro = grupo(micro, 0, .5, -.27);
   bloque(capsulaMicro, 0, .06, 0, .07, .12, .07, "#aeb9ca");
   bloque(capsulaMicro, 0, -.08, 0, .15, .2, .15, "#eef2f8");
-  bloque(capsulaMicro, 0, -.03, 0, .165, .06, .165, gamaRGB[2], true);
+  bloqueNeon(capsulaMicro, 0, -.03, 0, .165, .06, .165);
 
   // Adornos suspendidos. Los remates y luces comparten los lotes del interior.
   for (const z of [2.71, 8.06]) {
@@ -3499,15 +3531,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const audifonos = grupo(ayudante.cabeza, 0, .44, -.02);
   audifonos.scale.set(1.08, 1.09, 1.13);
   bloque(audifonos, 0, .37, -.016, .86, .12, .24, "#eef2f8");
-  bloqueCapa(audifonos, 0, .37, .112, .7, .05, .02, gamaRGB[0], true);
+  bloqueNeon(audifonos, 0, .37, .112, .7, .05, .02);
   for (const lado of [-1, 1]) {
     bloque(audifonos, lado * .455, .2, 0, .09, .36, .2, "#eef2f8");
     bloque(audifonos, lado * .5, -.03, 0, .2, .42, .38, "#2b3448");
     // Aro cian por delante y por fuera: se ve de frente y al girar la cabeza.
-    bloqueCapa(audifonos, lado * .5, -.03, .2, .13, .32, .02, gamaRGB[0], true);
-    bloqueCapa(audifonos, lado * .608, -.03, 0, .022, .34, .3, gamaRGB[0], true);
+    bloqueNeon(audifonos, lado * .5, -.03, .2, .13, .32, .02);
+    bloqueNeon(audifonos, lado * .608, -.03, 0, .022, .34, .3);
     bloqueCapa(audifonos, lado * .624, -.03, 0, .022, .19, .16, "#2b3448");
-    bloqueCapa(audifonos, lado * .638, -.03, 0, .02, .09, .08, gamaRGB[2], true);
+    bloqueNeon(audifonos, lado * .638, -.03, 0, .02, .09, .08);
   }
 
   // Estación de empaque del fondo: caja apoyada en el banco y cinta que avanza con la mano.
@@ -3643,6 +3675,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const luzVentana = new T.DirectionalLight("#a0c8ff", .62);
   luzVentana.position.set(1, 5, -8);
   escena.add(luzVentana);
+  // Contorno frío y rasante, opuesto a la luz principal: recorta el costado derecho de edificios y personajes.
+  // Sin sombras ni pasadas extra, y tan bajo que apenas toca la nieve.
+  const luzContorno = new T.DirectionalLight("#86b4ff", 0);
+  luzContorno.position.set(24, 6, -13);
+  escena.add(luzContorno);
 
   // ---- Amanecer, día, atardecer o noche según el reloj del visitante ----
   const boveda = bovedaPolar();
@@ -3671,6 +3708,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     luz.position.set(...ambiente.posicion);
     luz.shadow.needsUpdate = true;
     luzVentana.intensity = ambiente.contraluz;
+    luzContorno.intensity = ambiente.contorno;
     matSuelo.emissive.set(ambiente.brilloNieve);
     nivelFaroles = ambiente.faroles;
     lucesExteriores.forEach(({ luz: l, base }) => { l.intensity = base * nivelFaroles; });
@@ -3678,6 +3716,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     vidrios.forEach(({ material, encendido }) => material.color.copy(encendido).multiply(tinte));
     matLuz.opacity = nivelFaroles;
     matBrilloFarol.opacity = .28 * nivelFaroles;
+    matBrilloCamino.opacity = .12 * nivelFaroles;
     // La hoja de estilos refuerza el contraste de los rótulos cuando el cielo es claro.
     if (game) game.dataset.franja = franja;
     programar();
@@ -4685,9 +4724,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
 
     // Pies sobre las losas, sin rebote en reposo ni un segundo ciclo de pasos.
     mensajero.raiz.position.y = -.045 + .095 * suavizar(avance - regreso, .88, 1);
+    calmaTitulo += ((view === "inicio" ? 1 : 0) - calmaTitulo) * (alternar ? 1 : 1 - Math.exp(-dt * 4));
     origenCopos.forEach(({ x, y, z }, i) => {
-      situarParticula(coposAldea, i, x + Math.sin(ambiente * .6 + i) * .5,
-        T.MathUtils.euclideanModulo(y - ambiente * .65, 10), z, .055);
+      puntoCopo.set(x + Math.sin(ambiente * .6 + i) * .5, T.MathUtils.euclideanModulo(y - ambiente * .65, 10), z);
+      const { x: cx, y: cy, z: cz } = puntoCopo;
+      puntoCopo.project(camara);
+      const tras = (1 - suavizar(Math.abs(puntoCopo.x), .78, .95)) * (1 - suavizar(puntoCopo.y, -.18, .08));
+      situarParticula(coposAldea, i, cx, cy, cz, .055 * (1 - .8 * tras * calmaTitulo));
     });
     coposAldea.instanceMatrix.needsUpdate = true;
     smoke.forEach((p, i) => {

@@ -4,7 +4,7 @@ type Bloque = (padre: Object3D, x: number, y: number, z: number,
   ancho: number, alto: number, fondo: number, color: string) => void;
 
 export function rostroTaller(cabeza: Object3D, bloque: Bloque, papaNoel = true, color = "#b8323d") {
-  const piel = "#ffbd92", crema = "#ffe5b6", rojo = "#b8323d", oro = "#ffbd59";
+  const piel = "#ffbd92", crema = "#fff8ec", rojo = "#b8323d", oro = "#ffbd59";
   bloque(cabeza, 0, .34, 0, .69, .68, .62, piel);
   for (const lado of [-1, 1]) {
     bloque(cabeza, lado * .16, .43, .321, .082, .097, .042, "#30283a");

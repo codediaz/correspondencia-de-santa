@@ -657,6 +657,8 @@ html {background:#162238}
   100% {background-position:-30% 0,0 0}
 }
 @media (prefers-reduced-motion:reduce) {.game-title small,.game-title h1 {animation:none}}
+/* Velo nocturno suave: apaga las luces del camino justo detrás de las letras */
+.game-title {background:radial-gradient(ellipse 32rem 46% at 50% 50%,#0f172a94,#0f172a5c 55%,transparent),linear-gradient(transparent,#18141bea 85%)}
 
 /* ---- Cuenta regresiva: placa de madera con marco de latón ---------------------- */
 .rotulo-polo {flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:.5rem}
