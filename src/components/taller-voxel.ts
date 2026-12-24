@@ -681,7 +681,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   let nLosa = 0;
 
   // Poste del Polo Norte rayado con esfera dorada
-  const poste = grupo(fuera, -9.5, 0, 19.7);
+  const poste = grupo(fuera, -11.35, 0, 13.2);
   for (let i = 0; i < 12; i++) bloque(poste, 0, .15 + i * .3, 0, .32, .3, .32, i % 2 ? "#f8f4e8" : "#c9323b");
   bloque(poste, 0, .05, 0, .6, .1, .6, "#f4f7fb");
   const geoEsfera = new T.SphereGeometry(.3, 16, 12);
@@ -881,50 +881,77 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   for (const [x, z] of farolesEntrada) charcoLuz(x, z, 3.2);
 
   // ---- Estanque congelado con pingüinos (izquierda, junto al bosque) ----
-  const estanque = grupo(fuera, -8.95, 0, 15.1);
-  for (let i = 0; i < 9; i++) {
-    const w = 4.2 - Math.abs(i - 4) ** 1.6 * .3;
-    huella(estanque, 0, (i - 4) * .36, w, .36, "hielo");
-    bloqueCapa(estanque, 0, .023, (i - 4) * .36, w, .05, .36, i % 2 ? "#b9dcf2" : "#c6e5f7");
+  const LAGO = { x: -9.7, z: 16.5, a: 3.3, b: 2.7 };
+  const estanque = grupo(fuera, LAGO.x, 0, LAGO.z);
+  for (let i = -7; i <= 7; i++) {
+    const z = i * .36, w = 2 * Math.round((LAGO.a - .05) * Math.sqrt(1 - (z / LAGO.b) ** 2) / .15) * .15;
+    huella(estanque, 0, z, w, .36, "hielo");
+    bloqueCapa(estanque, 0, .023, z, w, .05, .36, i % 2 ? "#b9dcf2" : "#c6e5f7");
   }
-  for (let i = 0; i < 6; i++) bloqueCapa(estanque, -1.2 + i * .5, .059 + (i % 2) * .011, -.6 + (i % 3) * .45, .5, .01, .04, "#e9f6ff").rotation.y = .4 + i * .3;
-  for (let i = 0; i < 20; i++) {
-    const a = i / 20 * Math.PI * 2;
-    navegacion.circulo(estanque.position.x + Math.cos(a) * 2.25, estanque.position.z + Math.sin(a) * 1.75, .36);
-    bloque(estanque, Math.cos(a) * 2.25, .08, Math.sin(a) * 1.75, .55, .16 + (i % 3) * .04, .42, "#f4f9ff").rotation.y = -a;
+  for (let i = 0; i < 11; i++) bloqueCapa(estanque, -2.1 + (i * 1.9 % 4.3), .059 + (i % 2) * .011, -1.7 + (i * 1.3 % 3.4), .35 + (i % 3) * .14, .01, .04, "#e9f6ff").rotation.y = .4 + i * .3;
+  // Reflejos del cielo: franjas claras que se deslizan despacio sobre el hielo.
+  const matReflejo = traslucido("#ffffff", .16);
+  const reflejos = [-1.3, 0, 1.2].map((x, i) => {
+    const m = new T.Mesh(cubo, matReflejo);
+    m.scale.set(.2 + i * .09, .004, 2.3 - i * .35);
+    m.position.set(x, .075, 0);
+    m.rotation.y = .62;
+    estanque.add(m);
+    return m;
+  });
+  for (let i = 0; i < 30; i++) {
+    const a = i / 30 * Math.PI * 2, x = Math.cos(a) * LAGO.a, z = Math.sin(a) * LAGO.b;
+    navegacion.circulo(LAGO.x + x, LAGO.z + z, .36);
+    bloque(estanque, x, .08, z, .62, .16 + (i % 3) * .05, .5, "#f4f9ff").rotation.y = -a;
+    if (i % 4 === 0) bloque(estanque, x * 1.02, .22, z * 1.02, .34, .2, .3, "#eaf3fb").rotation.y = -a + .5;
   }
-  // Agujero de pesca, con su borde de nieve.
-  const agujero = new T.Vector3(1.5, .06, .05);
-  navegacion.circulo(estanque.position.x + agujero.x, estanque.position.z + agujero.z, .2);
-  for (const [dx, dz, w, d] of [[0, .22, .54, .1], [0, -.22, .54, .1], [.22, 0, .1, .36], [-.22, 0, .1, .36]]) bloque(estanque, agujero.x + dx, .08, agujero.z + dz, w, .07, d, "#f4f9ff");
-  bloque(estanque, agujero.x, .055, agujero.z, .36, .02, .36, "#173a5c");
+  // Dos agujeros con borde de nieve: uno para pescar y otro para asomarse.
+  const agujero = new T.Vector3(2.45, .06, .05), mirador = new T.Vector3(-1.9, .06, 0);
+  for (const { x, z } of [agujero, mirador]) {
+    navegacion.circulo(LAGO.x + x, LAGO.z + z, .2);
+    for (const [dx, dz, w, d] of [[0, .22, .54, .1], [0, -.22, .54, .1], [.22, 0, .1, .36], [-.22, 0, .1, .36]]) bloque(estanque, x + dx, .08, z + dz, w, .07, d, "#f4f9ff");
+    bloque(estanque, x, .055, z, .36, .02, .36, "#173a5c");
+  }
   const pez = grupo(estanque, agujero.x, 0, agujero.z);
   bloque(pez, 0, 0, 0, .1, .13, .26, "#ff8a3c");
   bloque(pez, 0, 0, -.17, .04, .17, .1, "#ffb066");
   pez.visible = false;
   /**
-   * Un paseo por el hielo: [segundo en que termina, qué hace, x, z]. Hay dos papeles y al acabar se los cambian:
-   * uno pesca mientras el otro patina y lo anima; luego se desliza de panza y bailan juntos.
+   * Un paseo por el hielo: [segundo en que termina, qué hace, x, z]. La pareja de la derecha tiene dos papeles y al acabar
+   * se los cambia: uno pesca mientras el otro patina y lo anima; luego bailan juntos. Los otros dos van por libre a la
+   * izquierda, uno por delante y otro por detrás, y se turnan el mirador.
    */
-  type Tramo = [fin: number, accion: "anda" | "desliza" | "pesca" | "aletea" | "baila", x: number, z: number];
-  const CICLO_PINGUINOS = 30, PICA = 8.4;
+  type Tramo = [fin: number, accion: "anda" | "desliza" | "pesca" | "aletea" | "baila" | "asoma" | "gira", x: number, z: number];
+  const PICA = 8.4;
   const papelesPinguino: Tramo[][] = [
-    [[2.6, "anda", .75, -.8], [4, "anda", .97, .05], [11, "pesca", .97, .05], [13, "anda", .9, .8], [15.3, "desliza", -.65, .75],
-      [17, "aletea", -.65, .75], [20, "anda", -.3, .55], [25, "baila", -.3, .55], [27, "anda", -.65, .75], [30, "aletea", -.65, .75]],
-    [[2.3, "desliza", .9, .8], [4.2, "aletea", .9, .8], [6.5, "desliza", -.65, .75], [8, "anda", .15, .22], [17, "aletea", .15, .22],
-      [20, "anda", .5, .55], [25, "baila", .5, .55], [26, "anda", .75, .3], [27.3, "anda", .75, -.8], [29.6, "desliza", -1.1, -.88], [30, "aletea", -1.1, -.88]],
+    [[2.6, "anda", 1.7, -.8], [4, "anda", 1.92, .05], [11, "pesca", 1.92, .05], [13, "anda", 1.85, .8], [15.3, "desliza", .3, .75],
+      [17, "aletea", .3, .75], [20, "anda", .65, .55], [25, "baila", .65, .55], [27, "anda", .3, .75], [30, "aletea", .3, .75]],
+    [[2.3, "desliza", 1.85, .8], [4.2, "aletea", 1.85, .8], [6.5, "desliza", .3, .75], [8, "anda", 1.1, .22], [17, "aletea", 1.1, .22],
+      [20, "anda", 1.45, .55], [25, "baila", 1.45, .55], [26, "anda", 1.7, .3], [27.3, "anda", 1.7, -.8], [29.6, "desliza", -.15, -.88], [30, "aletea", -.15, -.88]],
   ];
-  const pinguinos = [0, 1].map((k) => {
-    const [, , x0, z0] = papelesPinguino[1 - k].at(-1)!;
+  const solistas: Tramo[][] = [
+    [[2, "anda", -1.1, 1.5], [4.2, "desliza", 1.3, 1.6], [7.5, "aletea", 1.3, 1.6], [9.7, "desliza", -1.1, 1.5], [12, "gira", -1.1, 1.5],
+      [14.5, "anda", -1.9, .62], [19, "asoma", -1.9, .62], [21, "aletea", -1.9, .62], [24, "anda", -1.2, 1.3]],
+    [[3, "aletea", -1.2, -1.3], [5, "anda", -1.9, -.62], [9.5, "asoma", -1.9, -.62], [11, "aletea", -1.9, -.62], [13, "anda", -1, -1.55],
+      [15.2, "desliza", 1.2, -1.62], [17.5, "gira", 1.2, -1.62], [19.7, "desliza", -1, -1.55], [21, "anda", -1.2, -1.3], [24, "aletea", -1.2, -1.3]],
+  ];
+  /** Guion que sigue el pingüino `i` en el instante `a` y punto del que parte. */
+  function guionPinguino(i: number, a: number) {
+    if (i > 1) return { guion: solistas[i - 2], origen: solistas[i - 2].at(-1)!, t: a % 24, papel: i % 2 };
+    const papel = (i + Math.floor(a / 30)) % 2;
+    return { guion: papelesPinguino[papel], origen: papelesPinguino[1 - papel].at(-1)!, t: a % 30, papel };
+  }
+  const pinguinos = ["#d52d3f", "#239c99", "#e0a526", "#6d58b8"].map((bufanda, k) => {
+    const [, , x0, z0] = guionPinguino(k, 0).origen;
     const g = grupo(estanque, x0, .05, z0);
-    g.scale.setScalar(1.15);
+    g.scale.setScalar([1.15, 1.15, 1.05, .9][k]);
     const cuerpo = grupo(g, 0, 0, 0);
     bloque(cuerpo, 0, .32, 0, .36, .5, .3, "#24262e");
     bloque(cuerpo, 0, .3, .13, .26, .38, .08, "#f6f6f2");
     bloque(cuerpo, 0, .66, 0, .28, .22, .26, "#24262e");
     bloque(cuerpo, 0, .64, .16, .14, .08, .12, "#f39a2a");
-    bloque(cuerpo, 0, .54, 0, .4, .1, .34, k ? "#239c99" : "#d52d3f");
-    bloque(cuerpo, .1, .44, .17, .1, .2, .06, k ? "#239c99" : "#d52d3f");
+    bloque(cuerpo, 0, .54, 0, .4, .1, .34, bufanda);
+    bloque(cuerpo, .1, .44, .17, .1, .2, .06, bufanda);
     for (const lado of [-1, 1]) {
       bloque(cuerpo, lado * .08, .7, .13, .045, .045, .02, "#ffffff");
       bloque(cuerpo, lado * .09, .04, .06, .1, .05, .16, "#f39a2a");
@@ -1644,24 +1671,31 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   charcoLuz(frenteIglu.x, frenteIglu.z, 1.8);
   claros.push([15.6, -9.6, 3.2]);
 
-  // Guerra de bolas de nieve de orilla a orilla del estanque helado: corren entre estos puestos y lanzan por turnos
+  // Juegos en la explanada, delante del lago: guerra de bolas de nieve y una bola rodante que crece
   const puestosNieve = [
-    [[-12.6, 14.7], [-12.4, 16.6], [-12.8, 15.5], [-12.2, 17.2]],
-    [[-4.1, 14.8], [-4.9, 15.6], [-4.3, 13.9], [-5, 14.6]],
+    [[-10.9, 20.4], [-10.3, 21.3], [-11.1, 21], [-10.2, 20.5]],
+    [[-6.2, 20.4], [-6.8, 21], [-6.1, 20.9], [-7, 20.3]],
   ];
-  const traviesos = [personaje(-12.6, 14.7, false, "#c9323b"), personaje(-4.1, 14.8, false, "#2f7a5a")];
-  traviesos.forEach((d) => d.raiz.scale.setScalar(.66));
-  traviesos[0].raiz.rotation.y = Math.atan2(-4.1 + 12.6, 14.8 - 14.7);
-  traviesos[1].raiz.rotation.y = Math.atan2(-12.6 + 4.1, 14.7 - 14.8);
-  for (const [x, z] of [[-13.9, 14.6], [-13.7, 16.2], [-13.9, 15.4]]) {
+  /** Tramo por el que cada uno empuja la bola grande. */
+  const rodadas = [[[-11.1, 20.6], [-9.3, 21.4]], [[-6.1, 20.4], [-7.7, 21.1]]];
+  const RONDAS_NIEVE = ["acierta", "esquiva", "rueda", "agacha", "acierta", "esquiva", "rueda"] as const;
+  const CICLO_NIEVE = 4.2;
+  const [traviesoRojo, traviesoVerde] = puestosNieve.map(([[x, z]]) => ({ x, z }));
+  const traviesos = [personaje(traviesoRojo.x, traviesoRojo.z, false, "#c9323b"), personaje(traviesoVerde.x, traviesoVerde.z, false, "#2f7a5a")];
+  traviesos.forEach((d, i) => { d.raiz.scale.setScalar(.66); d.raiz.rotation.y = i ? -Math.PI / 2 : Math.PI / 2; });
+  // Parapetos bajos detrás de cada bando.
+  for (const [x, z] of [[-12.3, 20.3], [-12.5, 21.1], [-12.2, 21.9]]) {
     huella(fuera, x, z, .5, .5);
     bloque(fuera, x, .12, z, .5, .24, .5, "#f4f9ff");
   }
   const salpicadura = Array.from({ length: 6 }, () => bloqueMovil(escena, 0, -10, 0, .1, .1, .1, "#ffffff"));
   let turnoBola = -1;
+  const bolaRodante = bloqueMovil(escena, 0, -10, 0, 1, 1, 1, "#ffffff");
+  /** Quién empuja la bola grande y cuánto ha crecido (0 a 1). */
+  const rodando = { quien: -1, avance: 0 };
   const bolaNieve = bloqueMovil(escena, 0, -10, 0, .2, .2, .2, "#ffffff");
   const desdeBola = new T.Vector3(), hastaBola = new T.Vector3();
-  claros.push([-12.4, 15, 2.6]);
+  claros.push([-13.4, 15, 2.6]);
 
   // Galería de juguetes: nace en el Taller, rodea la sala apoyada en las paredes y termina junto al árbol.
   const ALTO_CINTA = 1.92, X_PARED = 7.28, Z_FONDO = -4, Z_VANO = 8.77, Z_EMPAQUE = .62;
@@ -2462,13 +2496,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const paradasBlacky = [
     [4.07,14.65], [3.65,16.5], [5.2,18.25], [7.9,17.6], [7.55,13.6], [7.65,11.55], [5.2,11.9], // oso y chocolate
     [2.8,12.1], [.3,11.95], [-.9,12.4], [-1.3,13], [-2.3,13.5], [-2.75,15.1], [-3.6,16.6], // porche y buzón
-    [-5.9,15.9], [-6,19.6], [-4.3,21], [-3.6,17.6], // estanque y letrero
+    [-5.2,15.9], [-5.2,19.4], [-4.3,21], [-3.6,17.6], // estanque y letrero
     [-2.75,15.1], [-2.3,13.5], [-1.3,13], [-.9,12.4], [.3,11.95], [2.8,12.1], [4.1,13],
   ].map(([x,z]) => new T.Vector3(x, 0, z));
   // En escritorio sale junto al estanque, fuera del texto de portada.
   // El encuadre estrecho muestra mejor el tramo junto al oso.
   if (!matchMedia(pantallaMovil).matches && host.clientWidth > host.clientHeight) {
-    const inicioEstanque = paradasBlacky.findIndex(p => p.x === -5.9 && p.z === 15.9);
+    const inicioEstanque = paradasBlacky.findIndex(p => p.x === -5.2 && p.z === 15.9);
     paradasBlacky.push(...paradasBlacky.splice(0, inicioEstanque));
   }
   const bosqueBlacky = new T.CatmullRomCurve3(circuitoClaros, true);
@@ -2477,7 +2511,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
 
   // Pinos nevados agrupados en el borde, con alturas variadas
-  claros.push([-15, -4, 3.4], [-9.8, 13.6, 3], [-12.2, 17.2, 1.8], [-11.6, 9.4, 1.8], [-7.2, 18.2, 2.2], [-9.5, 19.7, 1.4],
+  claros.push([-15, -4, 3.4], [-9.8, 13.6, 3], [-9.7, 16.5, 3.8], [-11.6, 9.4, 1.8], [-14, 18, 1.8],
+    // Explanada de juegos: sin pinos que corten la vista desde la portada.
+    [-12.5, 20.6, 2.4],
     [16.2, 3.2, 3], [10.6, 9.2, 2.2], [11.2, 24.6, 1.6]);
   // Pinos con silueta natural: tronco visible, copa cónica dentada con ramas irregulares
   // y nieve en las puntas. Dos plantillas instanciadas para que cientos de bloques cuesten pocas llamadas.
@@ -2578,10 +2614,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       bloque(g, dx, n * .3 + dy, 0, .3, .3, .3, k ? "#f8f4e8" : "#c9323b");
     });
   }
-  baston(-10.3, 15.6, 3.3); baston(-9.4, 14.8, 2.4);
+  baston(-14.4, 17.1, 1.8); baston(-13.7, 18.4, 1.8);
 
-  const rotulo = grupo(fuera, -7.2, 0, 18.2);
-  rotulo.rotation.y = .5;
+  // Compacto y pegado a la base de la torre: no tapa el lago ni a quien juega en él.
+  const rotulo = grupo(fuera, -14.2, 0, 14.75);
+  rotulo.rotation.y = .42;
+  rotulo.scale.setScalar(.6);
   // Poste de madera con flechas direccionales (sin el cartel de POLO NORTE)
   bloque(rotulo, 0, .1, 0, .7, .2, .6, "#f4f9ff");
   bloque(rotulo, 0, 1.95, 0, .2, 3.9, .2, madera);
@@ -3019,15 +3057,16 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     destellosTrineo.forEach((d, i) => d.scale.setScalar(.12 * Math.max(0, Math.sin(a * 1.8 + i * 2.1))));
 
     // Pingüinos: pescan, patinan de panza, se animan y bailan
+    reflejos.forEach((m, i) => { m.position.x = -1.3 + i * 1.25 + Math.sin(a * .16 + i * 2) * .4; });
     pez.visible = false;
     pinguinos.forEach((p, i) => {
-      const { g, cuerpo, alas } = p, vuelta = Math.floor(a / CICLO_PINGUINOS), t = a % CICLO_PINGUINOS;
-      const papel = (i + vuelta) % 2, guion = papelesPinguino[papel];
+      const { g, cuerpo, alas } = p, { guion, origen, t, papel } = guionPinguino(i, a);
       const n = guion.findIndex(([fin]) => t < fin), [fin, accion, x, z] = guion[n];
-      const previo = n ? guion[n - 1] : papelesPinguino[1 - papel].at(-1)!, desde = n ? previo[0] : 0;
+      const previo = n ? guion[n - 1] : origen, desde = n ? previo[0] : 0;
       const q = (t - desde) / (fin - desde), avance = suavizar(q, 0, 1), pleno = Math.sin(Math.PI * q);
       g.position.set(T.MathUtils.lerp(previo[2], x, avance), .05, T.MathUtils.lerp(previo[3], z, avance));
-      p.mira = accion === "pesca" ? Math.PI / 2 : accion === "baila" ? (papel ? -.75 : .75) : accion === "aletea" ? (papel && t > 8 && t < 11 ? 1.4 : .15) : undefined;
+      p.mira = accion === "pesca" ? Math.PI / 2 : accion === "asoma" ? (z > mirador.z ? Math.PI : 0) : accion === "baila" ? (papel ? -.75 : .75)
+        : accion === "aletea" ? (i === 1 - Math.floor(a / 30) % 2 && t > 8 && t < 11 ? 1.4 : .15) : undefined;
       let inclinar = 0, alto = 0, ladear = 0, giro = 0, ala = .35;
       if (accion === "anda") {
         ladear = Math.sin(a * 11) * .15 * Math.min(1, pleno * 3);
@@ -3051,6 +3090,18 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
           pez.rotation.set(vuelo * 7, -Math.PI / 2, 0);
           pez.scale.setScalar(1 - suavizar(vuelo, .85, 1) * .9);
         }
+      } else if (accion === "asoma") {
+        // Se inclina sobre el agua, mira a los lados y da un respingo antes de apartarse.
+        const mirando = suavizar(q, .04, .22) * (1 - suavizar(q, .74, .8)), susto = Math.sin(Math.PI * suavizar(q, .74, .94));
+        inclinar = .72 * mirando - .22 * susto;
+        alto = .2 * susto;
+        ladear = Math.sin(a * 2.6) * .13 * mirando;
+        ala = .35 + .35 * mirando + .9 * susto;
+      } else if (accion === "gira") {
+        // Trompo sobre el hielo que se va frenando.
+        giro = Math.PI * 6 * (1 - (1 - q) ** 2);
+        ala = .35 + 1.05 * Math.sin(Math.PI * Math.min(1, q * 1.15));
+        ladear = .1 * pleno;
       } else if (accion === "aletea") {
         const saltos = Math.max(0, Math.sin(a * 2.4 + i)) * Math.min(1, pleno * 4);
         alto = saltos * Math.abs(Math.sin(a * 9 + i)) * .13;
@@ -3137,21 +3188,33 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
     // Bolas de nieve: corren a otro puesto, uno recoge nieve y lanza, y el otro la recibe, la esquiva o se agacha
     {
-      const ciclo = 3.4, vuelta = Math.floor(a / ciclo), f = (a % ciclo) / ciclo;
-      const tirador = vuelta % 2, desenlace = (["acierta", "esquiva", "agacha", "acierta", "esquiva"] as const)[vuelta % 5];
+      const vuelta = Math.floor(a / CICLO_NIEVE), f = (a % CICLO_NIEVE) / CICLO_NIEVE;
+      const tirador = vuelta % 2, desenlace = RONDAS_NIEVE[vuelta % RONDAS_NIEVE.length], rueda = desenlace === "rueda";
       const vuelo = T.MathUtils.clamp((f - .56) / .24, 0, 1), impacto = T.MathUtils.clamp((f - .8) / .18, 0, 1);
+      rodando.quien = rueda && f > .22 && f < .8 ? tirador : -1;
+      rodando.avance = suavizar(f, .26, .78);
       traviesos.forEach(({ raiz, cuerpo, cabeza, piernas, brazos }, i) => {
         const tira = i === tirador;
         // Quien esquiva sale corriendo hacia su siguiente puesto en cuanto ve venir la bola.
         const puesto = vuelta + (!tira && desenlace === "esquiva" && f > .6 ? 1 : 0);
-        const [x, z] = puestosNieve[i][puesto % puestosNieve[i].length];
-        raiz.position.set(x, .05, z);
+        const [x, z] = puestosNieve[i][puesto % puestosNieve[i].length], [salida, meta] = rodadas[i];
+        if (rueda && tira) raiz.position.set(T.MathUtils.lerp(salida[0], meta[0], rodando.avance), .05, T.MathUtils.lerp(salida[1], meta[1], rodando.avance));
+        else raiz.position.set(x, .05, z);
         const paso = Math.sin(a * 12 + i) * .75;
         piernas.forEach((pierna, k) => { pierna.rotation.x = k ? -paso : paso; });
         cuerpo.rotation.x = 0;
         cabeza.rotation.x = 0;
         brazos.forEach((brazo) => { brazo.rotation.x = -.2; brazo.rotation.z = 0; });
-        if (tira) {
+        if (rueda) {
+          // Uno empuja la bola con las dos manos; al deshacerse, ambos lo celebran saltando.
+          const fiesta = Math.sin(Math.PI * impacto);
+          if (tira) {
+            const empuja = suavizar(f, .2, .27) * (1 - suavizar(f, .78, .82));
+            cuerpo.rotation.x = .3 * empuja;
+            brazos.forEach((brazo, k) => { brazo.rotation.x = -.2 - (1.15 + .15 * Math.sin(a * 9 + k * Math.PI)) * empuja - 2.3 * fiesta; });
+          } else brazos.forEach((brazo) => { brazo.rotation.x = -.2 - 2.3 * fiesta; });
+          raiz.position.y += Math.abs(Math.sin(impacto * Math.PI * 2)) * .18;
+        } else if (tira) {
           const recoge = Math.sin(Math.PI * T.MathUtils.clamp((f - .34) / .14, 0, 1));
           const carga = suavizar(f, .45, .54), suelta = suavizar(f, .55, .62);
           cuerpo.rotation.x = .75 * recoge - .16 * carga * (1 - suelta) + .22 * Math.sin(Math.PI * suavizar(f, .55, .72));
@@ -3171,25 +3234,28 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
           cuerpo.rotation.x = 1.05 * abajo;
           brazos.forEach((brazo) => { brazo.rotation.x = -.2 - 1.9 * abajo; });
         }
+        // El torso se dobla por la cadera: las piernas no se separan del cuerpo.
+        cuerpo.position.set(0, CADERA * (1 - Math.cos(cuerpo.rotation.x)), -CADERA * Math.sin(cuerpo.rotation.x));
       });
-      if (f >= .56 && turnoBola !== vuelta) {
+      if (!rueda && f >= .56 && turnoBola !== vuelta) {
         // Puntería fijada al soltarla: si el otro se aparta, la bola sigue y cae detrás.
         turnoBola = vuelta;
         traviesos[tirador].mano.getWorldPosition(desdeBola);
         traviesos[1 - tirador].cabeza.getWorldPosition(hastaBola);
         if (desenlace !== "acierta") {
-          hastaBola.x += Math.sign(hastaBola.x - desdeBola.x) * 1.3;
+          // Un poco más allá, sin llegar al sendero.
+          hastaBola.x += Math.sign(hastaBola.x - desdeBola.x) * 1.1;
           hastaBola.y = .1;
         }
       }
-      bolaNieve.visible = turnoBola === vuelta && vuelo > 0 && vuelo < 1;
+      bolaNieve.visible = !rueda && turnoBola === vuelta && vuelo > 0 && vuelo < 1;
       bolaNieve.position.lerpVectors(desdeBola, hastaBola, vuelo);
       bolaNieve.position.y += Math.sin(vuelo * Math.PI) * 1.3;
       salpicadura.forEach((copo, k) => {
         copo.visible = turnoBola === vuelta && impacto > 0 && impacto < 1;
-        const angulo = k / salpicadura.length * Math.PI * 2;
+        const angulo = k / salpicadura.length * Math.PI * 2, tamano = rueda ? .24 : .13;
         copo.position.set(hastaBola.x + Math.cos(angulo) * .5 * impacto, Math.max(.05, hastaBola.y + .75 * impacto - 1.6 * impacto * impacto), hastaBola.z + Math.sin(angulo) * .5 * impacto);
-        copo.scale.setScalar(.13 * (1 - impacto * .8));
+        copo.scale.setScalar(tamano * (1 - impacto * .8));
       });
     }
     // Los juguetes viajan sin pausa del Taller al empaque. Todo sale de una única distancia recorrida.
@@ -3866,7 +3932,6 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   huella(arbol, 0, 0, 2.92, 2.92);
   navegacion.circulo(poste.position.x, poste.position.z, .39);
   huella(rotulo, 0, 0, .7, .6);
-  huella(rotulo, 1.03, .14, 2.14, .11, "rotulo-alto");
   for (const x of [-1.05, 3.45]) navegacion.circulo(x, 10.75, .16);
   huella(asiento, 0, -.02, 1.67, 1.28, "sillon");
 
@@ -4243,7 +4308,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     });
     return suave;
   }
-  const rutaBlacky = rutaComprobada([...paradasBlacky, paradasBlacky[0]], .67, "rotulo-alto");
+  const rutaBlacky = rutaComprobada([...paradasBlacky, paradasBlacky[0]], .67);
   const largoRutaBlacky = rutaBlacky.getLength() || 1;
   rutaBlacky.getTangent(0, direccionBlacky);
   perro.rotation.y = Math.atan2(direccionBlacky.x, direccionBlacky.z);
@@ -4325,14 +4390,14 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // Prioridad única por personaje: al cruzarse, solo se aparta el número menor.
   const PRIORIDAD = { mensajeroActivo: 50, blacky: 40, santa: 31, claus: 30, mensajeroEnReposo: 29, quietos: 20, duendes: 15, traviesos: 8, zorros: 6, conejos: 4, pinguinos: 2 };
   const pasoMensajero = registrarMovil(mensajero.raiz, .56, PRIORIDAD.mensajeroEnReposo, 8, undefined, mensajero.piernas);
-  const pasoBlacky = registrarMovil(blacky, .67, PRIORIDAD.blacky, 2.8, "rotulo-alto", undefined, perro);
+  const pasoBlacky = registrarMovil(blacky, .67, PRIORIDAD.blacky, 2.8, undefined, undefined, perro);
   const movilSanta = registrarMovil(santa.raiz, .64, PRIORIDAD.santa, 7);
   const pasoClaus = registrarMovil(sraClaus, .49, PRIORIDAD.claus, 1.7);
   const pasosTraviesos = traviesos.map((d, i) => registrarMovil(d.raiz, .36, PRIORIDAD.traviesos - i, 2.3, undefined, d.piernas));
   for (const { agente } of pasosTraviesos) agente.holgura = .42;
   const pasosPinguinos = pinguinos.map(({ g }, i) => registrarMovil(g, .245, PRIORIDAD.pinguinos - i, 2.2, "hielo"));
   // Juegan juntos: se acercan sin esquivarse.
-  pasosPinguinos[0].agente.interlocutor = pasosPinguinos[1].agente;
+  [1, 2, 0, 0].forEach((otro, i) => { pasosPinguinos[i].agente.interlocutor = pasosPinguinos[otro].agente; });
   const moviles = [
     pasoMensajero, pasoBlacky, movilSanta,
     pasoClaus,
@@ -5005,11 +5070,22 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       orientacion.rumbo += T.MathUtils.clamp(Math.atan2(Math.sin(diferencia), Math.cos(diferencia)) * (1 - Math.exp(-dt * 13 * peso)), -tope * dt, tope * dt);
       cuerpo.rotation.y = Math.PI / 2 - orientacion.rumbo;
     }
+    // La bola grande va delante de quien la empuja, gira según lo que recorre y se deshace al final del tramo.
+    bolaRodante.visible = rodando.quien >= 0;
+    if (bolaRodante.visible) {
+      const { x, z, orientacion } = pasosTraviesos[rodando.quien].agente, rumbo = orientacion?.rumbo ?? 0;
+      const lado = .22 + .5 * rodando.avance, delante = .34 + lado * .55;
+      bolaRodante.scale.setScalar(lado);
+      bolaRodante.position.set(x + Math.cos(rumbo) * delante, lado * .5, z + Math.sin(rumbo) * delante);
+      bolaRodante.rotation.set(rodando.avance * 7, Math.PI / 2 - rumbo, 0, "YXZ");
+      hastaBola.copy(bolaRodante.position);
+      turnoBola = Math.floor(ambiente / CICLO_NIEVE);
+    }
     // Los duendes de la nieve se encaran al detenerse y los pingüinos miran a lo que hacen.
     const llegado = ({ x, z, destino }: typeof movilSanta.agente) => Math.hypot(x - destino.x, z - destino.z) < .16;
     pasosTraviesos.forEach(({ agente }, i) => {
       const rival = pasosTraviesos[1 - i].agente;
-      if (llegado(agente)) orientarPose(agente, traviesos[i].raiz, Math.atan2(rival.x - agente.x, rival.z - agente.z), .8, 7);
+      if (i !== rodando.quien && llegado(agente)) orientarPose(agente, traviesos[i].raiz, Math.atan2(rival.x - agente.x, rival.z - agente.z), .8, 7);
     });
     pasosPinguinos.forEach(({ agente }, i) => {
       const { g, mira } = pinguinos[i];
