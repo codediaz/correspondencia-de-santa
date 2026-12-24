@@ -12,7 +12,7 @@
     "start": "next start",
     "lint": "eslint",
     "pretest": "npm run banderas",
-    "test": "node --import tsx tests/buzon.test.mjs && node --import tsx tests/hora-polar.test.mjs && node --import tsx tests/lectura.test.mjs && node --import tsx tests/novedades.test.mjs && node --import tsx tests/navegacion-aldea.test.mjs"
+    "test": "node --import tsx tests/buzon.test.mjs && node --import tsx tests/hora-polar.test.mjs && node --import tsx tests/lectura.test.mjs && node --import tsx tests/novedades.test.mjs && node --import tsx tests/navegacion-aldea.test.mjs && node --import tsx tests/calidad-render.test.mjs"
   },
   "dependencies": {
     "@google-cloud/firestore": "^9.4.1",

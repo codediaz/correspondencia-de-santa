@@ -1,6 +1,7 @@
 import * as T from "three";
 
 import { crearRenderVoxel, ajustarRenderVoxel } from "./materiales-voxel";
+import { topesFijos } from "@/lib/calidad-render";
 
 export function montarVilla(host: HTMLElement) {
   const render = crearRenderVoxel(true);
@@ -116,7 +117,7 @@ export function montarVilla(host: HTMLElement) {
     camara.updateProjectionMatrix();render.render(escena,camara);
   }
   function programar(){if(!pendiente)pendiente=requestAnimationFrame(dibujar);}
-  function ajustar(){ajustarRenderVoxel(render, host);programar();}
+  function ajustar(){ajustarRenderVoxel(render, host, undefined, topesFijos);programar();}
   const observer=new ResizeObserver(ajustar);observer.observe(host);ajustar();
   window.addEventListener("scroll",programar,{passive:true});preferencia.addEventListener("change",programar);
   return ()=>{observer.disconnect();window.removeEventListener("scroll",programar);preferencia.removeEventListener("change",programar);cancelAnimationFrame(pendiente);escena.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose();});cubo.dispose();materiales.forEach(m=>m.dispose());render.dispose();render.domElement.remove();};
