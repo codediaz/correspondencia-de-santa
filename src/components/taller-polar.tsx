@@ -99,8 +99,9 @@ export function TallerPolar({ ref, puedeRecordar }: { ref: Ref<TallerPolarHandle
               <ellipse cx="62" cy="24" rx="9" ry="14" /><ellipse cx="82" cy="40" rx="9" ry="13" />
               <path d="M50 43 C32 43 10 79 27 86 Q33 89 50 83 Q67 89 73 86 C90 79 68 43 50 43" />
             </svg>}
+            {/* Se descarga en cuanto la aldea está lista, sin competir con ella: al abrir la postal ya está. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {foto !== "ausente" && <img loading="lazy" src={process.env.NEXT_PUBLIC_BLACKY_PHOTO || "/images/blacky.jpg"}
+            {foto !== "ausente" && <img loading={lista ? "eager" : "lazy"} fetchPriority="low" src={process.env.NEXT_PUBLIC_BLACKY_PHOTO || "/images/blacky.webp"}
               alt="Blacky" style={{ opacity: foto === "lista" ? 1 : 0 }} onLoad={() => setFoto("lista")} onError={() => setFoto("ausente")} />}
           </div>
           <h2 id="titulo-blacky">{t("En honor a Blacky")}</h2>
