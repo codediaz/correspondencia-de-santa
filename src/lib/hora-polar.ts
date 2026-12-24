@@ -41,12 +41,13 @@ export function soltarReloj() {
   retenido = undefined;
 }
 /** Reloj del visitante. Con `?ahora=` arranca en ese instante al cargar la página y sigue corriendo. */
-export function ahoraLocal(): Date {
+export function ahoraLocal(destino = new Date()): Date {
   if (desfase === undefined) {
     desfase = desfaseDePrueba(window.location.search, Date.now());
     if (esPruebaMedianoche(window.location.search)) retenido = Date.now();
   }
-  return new Date((retenido ?? Date.now()) + desfase);
+  destino.setTime((retenido ?? Date.now()) + desfase);
+  return destino;
 }
 
 /** Segundos desde medianoche al cargar la página. Solo afecta a la esfera de la torre. */
@@ -72,9 +73,8 @@ export function lucesDeAdviento(ahora: Date): number {
 
 /** Hora según el reloj del visitante. `?hora=0…23` la sobrescribe para probarla. */
 export function horaAldea(busqueda = window.location.search, ahora = ahoraLocal()): number {
-  const prueba = new URLSearchParams(busqueda).get("hora") ?? "";
-  const valida = /^\d{1,2}$/.test(prueba) && Number(prueba) < 24;
-  return valida ? Number(prueba) : ahora.getHours();
+  const inicio = inicioTorre(busqueda);
+  return inicio === undefined ? ahora.getHours() : Math.floor(inicio / 3600);
 }
 
 export function franjaLocal(busqueda = window.location.search, ahora = ahoraLocal()): Franja {

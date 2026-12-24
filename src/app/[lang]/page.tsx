@@ -376,7 +376,11 @@ export default function Home() {
         return gesto === "entra" ? "hover" : "";
       });
     };
-    const alEscapar = (e: KeyboardEvent) => { if (e.key === "Escape") setTorre(actual => actual === "foco" ? "" : actual); };
+    const alEscapar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      setPaso(-1);
+      setTorre(actual => actual === "foco" ? "" : actual);
+    };
     const alRepicar = (e: Event) => efectoRef.current(ctx => repiqueMedianoche(ctx, (e as CustomEvent<Repique>).detail));
     window.addEventListener("torre-aldea", alInteractuar);
     window.addEventListener("keydown", alEscapar);
@@ -1025,7 +1029,7 @@ export default function Home() {
           <GloboOrigen enGuia destino={null} buscando={false} />
         )}
         {paso >= 0 && (
-          <aside className="polar-guide" aria-label={t("Guía del taller")} onKeyDown={e => { if (e.key === "Escape") setPaso(-1); }}>
+          <aside className="polar-guide" aria-label={t("Guía del taller")}>
             <small>{t("GUÍA DEL TALLER ·")} {paso + 1}/{pasos.length}</small>
             <h2 aria-live="polite">{t(pasos[paso].titulo)}</h2>
             <p>{t(pasos[paso].texto)}</p>

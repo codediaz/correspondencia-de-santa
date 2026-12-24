@@ -82,6 +82,7 @@ function barridoCaja(a: PuntoXZ, dx: number, dz: number, b: Caja, r: number) {
 
 export class NavegacionAldea {
   private celdas = new Map<number, Obstaculo[]>();
+  private activos: AgenteAldea[] = [];
   readonly agentes: AgenteAldea[] = [];
 
   private insertar(obstaculo: Obstaculo) {
@@ -113,7 +114,9 @@ export class NavegacionAldea {
   private *cercanos(x: number, z: number, radio: number, agente: Perfil) {
     for (let iz = Math.floor((z - radio) / CELDA); iz <= Math.floor((z + radio) / CELDA); iz++) {
       for (let ix = Math.floor((x - radio) / CELDA); ix <= Math.floor((x + radio) / CELDA); ix++) {
-        for (const obstaculo of this.celdas.get(clave(ix, iz)) ?? []) {
+        const celda = this.celdas.get(clave(ix, iz));
+        if (!celda) continue;
+        for (const obstaculo of celda) {
           if (!obstaculo.zona || (obstaculo.zona !== agente.zona && obstaculo.zona !== agente.permitir)) yield obstaculo;
         }
       }
@@ -327,7 +330,10 @@ export class NavegacionAldea {
 
   resolver(delta: number, inicial = false) {
     const dt = Math.min(delta, .05);
-    const activos = this.agentes.filter(a => a.activo).sort((a, b) => b.prioridad - a.prioridad);
+    const activos = this.activos;
+    activos.length = 0;
+    for (const agente of this.agentes) if (agente.activo) activos.push(agente);
+    activos.sort((a, b) => b.prioridad - a.prioridad);
     for (const a of activos) {
       if (inicial || !this.libre(a.x, a.z, a)) {
         Object.assign(a, this.proyectar(inicial ? a.destino : a, a, true));
@@ -354,7 +360,8 @@ export class NavegacionAldea {
       if (a.ruta.length && distancia(a, a.ruta[a.ruta.length - 1]) < .035) a.ruta.length = 0;
       if (a.recalcular <= 0 && (!a.ruta.length || distancia(fin, a.ruta[a.ruta.length - 1]) > 1.6)) {
         a.recalcular = .65;
-        a.ruta = this.tramo(a, fin, a) ? [] : this.buscarRuta(a, fin);
+        if (this.tramo(a, fin, a)) a.ruta.length = 0;
+        else a.ruta = this.buscarRuta(a, fin);
       }
       while (a.ruta.length > 1 && (distancia(a, a.ruta[0]) < .035 || this.tramo(a, a.ruta[1], a, true))) a.ruta.shift();
       const objetivoRuta = a.ruta[0] ?? fin;

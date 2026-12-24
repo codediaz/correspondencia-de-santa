@@ -188,6 +188,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
           if (brillantes.has(modelo.material)) vidrios.set("lote/" + clave, { material: material as T.MeshBasicMaterial, encendido: new T.Color(0xffffff) });
         }
         const lote = new T.InstancedMesh(modelo.geometry, material, piezas.length);
+        lote.matrixAutoUpdate = false;
         lote.castShadow = modelo.castShadow;
         piezas.forEach((pieza, i) => {
           pieza.updateMatrix();
@@ -611,6 +612,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // 1 fuera de la portada; baja detrás del título para que las letras queden limpias.
   let calmaTitulo = 0;
   const puntoCopo = new T.Vector3();
+  const centroEntrega = new T.Vector3();
   const chispasEntrega = particulas(escena, 28, oro);
   function cuboHumo() {
     const pieza = new T.Mesh(cubo, traslucido("#b4b1ba", .52));
@@ -2433,9 +2435,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const segundero = grupo(reloj, 0, 0, .21);
   bloque(segundero, 0, .2, 0, .022, .66, .015, "#c9323b");
   const inicioReloj = inicioTorre(window.location.search);
+  const fechaTorre = new Date();
+  const leerHoraTorre = () => ahoraLocal(fechaTorre);
   function ponerEnHora() {
     // El reloj sigue avanzando aunque se suspenda el dibujo en una pestaña oculta.
-    const segundos = segundosTorre(inicioReloj, performance.now());
+    const segundos = segundosTorre(inicioReloj, performance.now(), leerHoraTorre);
     const vuelta = -2 * Math.PI;
     segundero.rotation.z = vuelta * (segundos % 60) / 60;
     manecillaMinuto.rotation.z = vuelta * (segundos % 3600) / 3600;
@@ -4398,9 +4402,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const textura = texturaPixel(lienzo);
     textura.colorSpace = T.SRGBColorSpace;
     const material = new T.MeshBasicMaterial({ map: textura, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    const geometria = new T.PlaneGeometry(ancho, alto);
-    extras.push(textura, material, geometria);
-    const lienzoVoxel = new T.Mesh(geometria, material);
+    extras.push(textura, material);
+    const lienzoVoxel = new T.Mesh(geoLuz, material);
+    lienzoVoxel.scale.set(ancho, alto, 1);
     lienzoVoxel.position.z = .097;
     marco.add(lienzoVoxel);
   }
@@ -4699,8 +4703,29 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   renderer.shadowMap.type = T.PCFShadowMap;
   luz.castShadow = true;
   luz.shadow.mapSize.set(1024, 1024);
-  Object.assign(luz.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 130 });
-  luz.shadow.camera.updateProjectionMatrix();
+  // Medir en el espacio de la luz una vez por franja, después del instanciado.
+  function encuadrarSombra() {
+    escena.updateMatrixWorld(true);
+    luz.shadow.updateMatrices(luz);
+    const cam = luz.shadow.camera, limites = new T.Box3(), caja = new T.Box3();
+    const transformacion = new T.Matrix4();
+    escena.traverse(obj => {
+      if (!(obj instanceof T.Mesh) || !obj.castShadow) return;
+      const forma = obj instanceof T.InstancedMesh ? obj : obj.geometry;
+      if (!forma.boundingBox) forma.computeBoundingBox();
+      transformacion.multiplyMatrices(cam.matrixWorldInverse, obj.matrixWorld);
+      limites.union(caja.copy(forma.boundingBox!).applyMatrix4(transformacion));
+    });
+    cam.left = limites.min.x - 1;
+    cam.right = limites.max.x + 1;
+    cam.bottom = limites.min.y - 1;
+    cam.top = limites.max.y + 1;
+    cam.near = Math.max(.1, -limites.max.z - 1);
+    // Incluir la recepción en la nieve incluso con el sol rasante.
+    cam.far = -limites.min.z + 1 + 18 * luz.position.length() / luz.position.y;
+    cam.updateProjectionMatrix();
+    luz.shadow.needsUpdate = true;
+  }
   luz.shadow.bias = -.0005;
   luz.shadow.normalBias = .02;
   luz.shadow.autoUpdate = false;
@@ -4736,7 +4761,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     nocheBlacky = duermeBlacky(hora);
     const actual = franjaDeHora(hora);
     const tarde = actual === "atardecer";
-    const minuto = tarde ? (hora - 17) * 60 + ahora.getMinutes() : -1;
+    const minuto = tarde ? (hora - 17) * 60 + (inicioReloj === undefined ? ahora.getMinutes() : Math.floor(inicioReloj / 60) % 60) : -1;
     if (actual === franja && minuto === minutoSolar) return;
     const cambio = actual !== franja;
     minutoSolar = minuto;
@@ -4766,7 +4791,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     luz.color.set(ambiente.sol);
     luz.intensity = ambiente.intensidad;
     luz.position.set(...ambiente.posicion);
-    if (cambio) luz.shadow.needsUpdate = true;
+    if (cambio) encuadrarSombra();
     luzVentana.intensity = ambiente.contraluz;
     luzContorno.intensity = ambiente.contorno;
     matSuelo.emissive.set(ambiente.brilloNieve);
@@ -5662,6 +5687,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
   separarCaras();
   agruparBloques();
+  const anclasGuia = [0, 1, 3, 6];
   const SALIDA = .22, CAMBIO = .68;
   let mensajeroMostrado: string | undefined;
   let inicioCambio = -1;
@@ -5679,22 +5705,21 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
 
   // Usar resolución CSS al arrancar. Ajustar solo el lienzo 3D tras medir
   // fotogramas continuos, sin cambiar el tamaño ni la nitidez del formulario.
-  let inicioMesa = 0;
   let tiempoSimulacion = 0, tiempoEntrega = 0;
   let escala = 1, anterior = 0, muestras = 0, acumulado = 0, ultimoAjuste = 0;
   function ajustarCalidad(ahora: number) {
     const delta = ahora - anterior;
     const primera = !anterior;
     anterior = ahora;
-    if (preferencia.matches || !visible || document.hidden || primera || (inicioMesa && ahora - inicioMesa > 1800) || delta <= 0 ||
+    if (preferencia.matches || !visible || document.hidden || primera || delta <= 0 ||
         delta > 1000 || ahora - ultimoAjuste < 1200) return;
     acumulado += delta;
     muestras++;
-    if (muestras < 15 || (muestras < 120 && acumulado / muestras <= 36)) return;
+    if (muestras < 15 || (muestras < 120 && acumulado / muestras <= 21)) return;
     const media = acumulado / muestras;
     muestras = acumulado = 0;
-    const siguiente = media > 36 ? Math.max(1, escala - .25)
-      : media < 18 ? Math.min(2, Math.max(1, window.devicePixelRatio || 1), escala + .1) : escala;
+    const siguiente = media > 21 ? Math.max(.7, escala - .15)
+      : media < 17.3 ? Math.min(2, Math.max(1, window.devicePixelRatio || 1), escala + .1) : escala;
     if (siguiente !== escala) {
       ultimoAjuste = ahora;
       escala = siguiente;
@@ -5740,16 +5765,6 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     // Paso 2: el globo terráqueo ocupa el lugar del mensajero.
     const enOrigen = game?.dataset.origen === "true";
     mensajero.raiz.visible = !enOrigen;
-    if (view !== "mesa") inicioMesa = 0;
-    else if (!inicioMesa) inicioMesa = ahora;
-    // Dejar tiempo al formulario tras el acercamiento. Los cambios de personaje,
-    // el plegado y la entrega siempre se dibujan en el primer frame disponible.
-    if (inicioMesa && ahora - inicioMesa > 1800 && !preferencia.matches && !movil.matches &&
-        !game?.dataset.plegando && !enViaje && inicioCambio < 0 &&
-        messenger === mensajeroMostrado && ahora - anterior < 31) {
-      programar();
-      return;
-    }
     // Mantener la misma suavidad de cámara independientemente de los FPS.
     const delta = anterior ? Math.max(0, (ahora - anterior) / 1000) : 1 / 60;
     const dt = Math.min(delta, 0.05);
@@ -6234,7 +6249,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       orientarPose(agente, cartero.raiz, Math.atan2(mira.x - agente.x, mira.z - agente.z), 1, 6);
     }
     if (llegado(pasoReparto.agente) && (reparto.fase === "abrir" || reparto.fase === "dejar")) {
-      const { agente } = pasoReparto, mira = reparto.fase === "abrir" ? reparto.entrada.curves[1].getPoint(1) : cajonesEntregados[reparto.entrega % 2];
+      const { agente } = pasoReparto, mira = reparto.fase === "abrir" ? interiorReparto[2] : cajonesEntregados[reparto.entrega % 2];
       orientarPose(agente, carpinteroExterior.raiz, Math.atan2(mira.x - agente.x, mira.z - agente.z), .8, 7);
     }
     pasosTraviesos.forEach(({ agente }, i) => {
@@ -6258,7 +6273,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     situarTazaSanta(ambiente);
     chispasEntrega.visible = !aconsejar && enViaje && entrega >= 1 && !alternar;
     if (chispasEntrega.visible) {
-      const centro = cartaAbierta.getWorldPosition(new T.Vector3());
+      const centro = cartaAbierta.getWorldPosition(centroEntrega);
       santa.cabeza.rotation.x = .25 + Math.sin(ambiente * 6) * .04;
       for (let i = 0; i < chispasEntrega.count; i++) {
         const fase = ((segundos - 4.24) * 1.8 + i * .37) % 1;
@@ -6336,7 +6351,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         else cameraPosition.set(7, 9.6, wide ? 36 : Math.min(47, 36 + (1 - camara.aspect) * 20));
       }else if (guiaEnMovil && guide <= 3) {
         const [semiancho, semialto, centro] = temasGuia[guide];
-        cameraTarget.copy(anchors[[0, 1, 3, 6][guide]]).y = centro;
+        cameraTarget.copy(anchors[anclasGuia[guide]]).y = centro;
         const mitad = Math.tan(T.MathUtils.degToRad(camara.fov / 2));
         const lejos = 1.08 * Math.max(semialto * alto / (mitad * guiaMovil.alto), semiancho * alto / (mitad * guiaMovil.ancho));
         if (guide === 3) desfaseOrbita.copy(frenteTorre).setY(.1);
@@ -6353,7 +6368,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         cameraPosition.copy(cameraTarget).addScaledVector(frenteTorre,cerrando ? 9 : 12.5);
         cameraPosition.y += cerrando ? .4 : .9;
       }else if(guide >= 0 && guide < 3){
-        cameraTarget.copy(anchors[[0,1,3][guide]]);
+        cameraTarget.copy(anchors[anclasGuia[guide]]);
         cameraTarget.y = 1.3;
         cameraPosition.copy(cameraTarget);
         cameraPosition.x += 2.5;
@@ -6430,10 +6445,14 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       const marcoGuia = guide <= 3 ? alto / 2 - guiaMovil.y : wide ? 0 : Math.max(0, alto * .665 - guiaMovil.y - guiaMovil.alto / 2);
       const marcoY = guiaEnMovil || guide === 1 ? marcoGuia : (sidePanel || movil.matches ? 0 : alto*(desdeMesa?.3:.32)*move) + suavizar(cafe.peso, 0, 1) * (alto - cafe.arriba - cafe.abajo) / 2;
       // Al cerrar un panel el encuadre se recentra al mismo ritmo que la cámara, sin salto lateral.
-      const recentrar = view === "inicio" && !enViaje ? blend : 1;
+      const recentrar = blend;
       cafe.marcoX += (marcoX - cafe.marcoX) * recentrar;
       cafe.marcoY += (marcoY - cafe.marcoY) * recentrar;
-      camara.setViewOffset(ancho,alto,cafe.marcoX,cafe.marcoY,ancho,alto);
+      const marco = camara.view;
+      if (!marco || marco.fullWidth !== ancho || marco.fullHeight !== alto ||
+          marco.offsetX !== cafe.marcoX || marco.offsetY !== cafe.marcoY) {
+        camara.setViewOffset(ancho,alto,cafe.marcoX,cafe.marcoY,ancho,alto);
+      }
       camara.updateMatrixWorld();
       if (plegando) {
         const vuelo = game?.querySelector<HTMLElement>(".vuelo-carta");
@@ -6501,7 +6520,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         pendiente = undefined;
       }
       renderer.render(escena, camara);
-      if (alListo) { const avisar = alListo; alListo = undefined; requestAnimationFrame(() => avisar()); }
+      if (alListo) { const avisar = alListo; alListo = undefined; avisoListo = requestAnimationFrame(avisar); }
     }
 
     if (enViaje && entrega >= 1) confirmarRecepcion();
@@ -6517,7 +6536,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
 
   // Los programas de la tarjeta gráfica se compilan a la vez y sin bloquear la página. Dibujar antes
   // de que terminen obligaría a esperarlos uno por uno, con la pantalla de carga congelada.
-  let preparada = false, esperaProgramas = 0;
+  let preparada = false, esperaProgramas = 0, avisoListo = 0;
   function prepararProgramas() {
     renderer.compile(escena, camara);
     const programas = (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
@@ -6609,6 +6628,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       host.removeEventListener("pointerup", alSoltar);
       host.removeEventListener("pointercancel", alSoltar);
       host.removeEventListener("wheel", alRueda);
+      cancelAnimationFrame(avisoListo);
       clearTimeout(esperaProgramas);
       clearInterval(relojAmbiente);
       clearInterval(tictac);

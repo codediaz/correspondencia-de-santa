@@ -7,7 +7,7 @@ import { paises } from "@/lib/origen";
 import { pantallaMovil } from "@/lib/pantalla";
 import { useLanguage } from "./language";
 import { punto, texturaHalo, tierraVoxel } from "./tierra-voxel";
-import { ajustarRenderVoxel } from "./materiales-voxel";
+import { ajustarRenderVoxel, liberarMallas } from "./materiales-voxel";
 
 type Destino = { lat: number; lng: number } | null;
 const rad = Math.PI / 180;
@@ -66,9 +66,10 @@ function montarGlobo(canvas: HTMLCanvasElement, enGuia: boolean) {
     onda.edad = 0;
   }
   /** Un punto cualquiera de la cara visible, en coordenadas del planeta. */
+  const puntoOnda = new T.Vector3();
   function puntoVisible() {
     inclinacion.updateMatrixWorld(true);
-    return mundo.worldToLocal(new T.Vector3((Math.random() - .5) * 1.5, (Math.random() - .5) * 1.3, 1.5));
+    return mundo.worldToLocal(puntoOnda.set((Math.random() - .5) * 1.5, (Math.random() - .5) * 1.3, 1.5));
   }
   // En la guía salen destellos de países al azar: una chispa que despega y un aro que se abre a sus pies.
   const lugares = enGuia ? Object.values(paises).map(([lat, lng]) => punto(lat, lng, 1)) : [];
@@ -170,7 +171,8 @@ function montarGlobo(canvas: HTMLCanvasElement, enGuia: boolean) {
   let anterior = performance.now();
   renderer.setAnimationLoop(ahora => {
     // El primer fotograma puede llevar una hora anterior al montaje: sin tope inferior, el globo saldría disparado.
-    const dt = Math.min(.1, Math.max(0, (ahora - anterior) / 1000));
+    const delta = Math.max(0, (ahora - anterior) / 1000);
+    const dt = Math.min(delta, 0.05);
     anterior = ahora;
     const onda = reducir.matches ? 0 : Math.sin(ahora * .004);
     velocidad += ((buscando ? 1.15 : enGuia ? .32 : .15) - velocidad) * (1 - Math.exp(-dt * 3));
@@ -191,8 +193,8 @@ function montarGlobo(canvas: HTMLCanvasElement, enGuia: boolean) {
       o.malla.material.opacity = .95 * (1 - o.edad);
     }
     const paso = reducir.matches ? 1 : 1 - Math.exp(-dt * (arrastre ? 18 : ritmo));
-    const delta = giro - mundo.rotation.y;
-    mundo.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * paso;
+    const angulo = giro - mundo.rotation.y;
+    mundo.rotation.y += Math.atan2(Math.sin(angulo), Math.cos(angulo)) * paso;
     inclinacion.rotation.x += (altura - inclinacion.rotation.x) * paso;
     origen.scale.setScalar(.137 + onda * .035);
     norte.scale.setScalar(.16 - onda * .012);
@@ -204,12 +206,7 @@ function montarGlobo(canvas: HTMLCanvasElement, enGuia: boolean) {
       medidas.disconnect();
       renderer.setAnimationLoop(null);
       canvas.onpointerdown = canvas.onpointermove = canvas.onlostpointercapture = canvas.onkeydown = null;
-      escena.traverse(objeto => {
-        if (objeto instanceof T.Mesh || objeto instanceof T.Sprite) {
-          objeto.geometry.dispose();
-          objeto.material.dispose();
-        }
-      });
+      liberarMallas([escena]);
       tierra.dispose();
       halo.dispose();
       renderer.dispose();

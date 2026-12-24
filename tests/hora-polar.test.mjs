@@ -13,8 +13,9 @@ test("cada hora cae en su franja", () => {
 test("?hora sobrescribe el reloj solo si es válida", () => {
   const noche = new Date(2026, 11, 20, 22);
   assert.equal(franjaLocal("?hora=14", noche), "dia");
+  assert.equal(franjaLocal("?hora=17:30", noche), "atardecer");
   assert.equal(franjaLocal("?hora=0", new Date(2026, 11, 20, 12)), "noche");
-  for (const mala of ["", "?hora=", "?hora=24", "?hora=-1", "?hora=abc"]) assert.equal(franjaLocal(mala, noche), "noche", mala);
+  for (const mala of ["", "?hora=", "?hora=24", "?hora=17:60", "?hora=-1", "?hora=abc"]) assert.equal(franjaLocal(mala, noche), "noche", mala);
 });
 
 test("la cuenta apunta a la medianoche local del próximo 25", () => {

@@ -9,11 +9,27 @@ export function crearRenderVoxel(alpha = false, logarithmicDepthBuffer = false) 
 
 export function ajustarRenderVoxel(renderer: T.WebGLRenderer, host: HTMLElement, escala?: number) {
   const ancho = Math.max(1, host.clientWidth), alto = Math.max(1, host.clientHeight);
-  const ratio = escala === undefined ? T.MathUtils.clamp(window.devicePixelRatio || 1, 1, 2)
-    : T.MathUtils.clamp(Math.min(escala, Math.sqrt(1800000 / (ancho * alto))), 1, 2);
+  const movil = window.matchMedia("(pointer: coarse)").matches;
+  const ratio = Math.min(escala ?? (window.devicePixelRatio || 1), movil ? 1.5 : 2,
+    Math.sqrt((movil ? 1200000 : 1800000) / (ancho * alto)));
   if (renderer.domElement.width === Math.floor(ancho * ratio) &&
       renderer.domElement.height === Math.floor(alto * ratio)) return;
   renderer.setDrawingBufferSize(ancho, alto, ratio);
+}
+
+/** Las copias del correo y los puntos del globo comparten geometrías y materiales. */
+export function liberarMallas(raices: T.Object3D[]) {
+  const geometrias = new Set<T.BufferGeometry>(), materiales = new Set<T.Material>();
+  for (const raiz of raices) raiz.traverse(objeto => {
+    if (objeto instanceof T.Sprite) materiales.add(objeto.material);
+    else if (objeto instanceof T.Mesh || objeto instanceof T.Points) {
+      geometrias.add(objeto.geometry);
+      if (Array.isArray(objeto.material)) objeto.material.forEach(m => materiales.add(m));
+      else materiales.add(objeto.material);
+    }
+  });
+  geometrias.forEach(g => g.dispose());
+  materiales.forEach(m => m.dispose());
 }
 
 /** De cerca conserva el píxel; de lejos se promedia para no centellear con el vaivén de la cámara (`promediar`). */

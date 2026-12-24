@@ -4,7 +4,7 @@ import * as T from "three";
 import { punto, texturaHalo, tierraVoxel } from "./tierra-voxel";
 import { paises, type Luz } from "@/lib/origen";
 import { santaHorizonte, nieblaPolar } from "./santa-horizonte";
-import { ajustarRenderVoxel } from "./materiales-voxel";
+import { ajustarRenderVoxel, liberarMallas } from "./materiales-voxel";
 
 const rad = Math.PI / 180;
 
@@ -101,9 +101,11 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
         anillo.scale.setScalar(escala * (.65 + fase * 1.04));
         anillo.material.opacity = .98 - .74 * fase * fase;
       }
-      curva.getPointAt(f, carta.position);
+      const parametro = curva.getUtoTmapping(f, 0);
+      curva.getPoint(parametro, carta.position);
       // La tangente fija el rumbo. La normal de la cámara estabiliza la solapa.
-      curva.getTangentAt(f, frente);
+      curva.getPoint(Math.max(0, parametro - .0001), normal);
+      curva.getPoint(Math.min(1, parametro + .0001), frente).sub(normal).normalize();
       arriba.crossVectors(normal.set(0, 0, 1).applyQuaternion(inversa), frente);
       if (arriba.lengthSq() < .00001) arriba.crossVectors(normal.set(0, 1, 0), frente);
       arriba.normalize();
@@ -139,7 +141,9 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     const grupos = new Map<string, Luz[]>();
     for (const c of lista) {
       const k = c.lat + "," + c.lng;
-      grupos.set(k, [...(grupos.get(k) ?? []), c]);
+      const grupo = grupos.get(k);
+      if (grupo) grupo.push(c);
+      else grupos.set(k, [c]);
     }
     const relleno = Math.max(0, 15 - grupos.size);
     ambientales.slice(0, relleno).forEach(([lat, lng], i) => {
@@ -200,9 +204,12 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
   let giro = -(estado().actual?.lng ?? 0) * rad - .3;
   globo.rotation.x = inclinacion(estado().actual?.lat ?? 0);
   let activa = estado().actual?.id, inicio = 0;
+  let avisoListo = 0;
   renderer.setAnimationLoop(now => {
     const carta = estado();
-    const dt = Math.min(.1, Math.max(0, (now - prev) / 1000)); prev = now;
+    const delta = Math.max(0, (now - prev) / 1000);
+    const dt = Math.min(delta, 0.05);
+    prev = now;
     // Tras el telón basta con tenerla lista: no compite por la GPU con el trineo.
     if (carta.oculta && fotogramas > 2) return;
     if (!carta.pausa) t += dt;
@@ -233,15 +240,12 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     renderer.render(fondo, cam);
     renderer.clearDepth();
     renderer.render(escena, cam);
-    if (++fotogramas === 2) alListo();
+    if (++fotogramas === 2) avisoListo = window.setTimeout(alListo, 0);
   });
   return { repartir, limpiar() {
+    clearTimeout(avisoListo);
     observer.disconnect(); renderer.setAnimationLoop(null);
-    for (const scene of [escena, fondo]) scene.traverse(m => {
-      if (m instanceof T.Mesh || m instanceof T.Sprite || m instanceof T.Points) {
-        m.geometry.dispose(); m.material.dispose();
-      }
-    });
+    liberarMallas([escena, fondo, sobre]);
     voxels.dispose(); halo.dispose(); aurora.dispose(); renderer.dispose();
   } };
 }

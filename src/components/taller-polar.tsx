@@ -44,7 +44,9 @@ export function TallerPolar({ ref, puedeRecordar }: { ref: Ref<TallerPolarHandle
     // Respaldo: si algo tarda demasiado, no dejamos la pantalla de carga para siempre.
     const respaldo = setTimeout(marcarLista, 15000);
     moduloTaller?.then(({ montarTaller, crearRecursosTaller }) => {
-      if (activo) taller.current = montarTaller(node, recursos.obtener(crearRecursosTaller), marcarLista, idioma.current, () => {
+      if (!activo) return;
+      clearTimeout(respaldo);
+      taller.current = montarTaller(node, recursos.obtener(crearRecursosTaller), marcarLista, idioma.current, () => {
         postal.current?.showModal();
       });
     }).catch(() => {

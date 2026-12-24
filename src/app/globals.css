@@ -809,6 +809,13 @@ html {background:#162238}
 
 /* ---- Guía del taller ---- */
 .polar-guide {z-index:5}
+@media (prefers-reduced-motion:no-preference) {
+  .polar-guide {animation:aparecer-guia .2s ease-out}
+  @keyframes aparecer-guia {from {opacity:0}}
+}
+@media (prefers-reduced-motion:reduce) {
+  .game-panels section {animation:none}
+}
 .polar-guide h2 {margin:.35rem 0 0;font:700 1.35rem/1.2 Georgia,serif;color:#faf3e0}
 .polar-guide p {font:1.05rem/1.45 Georgia,serif;margin:.45rem 0 .9rem}
 .polar-guide .acciones-guia {display:flex;justify-content:space-between;align-items:center;gap:.5rem}
