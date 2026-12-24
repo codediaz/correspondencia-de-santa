@@ -15,6 +15,7 @@ export type AgenteAldea = PuntoXZ & {
   velocidad: number;
   ruta: PuntoXZ[];
   recalcular: number;
+  pausaRodeo: number;
   pasoReservado?: boolean;
   velocidadActual: number;
   encuentro?: AgenteAldea;
@@ -22,10 +23,21 @@ export type AgenteAldea = PuntoXZ & {
   relojEvasion: number;
   espera: number;
   maniobraHecha: boolean;
-
+  /** Cruce frontal en curso. `lado` es 1 si ambos pasan por su derecha y -1 si lo hacen por su izquierda. */
+  cruce?: { con: AgenteAldea; rumbo: number; lado: number; reloj: number; cede: boolean };
+  /** Rumbo que intenta seguir, o `undefined` si no quiere moverse. */
+  intento?: number;
+  /** Segundos intentando caminar sin avanzar `AVANCE_MINIMO` desde `ancla`. */
+  stuckTimer: number;
+  /** Mientras es mayor que cero, atraviesa a otros personajes, nunca muros ni objetos. */
+  softPassTimer: number;
+  ancla: PuntoXZ;
 };
 
-type Perfil = Pick<AgenteAldea, "radio" | "zona" | "permitir" | "holgura">;
+type Perfil = Pick<AgenteAldea, "radio" | "zona" | "permitir" | "holgura"> & Partial<Pick<AgenteAldea, "pasoReservado" | "prioridad" | "softPassTimer">>;
+
+/** Por debajo están los duendes y animales, que dejan paso al mensajero cuando lleva una carta. */
+export const PRIORIDAD_PRINCIPAL = 20;
 
 const CELDA = 2;
 const MARGEN = .035;
@@ -33,6 +45,13 @@ const MAX_AVOID_TIME = 1.2;
 const MAX_TURN_RATE = 8;
 const ESPERA_PASO = .6;
 const VELOCIDAD_MINIMA_GIRO = .05;
+const TIEMPO_CESION = .8;
+const TIEMPO_ATASCO = 1.5;
+const AVANCE_MINIMO = .1;
+const TIEMPO_PASO_SUAVE = 1.5;
+const HOLGURA_CRUCE = .12;
+// Primero se prueba el desvío más corto hacia la derecha.
+const ABANICO = [.45, -.45, .9, -.9, 1.35, -1.35];
 const VECINOS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
 const clave = (x: number, z: number) => x + z * 4096;
 const distancia = (a: PuntoXZ, b: PuntoXZ) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -84,7 +103,7 @@ export class NavegacionAldea {
   }
 
   agente(punto: PuntoXZ, radio: number, prioridad: number, velocidad: number, zona?: string): AgenteAldea {
-    const agente = { ...punto, radio, prioridad, velocidad, zona, activo: true, destino: { ...punto }, ruta: [], recalcular: 0, velocidadActual: 0, relojEvasion: 0, espera: 0, maniobraHecha: false };
+    const agente = { ...punto, radio, prioridad, velocidad, zona, activo: true, destino: { ...punto }, ruta: [], recalcular: 0, pausaRodeo: 0, velocidadActual: 0, relojEvasion: 0, espera: 0, maniobraHecha: false, stuckTimer: 0, softPassTimer: 0, ancla: { ...punto } };
     this.agentes.push(agente);
     return agente;
   }
@@ -118,13 +137,75 @@ export class NavegacionAldea {
     return { x: lado === 0 ? -salida : lado === 1 ? salida : 0, z: lado === 2 ? -salida : lado === 3 ? salida : 0 };
   }
 
-  private pasoPrioritario(a: Perfil & Partial<Pick<AgenteAldea, "pasoReservado" | "prioridad">>, b: AgenteAldea) {
-    return (a.pasoReservado && b.prioridad === 0) || (b.pasoReservado && a.prioridad === 0);
+  private seAtraviesan(a: Perfil, b: AgenteAldea) {
+    if ((a.softPassTimer ?? 0) > 0 || b.softPassTimer > 0) return true;
+    return Boolean((a.pasoReservado && b.prioridad < PRIORIDAD_PRINCIPAL) || (b.pasoReservado && (a.prioridad ?? 0) < PRIORIDAD_PRINCIPAL));
   }
 
-  rutaSegura(puntos: PuntoXZ[], radio: number, zona?: string) {
+  private solapado(a: AgenteAldea) {
+    return this.agentes.some(b => b !== a && b.activo && distancia(a, b) < a.radio + b.radio + MARGEN);
+  }
+
+  /** Cuenta el tiempo sin avance real y, si se agota, abre el paso entre personajes. */
+  private vigilarAtasco(a: AgenteAldea, fin: PuntoXZ, dt: number) {
+    if (a.softPassTimer > 0) {
+      a.softPassTimer -= dt;
+      // No recuperar la colisión encima de alguien: volvería a trabarse.
+      if (a.softPassTimer <= 0) a.softPassTimer = this.solapado(a) ? dt : 0;
+    }
+    if (distancia(a, fin) < .25 || distancia(a, a.ancla) >= AVANCE_MINIMO) {
+      a.ancla.x = a.x;
+      a.ancla.z = a.z;
+      a.stuckTimer = 0;
+      return;
+    }
+    a.stuckTimer += dt;
+    if (a.stuckTimer < TIEMPO_ATASCO) return;
+    a.stuckTimer = a.espera = a.recalcular = 0;
+    a.softPassTimer = TIEMPO_PASO_SUAVE;
+    a.ruta.length = 0;
+    a.encuentro = a.refugio = a.cruce = undefined;
+  }
+
+  /** Separación lateral que falta para que `a` pase a `b` por el lado indicado. */
+  private faltaCruce(a: AgenteAldea, b: AgenteAldea, rumbo: number, lado: number) {
+    const lateral = (b.z - a.z) * Math.cos(rumbo) - (b.x - a.x) * Math.sin(rumbo);
+    return a.radio + b.radio + MARGEN + HOLGURA_CRUCE + lateral * lado;
+  }
+
+  private apartadero(a: AgenteAldea, b: AgenteAldea, rumbo: number, lado: number) {
+    const falta = this.faltaCruce(a, b, rumbo, lado);
+    if (falta <= 0) return { x: a.x, z: a.z };
+    const giro = rumbo + lado * Math.PI / 2;
+    for (const parte of [1, .7]) {
+      const p = { x: a.x + Math.cos(giro) * falta * parte, z: a.z + Math.sin(giro) * falta * parte };
+      if (this.tramo(a, p, a, true)) return p;
+    }
+  }
+
+  /** Decide una sola vez, para los dos, por qué lado se cruzan. Solo cede el de menor prioridad. */
+  private iniciarCruce(a: AgenteAldea, b: AgenteAldea) {
+    const [alto, bajo] = a.prioridad >= b.prioridad ? [a, b] : [b, a];
+    const rumbo = bajo.intento!;
+    // Si ya van por carriles opuestos se respeta el lado, y si no, cada uno toma su derecha.
+    const lateral = (alto.z - bajo.z) * Math.cos(rumbo) - (alto.x - bajo.x) * Math.sin(rumbo);
+    const preferido = lateral > (a.radio + b.radio) / 2 ? -1 : 1;
+    for (const lado of [preferido, -preferido]) {
+      const refugio = this.apartadero(bajo, alto, rumbo, lado);
+      if (!refugio) continue;
+      bajo.cruce = { con: alto, rumbo, lado, reloj: TIEMPO_CESION, cede: true };
+      alto.cruce = { con: bajo, rumbo: alto.intento!, lado, reloj: TIEMPO_CESION * 2, cede: false };
+      alto.espera = bajo.espera = 0;
+      alto.refugio = undefined;
+      bajo.refugio = distancia(bajo, refugio) > .045 ? refugio : undefined;
+      bajo.relojEvasion = TIEMPO_CESION;
+      return;
+    }
+  }
+
+  rutaSegura(puntos: PuntoXZ[], radio: number, zona?: string, holgura = .6) {
     if (!puntos.length) return [];
-    const perfil: Perfil = { radio, holgura: .6, zona };
+    const perfil: Perfil = { radio, holgura, zona };
     const ruta = [this.proyectar(puntos[0], perfil)];
     for (const destino of puntos.slice(1)) {
       const origen = ruta[ruta.length - 1];
@@ -155,7 +236,7 @@ export class NavegacionAldea {
     }
     if (moviles) {
       for (const b of this.agentes) {
-        if (a === b || !b.activo || this.pasoPrioritario(a, b)) continue;
+        if (a === b || !b.activo || this.seAtraviesan(a, b)) continue;
         if ((x - b.x) ** 2 + (z - b.z) ** 2 < (a.radio + MARGEN + b.radio) ** 2) return false;
       }
     }
@@ -196,7 +277,11 @@ export class NavegacionAldea {
       if (b ? segmentoCirculo(origen, dx, dz, b.x, b.z, a.radio + MARGEN + b.radio) : barridoCaja(origen, dx, dz, o.caja, radio)) return false;
     }
     if (moviles) for (const b of this.agentes) {
-      if (b !== a && b.activo && !this.pasoPrioritario(a, b) && segmentoCirculo(origen, dx, dz, b.x, b.z, a.radio + MARGEN + b.radio)) return false;
+      if (b === a || !b.activo || this.seAtraviesan(a, b)) continue;
+      const alcance = a.radio + MARGEN + b.radio, bx = b.x - origen.x, bz = b.z - origen.z;
+      // Quien ya está en contacto puede dar pasos que lo alejen. Si no, ambos quedarían bloqueados.
+      if (bx * bx + bz * bz < alcance * alcance && bx * dx + bz * dz <= 0) continue;
+      if (segmentoCirculo(origen, dx, dz, b.x, b.z, alcance)) return false;
     }
     return true;
   }
@@ -241,13 +326,25 @@ export class NavegacionAldea {
       if (inicial || !this.libre(a.x, a.z, a)) {
         Object.assign(a, this.proyectar(inicial ? a.destino : a, a, true));
         a.ruta.length = 0;
-        a.encuentro = a.refugio = undefined;
+        a.encuentro = a.refugio = a.cruce = undefined;
         a.velocidadActual = a.espera = 0;
-        if (inicial) continue;
+        if (inicial) {
+          a.stuckTimer = a.softPassTimer = 0;
+          a.ancla = { x: a.x, z: a.z };
+          a.intento = undefined;
+          continue;
+        }
       }
-      if (dt <= 0 || a.velocidad <= 0) continue;
+      if (dt <= 0) continue;
+      if (a.velocidad <= 0) {
+        a.intento = a.cruce = undefined;
+        a.stuckTimer = a.softPassTimer = 0;
+        continue;
+      }
       const fin = this.libre(a.destino.x, a.destino.z, a) ? a.destino : this.proyectar(a.destino, a);
+      this.vigilarAtasco(a, fin, dt);
       a.recalcular -= dt;
+      a.pausaRodeo -= dt;
       if (a.ruta.length && distancia(a, a.ruta[a.ruta.length - 1]) < .035) a.ruta.length = 0;
       if (a.recalcular <= 0 && (!a.ruta.length || distancia(fin, a.ruta[a.ruta.length - 1]) > 1.6)) {
         a.recalcular = .65;
@@ -256,18 +353,36 @@ export class NavegacionAldea {
       while (a.ruta.length > 1 && (distancia(a, a.ruta[0]) < .035 || this.tramo(a, a.ruta[1], a, true))) a.ruta.shift();
       const objetivoRuta = a.ruta[0] ?? fin;
       const rumbo = Math.atan2(objetivoRuta.z - a.z, objetivoRuta.x - a.x);
+      a.intento = distancia(a, fin) > .1 ? rumbo : undefined;
+      if (a.cruce) {
+        const { con, rumbo: ida } = a.cruce;
+        a.cruce.reloj -= dt;
+        const superado = (con.x - a.x) * Math.cos(ida) + (con.z - a.z) * Math.sin(ida) < 0;
+        if (superado || a.cruce.reloj <= 0 || !con.activo || this.seAtraviesan(a, con)) a.cruce = a.refugio = undefined;
+      }
+      if (!a.cruce && a.intento !== undefined) {
+        const contrario = activos.find(b => {
+          if (b === a || b.cruce || b.intento === undefined || this.seAtraviesan(a, b)) return false;
+          const alcance = a.radio + b.radio;
+          return distancia(a, b) < alcance + 1.3
+            && Math.cos(b.intento - rumbo) < -.5
+            && (b.x - a.x) * Math.cos(rumbo) + (b.z - a.z) * Math.sin(rumbo) > 0
+            && Math.abs((b.z - a.z) * Math.cos(rumbo) - (b.x - a.x) * Math.sin(rumbo)) < alcance + MARGEN + HOLGURA_CRUCE;
+        });
+        if (contrario) this.iniciarCruce(a, contrario);
+      }
       const mirada = a.orientacion?.rumbo ?? rumbo;
       const fx = Math.cos(rumbo), fz = Math.sin(rumbo);
       const miradaX = Math.cos(mirada), miradaZ = Math.sin(mirada);
       const frente = activos.find(b => {
-        if (a === b) return false;
+        if (a === b || a.cruce?.con === b || a.softPassTimer > 0) return false;
         const x = b.x - a.x, z = b.z - a.z, d = Math.hypot(x, z);
-        if (b.pasoReservado && a.prioridad === 0 && b.orientacion && b.velocidadActual > .05) {
+        if (b.pasoReservado && a.prioridad < PRIORIDAD_PRINCIPAL && b.orientacion && b.velocidadActual > .05) {
           const cos = Math.cos(b.orientacion.rumbo), sin = Math.sin(b.orientacion.rumbo);
           const llegada = -x * cos - z * sin;
           if (llegada > 0 && llegada < 2.8 && Math.abs(x * sin - z * cos) < a.radio + b.radio + .2) return true;
         }
-        return !this.pasoPrioritario(a, b) && d < 1.1 && x * miradaX + z * miradaZ > .5 * d;
+        return !this.seAtraviesan(a, b) && d < Math.max(1.1, a.radio + b.radio + .3) && x * miradaX + z * miradaZ > .5 * d;
       });
       if (a.encuentro && (!a.encuentro.activo || (
         !frente && !a.refugio && distancia(a, a.encuentro) > (a.encuentro.pasoReservado ? 3 : 1.55)
@@ -277,14 +392,14 @@ export class NavegacionAldea {
       if (frente && !a.encuentro) {
         a.encuentro = frente;
         a.maniobraHecha = false;
-        a.espera = !frente.pasoReservado && activos.indexOf(a) > activos.indexOf(frente) ? ESPERA_PASO : 0;
+        a.espera = !frente.pasoReservado && !a.cruce && activos.indexOf(a) > activos.indexOf(frente) ? ESPERA_PASO : 0;
       }
       if (a.refugio) {
         a.relojEvasion -= dt;
         if (a.relojEvasion <= 0 || distancia(a, a.refugio) < .045) a.refugio = undefined;
       }
       if (a.espera > 0) a.espera = Math.max(0, a.espera - dt);
-      if (frente && !a.refugio && !a.maniobraHecha && !a.espera) {
+      if (frente && !a.cruce && !a.refugio && !a.maniobraHecha && !a.espera) {
         const menor = activos.indexOf(a) > activos.indexOf(frente);
         const referencia = frente.pasoReservado ? frente.orientacion?.rumbo ?? rumbo : rumbo;
         const cruz = Math.cos(referencia) * (frente.z - a.z) - Math.sin(referencia) * (frente.x - a.x);
@@ -300,30 +415,57 @@ export class NavegacionAldea {
           break;
         }
         a.maniobraHecha = true;
-        // Si el paso solo admite una fila, quien tiene prioridad toma un rodeo comprobado.
+        // Si el paso solo admite una fila, quien tiene prioridad toma un rodeo que llegue al destino.
         if (!a.refugio && !menor) {
           const rodeo = this.buscarRuta(a, fin, true);
-          if (rodeo.length) {
+          if (rodeo.at(-1) === fin) {
             a.ruta = rodeo;
             a.recalcular = MAX_AVOID_TIME;
           }
         }
       }
+      // Quien cede espera en su apartadero hasta que lo superan. Quien tiene prioridad nunca se detiene.
+      const apartado = a.cruce?.cede && !a.refugio && this.faltaCruce(a, a.cruce.con, a.cruce.rumbo, a.cruce.lado) > 0;
       const objetivo = a.refugio ?? a.ruta[0] ?? fin;
       const restante = distancia(a, objetivo);
-      const detenido = !a.refugio && (a.espera > 0 || (frente && objetivo === fin && a.maniobraHecha && !this.tramo(a, { x: a.x + fx * .55, z: a.z + fz * .55 }, a, true)));
-      const direccion = Math.atan2(objetivo.z - a.z, objetivo.x - a.x);
+      const detenido = !a.refugio && (apartado || a.espera > 0 || (frente && frente.velocidad > 0 && frente.prioridad > a.prioridad && objetivo === fin && a.maniobraHecha && !this.tramo(a, { x: a.x + fx * .55, z: a.z + fz * .55 }, a, true)));
+      let direccion = Math.atan2(objetivo.z - a.z, objetivo.x - a.x);
+      if (a.cruce && !a.cruce.cede && restante > .6) {
+        const falta = this.faltaCruce(a, a.cruce.con, a.cruce.rumbo, a.cruce.lado);
+        const desvio = direccion + a.cruce.lado * limitar(falta, 0, .4);
+        if (this.tramo(a, { x: a.x + Math.cos(desvio) * .5, z: a.z + Math.sin(desvio) * .5 }, a)) direccion = desvio;
+      }
       const diferencia = a.orientacion ? Math.abs(anguloCorto(direccion - a.orientacion.rumbo)) : 0;
       const limite = a.refugio ? Math.max(1.3, a.velocidad) : a.velocidad;
-      const velocidad = detenido || restante < .004 ? 0 : Math.min(limite, Math.max(.12, restante * 8), diferencia > .23 ? .18 : limite);
+      const velocidad = detenido || restante < .004 ? 0 : Math.min(limite, Math.max(.12, restante * 8), diferencia > .23 && (!a.cruce || a.cruce.cede) ? .18 : limite);
       a.velocidadActual += (velocidad - a.velocidadActual) * (1 - Math.exp(-dt * 16));
       if (velocidad === 0 && a.velocidadActual < .05) a.velocidadActual = 0;
       const paso = Math.min(restante, a.velocidadActual * dt);
       if (paso <= 0) continue;
-      const punto = { x: a.x + paso * Math.cos(direccion), z: a.z + paso * Math.sin(direccion) };
-      if (!this.tramo(a, punto, a, true)) {
+      let punto = { x: a.x + paso * Math.cos(direccion), z: a.z + paso * Math.sin(direccion) };
+      let libre = this.tramo(a, punto, a, true);
+      if (!libre && !a.refugio && this.tramo(a, punto, a)) {
+        // Solo estorba otro personaje: rodearlo pegado a él en vez de frenar en seco.
+        for (const angulo of ABANICO) {
+          const giro = direccion + angulo * (a.cruce?.lado ?? 1);
+          const lateral = { x: a.x + paso * Math.cos(giro), z: a.z + paso * Math.sin(giro) };
+          if (!this.tramo(a, lateral, a, true)) continue;
+          punto = lateral;
+          libre = true;
+          break;
+        }
+      }
+      if (!libre) {
         a.velocidadActual = 0;
-        if (!a.encuentro && !a.refugio && a.recalcular <= 0) a.ruta = this.buscarRuta(a, fin, true);
+        // El cálculo estático reinicia `recalcular`; este rodeo lleva su propia pausa para no quedarse sin turno.
+        if (!a.refugio && a.pausaRodeo <= 0) {
+          a.pausaRodeo = .5;
+          const rodeo = this.buscarRuta(a, fin, true);
+          if (rodeo.at(-1) === fin) {
+            a.ruta = rodeo;
+            a.recalcular = MAX_AVOID_TIME;
+          }
+        }
         continue;
       }
       if (a.orientacion && paso / dt > VELOCIDAD_MINIMA_GIRO) {

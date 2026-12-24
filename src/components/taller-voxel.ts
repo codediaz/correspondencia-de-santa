@@ -1,4 +1,5 @@
 import { NavegacionAldea } from "@/lib/navegacion-aldea";
+import mapaTierra from "@/lib/tierra.json";
 import { crearBlacky } from "./blacky";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { rostroTaller } from "./rostro-taller";
@@ -14,6 +15,7 @@ const rojo = "#b8323d";
 const verde = "#31885d";
 const madera = "#76452f";
 const piel = "#ffbd92";
+const nogalFino = "#4b2d21", laton = "#e0a850", luzCalida = "#ffdca3", borgona = "#7b2233", marfil = "#f3e6cb";
 /** Colores brillantes de faroles, ventanas y guirnaldas: se apagan con la luz del día. */
 const tonosFarol = new Set(["#ffd27a", "#ffd77a", "#ffb347", "#fff2b0", "#ffd36b", "#ff8a5c", "#fff1c2", "#ffcf6a", "#fff1c8", "#ff7a4a"]);
 
@@ -242,7 +244,19 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(sala, -5.05, 3.37, -4.8, 5.9, 2.66, .35, "#375e51");
   bloque(sala, 5.05, 3.37, -4.8, 5.9, 2.66, .35, "#375e51");
   for (const x of [-7.9, 7.9]) {
-    bloque(sala, x, 3, 2.75, .25, 6, 15.5, "#315047");
+    if (x > 0) bloque(sala, x, 3, 2.75, .25, 6, 15.5, "#315047");
+    else {
+      // Vano por el que entra la galería de juguetes.
+      bloque(sala, x, 3, 1.375, .25, 6, 12.75, "#315047");
+      bloque(sala, x, 3, 9.775, .25, 6, 1.45, "#315047");
+      bloque(sala, x, .84, 8.4, .25, 1.68, 1.3, "#315047");
+      bloque(sala, x, 4.48, 8.4, .25, 3.04, 1.3, "#315047");
+    }
+    for (let i = 0; i < 48; i++) {
+      const z = -4.2 + i * .3;
+      if (x < 0 && ((z > -.85 && z < 3.25) || (z > 7.5 && z < 9.3))) continue;
+      bloque(sala, x - Math.sign(x) * .15, 3.5, z, .07, 4.5, .13, nogalFino);
+    }
     bloque(sala, x, .58, 2.75, .36, 1.16, 15.5, madera);
     bloque(sala, x, 1.19, 2.75, .43, .1, 15.5, "#c18450");
     for (const z of [-4.5, -.8, 3.2, 7]) bloque(sala, x, 3, z, .45, 6, .2, madera);
@@ -252,6 +266,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
   for (const y of [1.15, 5.77]) bloque(sala, 0, y, -4.43, 16, .15, .27, "#be8254");
 
+  for (let i = 0; i < 49; i++) {
+    const x = -7.2 + i * .3;
+    if (Math.abs(x) > 2.75) bloque(sala, x, 3.5, -4.59, .13, 4.5, .08, nogalFino);
+  }
   huella(sala, 0, -4.67, 16, .65);
   for (const x of [-7.9, 7.9]) huella(sala, x, 2.75, .45, 15.5);
   // El frente del diorama queda abierto a la vista. El tránsito usa el hueco del porche.
@@ -285,17 +303,20 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
 
   const coposVentana = particulas(exterior, nieve.length, "#daeaf4");
 
-  const chimenea = grupo(sala, -4.85, 0, -3.49);
-  bloque(chimenea, 0, .13, .39, 3.1, .26, 1.66, "#795352");
+  const chimenea = grupo(sala, -4.85, 0, -3.04);
+  bloque(chimenea, 0, .13, .39, 3.1, .26, 1.66, "#2f3239");
   bloque(chimenea, 0, .92, -.17, 1.86, 1.55, .57, "#241e25");
   for (let fila = 0; fila < 12; fila++) {
     for (let col = -2; col <= 2; col++) {
       if (fila < 5 && Math.abs(col) < 2) continue;
       bloque(chimenea, col * .52 + fila % 2 * .075, .38 + fila * .31, 0,
-        .5, .295, .89, ["#92534a", "#ad6555", "#80504c"][(fila + col + 3) % 3], false, "ladrillo");
+        .5, .295, .89, ["#42464f", "#50555f", "#383b44"][(fila + col + 3) % 3], false, "ladrillo");
     }
   }
-  bloque(chimenea, 0, 2.03, .17, 3.02, .23, 1.16, "#a67552");
+  bloque(chimenea, 0, 2.03, .17, 3.02, .23, 1.16, nogalFino);
+  bloque(chimenea, 0, 1.93, .17, 3.06, .04, 1.2, laton);
+  for (const x of [-.99, .99]) bloque(chimenea, x, .92, .47, .05, 1.36, .05, laton);
+  bloque(chimenea, 0, 1.6, .47, 2.03, .05, .05, laton);
   for (const [i, x] of [-.94, 0, .94].entries()) {
     const lana = [rojo, verde, "#aa4251"][i];
     bloque(chimenea, x, 1.94, .76, .06, .15, .07, oro);
@@ -309,7 +330,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   chimenea.add(fuego.grupo);
   extras.push(...fuego.recursos);
   const luzFuego = new T.PointLight("#ff803c", 20, 8);
-  luzFuego.position.set(-4.68, 1.02, -2.48);
+  luzFuego.position.set(-4.68, 1.02, -2.03);
   escena.add(luzFuego);
 
   const arbol = grupo(sala, 5.35, 0, -2.43);
@@ -344,25 +365,75 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(caja, 0, lado * .88, .008, lado * .13, lado * .12, lado * .19, cinta);
   }
   regalo(4.35, .78, .72, rojo, oro);
-  regalo(5.35, .9, .83, "#345874", crema);
-  regalo(6.4, .85, .96, "#a74e42", oro);
+  regalo(5.35, .72, .83, "#345874", crema);
+  regalo(5.75, 1.6, .8, "#a74e42", oro);
   regalo(5.04, -1.51, .51, "#376d60", crema);
   regalo(5.68, -1.56, .41, "#bf813f", rojo);
   regalo(6.18, -2.16, .52, "#814459", oro);
   regalo(7.0, -.35, .6, verde, crema);
 
-  bloqueCapa(sala, .03, .011, 1.05, 7.7, .024, 3.33, "#743440");
-  bloqueCapa(sala, .03, .031, 1.05, 7.45, .014, 3.06, "#c98b57");
-  bloqueCapa(sala, .03, .046, 1.05, 7.24, .014, 2.87, "#97454b", false, "alfombra");
-  for (let i = 0; i < 15; i++) {
-    for (const z of [-.24, 2.33]) {
-      bloqueCapa(sala, -3.34 + i * .48, .06, z, .16, .012, .14, "#cf9161").rotation.y = Math.PI / 4;
+  // Alfombra de salón: base con canto y un único plano dibujado encima, separados en altura.
+  {
+    const ANCHO = 8, FONDO = 5.6, W = 960, H = 672;
+    const alfombra = grupo(sala, -.4, 0, 3.4);
+    bloque(alfombra, 0, .02, 0, ANCHO + .1, .03, FONDO + .1, laton);
+    const lienzo = document.createElement("canvas");
+    lienzo.width = W;
+    lienzo.height = H;
+    const p = lienzo.getContext("2d");
+    if (p) {
+      const marco = (m: number, color: string) => { p.fillStyle = color; p.fillRect(m, m, W - 2 * m, H - 2 * m); };
+      marco(0, borgona); marco(14, laton); marco(20, borgona); marco(78, laton); marco(86, marfil);
+      // Rombos dorados sobre la franja borgoña.
+      const rombo = (x: number, y: number, r: number, color: string) => {
+        p.fillStyle = color;
+        p.beginPath();
+        p.moveTo(x, y - r); p.lineTo(x + r, y); p.lineTo(x, y + r); p.lineTo(x - r, y);
+        p.fill();
+      };
+      const orla = (x: number, y: number) => { rombo(x, y, 21, laton); rombo(x, y, 13, borgona); rombo(x, y, 6, marfil); };
+      for (let i = 0; i <= 18; i++) for (const y of [49, H - 49]) orla(49 + i * (W - 98) / 18, y);
+      for (let i = 1; i < 12; i++) for (const x of [49, W - 49]) orla(x, 49 + i * (H - 98) / 12);
+      p.strokeStyle = "#dcc79c";
+      p.lineWidth = 3;
+      for (let k = 0; k < 2; k++) p.strokeRect(108 + k * 12, 108 + k * 12, W - 216 - k * 24, H - 216 - k * 24);
+      for (const x of [152, W - 152]) for (const y of [152, H - 152]) { rombo(x, y, 24, borgona); rombo(x, y, 12, laton); }
+      // Estrella polar: anillo, puntas intermedias y cuatro puntas largas a dos tonos.
+      p.translate(W / 2, H / 2);
+      for (const [radio, color] of [[186, laton], [178, borgona], [164, laton], [159, marfil]] as const) {
+        p.fillStyle = color;
+        p.beginPath(); p.arc(0, 0, radio, 0, Math.PI * 2); p.fill();
+      }
+      const punta = (giro: number, largo: number, ancho: number, claro: string, oscuro: string) => {
+        p.save();
+        p.rotate(giro);
+        for (const lado of [-1, 1]) {
+          p.fillStyle = lado < 0 ? claro : oscuro;
+          p.beginPath(); p.moveTo(0, 0); p.lineTo(lado * ancho, -ancho); p.lineTo(0, -largo); p.fill();
+        }
+        p.restore();
+      };
+      for (let i = 0; i < 4; i++) punta(Math.PI / 4 + i * Math.PI / 2, 112, 25, laton, "#b87c35");
+      for (let i = 0; i < 4; i++) punta(i * Math.PI / 2, 212, 34, "#a23a4c", borgona);
+      rombo(0, 0, 18, laton);
     }
+    const textura = new T.CanvasTexture(lienzo);
+    textura.colorSpace = T.SRGBColorSpace;
+    // La alfombra se ve muy rasante: con mipmaps los rombos no parpadean al orbitar.
+    textura.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const material = new T.MeshLambertMaterial({ map: textura });
+    const geometria = new T.PlaneGeometry(ANCHO, FONDO);
+    extras.push(textura, material, geometria);
+    const tejido = new T.Mesh(geometria, material);
+    tejido.rotation.x = -Math.PI / 2;
+    tejido.position.y = .046;
+    alfombra.add(tejido);
   }
 
-  function escritorio(x: number, z: number, ancho: number, alto: number, fondo: number, suelo = 0) {
+  function escritorio(x: number, z: number, ancho: number, alto: number, fondo: number, suelo = 0, giro = 0, zona?: string) {
     const mesa = grupo(sala, x, 0, z);
-    huella(mesa, 0, 0, ancho, fondo);
+    mesa.rotation.y = giro;
+    huella(mesa, 0, 0, ancho, fondo, zona);
     for (const dx of [-1, 1]) {
       for (const dz of [-1, 1]) {
         bloque(mesa, dx * (ancho / 2 - .15), (alto + suelo) / 2, dz * (fondo / 2 - .14), .2, alto - suelo, .2, madera);
@@ -375,14 +446,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
 
   escritorio(-3.65, 23.78, 2.18, 1.13, .91, -.18).userData.point = 0;
-  const mesaSanta = escritorio(2.6, -.25, 2.83, 1.17, 1.01);
-  const libro = bloque(mesaSanta, .55, 1.29, .04, .67, .08, .48, "#7a2f3b");
+  // La caja alineada de la mesa girada cubre también la silla: solo el streamer puede ocuparla.
+  const mesaSanta = escritorio(2.24, .55, 2.83, 1.17, 1.01, 0, -40 * Math.PI / 180, "silla-streamer");
+  const libro = bloque(mesaSanta, -.68, 1.29, .04, .67, .08, .48, "#7a2f3b");
   libro.rotation.y = -.2;
-  bloque(mesaSanta, .55, 1.34, .04, .55, .04, .39, crema).rotation.y = -.2;
-  bloque(mesaSanta, -.87, 1.32, -.17, .33, .15, .33, "#70503e");
-  bloque(mesaSanta, -.87, 1.53, -.17, .15, .36, .15, crema);
-  bloque(mesaSanta, -.87, 1.78, -.17, .1, .17, .1, oro, true);
-  bloque(mesaSanta, 1.03, 1.32, .2, .29, .16, .21, "#355755");
+  bloque(mesaSanta, -.68, 1.34, .04, .55, .04, .39, crema).rotation.y = -.2;
+  // La vela queda en la esquina, fuera del volumen del monitor.
+  bloque(mesaSanta, -1.24, 1.29, .32, .26, .08, .26, "#70503e");
+  bloque(mesaSanta, -1.24, 1.42, .32, .12, .2, .12, crema);
+  bloque(mesaSanta, -1.24, 1.57, .32, .07, .1, .07, oro, true);
 
   for (const x of [-3.2, 3.15]) {
     for (let i = 0; i < 8; i++) {
@@ -751,7 +823,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     g.add(luzF);
     lucesFarol.push(luzF);
   }
-  const farolesEntrada = [[-8.6, 11.2], [9.35, 13.2]] as const;
+  const farolesEntrada = [[-8.6, 10.6], [9.35, 13.2]] as const;
   for (const [x, z] of farolesEntrada) farol(x, z);
 
   extras.push(...extrasSuelo);
@@ -794,7 +866,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(estanque, Math.cos(a) * 2.25, .08, Math.sin(a) * 1.75, .55, .16 + (i % 3) * .04, .42, "#f4f9ff").rotation.y = -a;
   }
   const pinguinos = [0, 1].map((k) => {
-    const g = grupo(estanque, 0, .05, k ? .57 : -.57);
+    const g = grupo(estanque, 0, .05, k ? .57 : -.9);
     g.scale.setScalar(1.15);
     const cuerpo = grupo(g, 0, 0, 0);
     bloque(cuerpo, 0, .32, 0, .36, .5, .3, "#24262e");
@@ -812,7 +884,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   });
 
   // ---- Conejos blancos saltando junto a los pinos ----
-  const conejos = [[-15.8, 19.6, 0], [-11.6, 9.4, 2.7]].map(([x, z, fase]) => {
+  const conejos = [[-15.8, 16, 0], [-7.8, 22.5, 2.7]].map(([x, z, fase]) => {
     const g = grupo(fuera, x, 0, z);
     const c = grupo(g, 0, 0, 0);
     bloque(c, 0, .22, 0, .3, .26, .42, "#fbfbf8");
@@ -876,15 +948,22 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   });
 
   // ---- Duendes que van y vienen cargando cajas ----
-  const andantes: { d: ReturnType<typeof personaje>; caja: T.Object3D; ruta: T.CurvePath<T.Vector3>; periodo: number; fase: number }[] = [];
-  function duendeAndante(desde: T.Vector3, hasta: T.Vector3, traje: string, periodo: number, fase: number, paradas: T.Vector3[] = []) {
+  const andantes: { d: ReturnType<typeof personaje>; caja: T.Object3D; ruta: T.CurvePath<T.Vector3>; vuelta?: T.CurvePath<T.Vector3>; periodo: number; fase: number; tiempo: number; objetivo: T.Vector3 }[] = [];
+  // La ruta espera a quien se retrasa, para que no tenga que recuperar el camino por atajos.
+  const ritmoRuta = (actual: T.Vector3, objetivo: T.Vector3) => 1 - T.MathUtils.smoothstep(Math.hypot(actual.x - objetivo.x, actual.z - objetivo.z), .7, 1.4);
+  let anteriorAndantes = 0;
+  function duendeAndante(desde: T.Vector3, hasta: T.Vector3, traje: string, periodo: number, fase: number, paradas: T.Vector3[] = [], paradasVuelta?: T.Vector3[]) {
     const d = personaje(desde.x, desde.z, false, traje);
     d.raiz.scale.setScalar(.72);
     const caja = cajaRegalo(d.cuerpo, 0, 1.12, .42, .5, [rojo, "#345874", verde][andantes.length % 3], oro);
-    const ruta = new T.CurvePath<T.Vector3>();
-    const puntos = [desde, ...paradas, hasta];
-    for (let i = 1; i < puntos.length; i++) ruta.add(new T.LineCurve3(puntos[i - 1], puntos[i]));
-    andantes.push({ d, caja, ruta, periodo, fase });
+    function trazar(puntos: T.Vector3[]) {
+      const ruta = new T.CurvePath<T.Vector3>();
+      for (let i = 1; i < puntos.length; i++) ruta.add(new T.LineCurve3(puntos[i - 1], puntos[i]));
+      return ruta;
+    }
+    const ruta = trazar([desde, ...paradas, hasta]);
+    const vuelta = paradasVuelta && trazar([hasta, ...paradasVuelta, desde]);
+    andantes.push({ d, caja, ruta, vuelta, periodo, fase, tiempo: fase, objetivo: d.raiz.position.clone() });
     return d;
   }
   // Desde la puerta de la casita hasta las pilas de regalos junto al trineo (sin atravesar nada).
@@ -1272,16 +1351,26 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   sraClaus.position.y = 0;
   sraClaus.rotation.y = -.5;
   sraClaus.userData.toque = "chocolate";
+  const faldaClaus = grupo(sraClaus, 0, .66, 0);
   {
     const vestido = "#b8202c";
-    bloque(sraClaus, 0, .45, 0, .78, .9, .56, vestido);
-    bloque(sraClaus, 0, .07, 0, .84, .14, .6, crema);
+    bloque(faldaClaus, 0, -.235, 0, .78, .79, .56, vestido);
+    bloque(faldaClaus, 0, -.59, 0, .84, .14, .6, crema);
+    bloqueCapa(faldaClaus, 0, -.19, .297, .49, .69, .03, "#f8efdc");
     bloque(sraClaus, 0, 1.15, 0, .66, .6, .46, vestido);
-    bloque(sraClaus, 0, .8, .285, .5, .9, .03, "#f8efdc");
+    bloqueCapa(sraClaus, 0, 1.025, .247, .48, .46, .035, "#f8efdc");
     bloque(sraClaus, 0, 1.28, .24, .5, .1, .03, "#f8efdc");
     bloque(sraClaus, 0, 1.47, 0, .7, .1, .5, crema);
-    for (const l of [-1, 1]) bloque(sraClaus, l * .18, -.02, .05, .22, .1, .3, "#2b2a2e");
+
   }
+  const piernasClaus = [-1, 1].map(lado => {
+    const pierna = grupo(sraClaus, lado * .17, .62, 0);
+    bloque(pierna, 0, -.145, 0, .235, .29, .23, "#873844");
+    const rodilla = grupo(pierna, 0, -.29, 0);
+    bloque(rodilla, 0, -.12, 0, .21, .25, .21, "#792f3a");
+    bloque(rodilla, 0, -.27, .07, .23, .13, .37, "#2b2a2e");
+    return { pierna, rodilla };
+  });
   const cabezaClaus = grupo(sraClaus, 0, 1.52, 0);
   bloque(cabezaClaus, 0, .3, 0, .56, .56, .5, piel);
   bloque(cabezaClaus, 0, .58, -.02, .62, .14, .56, "#f2f0ec");
@@ -1501,10 +1590,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   claros.push([15.6, -9.6, 3.2]);
 
   // Guerra de bolas de nieve de orilla a orilla del estanque helado (a la izquierda), con su muñeco de nieve
-  const traviesos = [personaje(-12.8, 14, false, "#c9323b"), personaje(-7.6, 12.6, false, "#2f7a5a")];
+  const traviesos = [personaje(-12.8, 14, false, "#c9323b"), personaje(-4.1, 14.8, false, "#2f7a5a")];
   traviesos.forEach((d) => d.raiz.scale.setScalar(.66));
-  traviesos[0].raiz.rotation.y = Math.atan2(-7.6 + 12.8, 12.6 - 14);
-  traviesos[1].raiz.rotation.y = Math.atan2(-12.8 + 7.6, 14 - 12.6);
+  traviesos[0].raiz.rotation.y = Math.atan2(-4.1 + 12.8, 14.8 - 14);
+  traviesos[1].raiz.rotation.y = Math.atan2(-12.8 + 4.1, 14 - 14.8);
   {
     const m = grupo(fuera, -11.8, 0, 16.5);
     m.rotation.y = .6;
@@ -1519,7 +1608,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(m, 0, 2.18, 0, .3, .3, .3, "#2b2a2e");
   }
   navegacion.circulo(-11.8, 16.5, .63);
-  for (const [x, z] of [[-13.6, 14.6], [-7, 13.3], [-12.4, 15.6]]) {
+  for (const [x, z] of [[-13.6, 14.6], [-13.2, 16.2], [-12.4, 15.6]]) {
     huella(fuera, x, z, .5, .5);
     bloque(fuera, x, .12, z, .5, .24, .5, "#f4f9ff");
   }
@@ -1527,47 +1616,271 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const desdeBola = new T.Vector3(), hastaBola = new T.Vector3();
   claros.push([-12.4, 15, 2.6]);
 
-  // Cinta transportadora en el lado derecho del taller: juguetes y regalos hacia un saco rojo
-  const cinta = grupo(sala, 5.15, 0, 2.3);
-  const LARGO_CINTA = 3.2;
-  for (const x of [-1.4, 0, 1.4]) for (const z of [-.3, .3]) bloque(cinta, x, .35, z, .12, .7, .12, "#4a4f57");
-  bloque(cinta, 0, .76, 0, LARGO_CINTA + .2, .14, .72, "#2b2e33");
-  for (const z of [-.39, .39]) bloque(cinta, 0, .86, z, LARGO_CINTA + .3, .14, .06, "#c9a24a");
-  const tablillas = Array.from({ length: 12 }, () => bloqueMovil(cinta, 0, .845, 0, .14, .03, .62, "#5a5f68"));
-  const engranajes = [-1.35, -.45, .45, 1.35].map((x, i) => {
-    const e = grupo(cinta, x, .5, .42);
-    const radio = i % 2 ? .22 : .28;
-    bloque(e, 0, 0, 0, radio * 1.4, radio * 1.4, .06, i % 2 ? oro : "#9aa0a8");
-    for (let d = 0; d < 8; d++) {
-      const diente = bloque(e, Math.cos(d * Math.PI / 4) * radio, Math.sin(d * Math.PI / 4) * radio, 0, .1, .1, .06, i % 2 ? oro : "#9aa0a8");
-      diente.rotation.z = d * Math.PI / 4;
-    }
-    bloque(e, 0, 0, .04, .1, .1, .04, "#2b2a2e");
-    return { e, sentido: i % 2 ? 1.3 : -1 };
-  });
-  const saco = grupo(sala, 7.2, 0, 2.3);
-  bloque(saco, 0, .45, 0, .85, .9, .8, "#b8202c");
-  bloque(saco, 0, .95, 0, .65, .14, .6, "#9b1b24");
-  bloque(saco, 0, 1.03, 0, .5, .08, .5, oro);
-  bloque(saco, 0, .95, 0, .72, .06, .66, crema);
-  volumen(saco);
-  function juguetecito(tipo: number) {
-    const g = grupo(cinta, 0, .9, 0);
-    if (tipo === 0) cajaRegalo(g, 0, 0, 0, .34, rojo, oro);
-    else if (tipo === 1) {
-      bloque(g, 0, .14, 0, .24, .28, .2, "#9aa0a8");
-      bloque(g, 0, .36, 0, .2, .16, .18, "#9aa0a8");
-      bloque(g, 0, .38, .1, .12, .04, .02, "#5fd3ff", true);
-      bloque(g, 0, .48, 0, .03, .1, .03, "#e2343f");
-    } else if (tipo === 2) cajaRegalo(g, 0, 0, 0, .3, verde, "#f4f9ff");
-    else {
-      bloque(g, 0, .08, 0, .38, .12, .22, "#3a78c2");
-      bloque(g, -.04, .2, 0, .18, .12, .2, "#9fd0ff");
-      for (const l of [-1, 1]) bloque(g, l * .12, .03, 0, .08, .08, .24, "#2b2a2e");
-    }
-    return g;
+  // Galería de juguetes: nace en el Taller, rodea la sala apoyada en las paredes y termina junto al árbol.
+  const ALTO_CINTA = 1.92, X_PARED = 7.28, Z_FONDO = -4, Z_VANO = 8.77, Z_EMPAQUE = .62;
+  const galeria = grupo(sala, 0, 0, 0);
+  const matCristal = traslucido("#ffe3b3", .14);
+  function cristal(padre: T.Object3D, x: number, y: number, z: number, ancho: number, alto: number, fondo: number) {
+    const m = new T.Mesh(cubo, matCristal);
+    m.position.set(x, y, z);
+    m.scale.set(ancho, alto, fondo);
+    padre.add(m);
   }
-  const cargas = [0, 1, 2, 3].map((tipo) => juguetecito(tipo));
+  // El eje X local sigue la marcha y el Z mira al interior. El frente se interrumpe en las esquinas.
+  function vitrina(x: number, z: number, giro: number, largo: number, frente0: number, frente1: number) {
+    const v = grupo(galeria, x, 0, z);
+    v.rotation.y = giro;
+    const medio = (frente0 + frente1) / 2, tramo = frente1 - frente0;
+    bloque(v, 0, 1.8, 0, largo, .16, .8, nogalFino);
+    bloque(v, 0, 1.885, 0, largo, .03, .66, borgona);
+    bloque(v, medio, 1.93, .38, tramo, .12, .06, nogalFino);
+    bloque(v, medio, 2, .38, tramo, .03, .08, laton);
+    bloque(v, medio, 1.715, .37, tramo, .03, .07, laton);
+    bloqueCapa(v, medio, 1.8, .403, tramo, .035, .012, luzCalida, true);
+    bloque(v, medio, 2.62, .38, tramo, .04, .05, laton);
+    const n = Math.max(1, Math.round(tramo / 1.5));
+    for (let i = 0; i <= n; i++) {
+      const px = frente0 + i * tramo / n;
+      bloque(v, px, 2.31, .38, .045, .62, .05, laton);
+      bloque(v, px, 2.62, 0, .045, .04, .8, laton);
+      bloque(v, px, 1.52, -.22, .07, .07, .62, laton).rotation.x = -.7;
+    }
+    cristal(v, medio, 2.31, .39, tramo, .58, .015);
+    cristal(v, 0, 2.63, 0, largo, .015, .74);
+    return v;
+  }
+  vitrina(-X_PARED, 2.385, Math.PI / 2, 13.57, -6.78, 5.985);
+  const vitrinaFondo = vitrina(0, Z_FONDO, 0, 13.76, -6.88, 6.88);
+  vitrina(X_PARED, -2.1, -Math.PI / 2, 4.6, -1.5, 2.3);
+
+  // Arco de control: un aro fino de latón y una lámina de luz.
+  const escaner = grupo(vitrinaFondo, 3.1, 0, 0);
+  bloque(escaner, 0, 2.25, .44, .13, 1.12, .07, laton);
+  bloque(escaner, 0, 2.8, 0, .13, .07, .95, laton);
+  bloqueCapa(escaner, 0, 2.25, .48, .035, 1, .012, "#fff0c8", true);
+  const luzBarrido = traslucido("#ffd27a", .25);
+  const barrido = new T.Mesh(cubo, luzBarrido);
+  barrido.scale.set(.02, .66, .7);
+  escaner.add(barrido);
+
+  // Marco interior del vano, con las esquinas escalonadas en arco.
+  const portal = grupo(sala, -7.72, 0, 8.4);
+  for (const lado of [-1, 1]) {
+    bloque(portal, 0, 2.3, lado * .72, .22, 1.5, .16, nogalFino);
+    bloque(portal, .02, 2.86, lado * .53, .2, .2, .24, nogalFino);
+    bloque(portal, .06, 2.3, lado * .63, .2, 1.3, .035, laton);
+  }
+  bloque(portal, 0, 3.06, 0, .24, .2, 1.6, nogalFino);
+  bloque(portal, .02, 3.21, 0, .24, .12, 1.1, nogalFino);
+  bloque(portal, .06, 3.28, 0, .22, .05, 1.14, laton);
+  bloque(portal, .14, 3.09, 0, .04, .2, .2, luzCalida, true).rotation.x = Math.PI / 4;
+
+  // Pasadizo exterior entre el lateral del Taller y la Oficina.
+  const vanoX = -7.95, vanoZ = 8.4, tallerX = -10.6, tallerZ = 6.95;
+  // El tramo oblicuo acaba antes del muro; un cuello recto cierra el encuentro sin invadir la sala.
+  const largoPaso = Math.hypot(tallerX - vanoX, tallerZ - vanoZ) - .27;
+  const pasadizo = grupo(escena, (vanoX + tallerX) / 2 - .25, 0, (vanoZ + tallerZ) / 2 - .137);
+  pasadizo.rotation.y = Math.atan2(tallerX - vanoX, tallerZ - vanoZ);
+  edificiosFijos.push(pasadizo);
+  barrera(pasadizo, 0, -largoPaso / 2, 1.42, largoPaso);
+  claros.push([(vanoX + tallerX) / 2, (vanoZ + tallerZ) / 2, 2.2]);
+  bloque(pasadizo, 0, .25, 0, 1.44, .9, largoPaso, "#4d5059");
+  bloque(pasadizo, 0, .73, 0, 1.52, .08, largoPaso, nevado);
+  for (const x of [-.63, .63]) {
+    bloque(pasadizo, x, 1.24, 0, .12, .98, largoPaso, nogalFino);
+    bloque(pasadizo, x, 2.97, 0, .16, .18, largoPaso, "#38211a");
+  }
+  bloque(pasadizo, 0, 1.8, 0, 1.2, .16, largoPaso, nogalFino);
+  bloque(pasadizo, -.63, 2.3, 0, .1, 1.2, largoPaso, nogalFino);
+  bloqueCapa(pasadizo, -.56, 2.32, 0, .02, 1, largoPaso - .1, "#ffcf8c", true);
+  bloque(pasadizo, .67, 1.72, 0, .13, .08, largoPaso, laton);
+  for (let i = 0; i <= 4; i++) {
+    const z = (i / 4 - .5) * (largoPaso - .2);
+    bloque(pasadizo, .64, 1.9, z, .16, 2.1, .12, "#38211a");
+    bloque(pasadizo, .7, 2.84, z, .07, .1, .1, luzCalida, true);
+  }
+  bloque(pasadizo, .64, 2.42, 0, .07, .05, largoPaso, "#38211a");
+  cristal(pasadizo, .62, 2.3, 0, .02, 1.12, largoPaso);
+  for (let k = 0; k < 4; k++) {
+    const ancho = 1.76 - k * .44, y = 3.13 + k * .18;
+    bloque(pasadizo, 0, y, 0, ancho, .18, largoPaso + .1, k % 2 ? "#5b3826" : "#38211a");
+    for (const lado of [-1, 1]) bloque(pasadizo, lado * (ancho / 2 - .1), y + .12, 0, .26, .11, largoPaso + .14, k % 2 ? nevado : "#eaf2fb");
+  }
+  bloque(pasadizo, 0, 3.81, 0, .3, .12, largoPaso + .14, nevado);
+
+  const cuello = grupo(escena, -8.38, 0, 8.44);
+  edificiosFijos.push(cuello);
+  bloque(cuello, 0, .25, 0, .7, .9, 1.72, "#4d5059");
+  bloque(cuello, 0, .73, 0, .7, .08, 1.8, nevado);
+  bloque(cuello, 0, 1.24, 0, .7, .96, 1.6, nogalFino);
+  bloque(cuello, 0, 3, 0, .7, .14, 1.7, "#38211a");
+  for (const lado of [-1, 1]) {
+    bloque(cuello, 0, 2.3, lado * .78, .7, 1.3, .1, nogalFino);
+    bloqueCapa(cuello, 0, 2.32, lado * .835, .4, .86, .02, "#ffcf8c", true);
+    bloque(cuello, 0, 2.32, lado * .85, .05, .9, .03, laton);
+  }
+  for (let k = 0; k < 4; k++) {
+    const ancho = 1.92 - k * .46, y = 3.13 + k * .18;
+    bloque(cuello, 0, y, 0, .7, .18, ancho, k % 2 ? "#5b3826" : "#38211a");
+    for (const lado of [-1, 1]) bloque(cuello, 0, y + .12, lado * (ancho / 2 - .1), .7, .11, .28, k % 2 ? nevado : "#eaf2fb");
+  }
+  bloque(cuello, 0, 3.82, 0, .7, .13, .34, nevado);
+  huella(cuello, 0, 0, .7, 1.75);
+
+  // Recorrido muestreado una sola vez: animar cada juguete no crea objetos ni recalcula curvas.
+  const rumboPasoX = (vanoX - tallerX) / Math.hypot(vanoX - tallerX, vanoZ - tallerZ);
+  const rumboPasoZ = (vanoZ - tallerZ) / Math.hypot(vanoX - tallerX, vanoZ - tallerZ);
+  const vertices = [
+    [tallerX - rumboPasoX * .8, tallerZ - rumboPasoZ * .8], [-X_PARED, Z_VANO],
+    [-X_PARED, Z_FONDO], [X_PARED, Z_FONDO], [X_PARED, Z_EMPAQUE],
+  ].map(([x, z]) => new T.Vector3(x, ALTO_CINTA, z));
+  const eje = new T.CurvePath<T.Vector3>();
+  let ultimo = vertices[0];
+  for (let i = 1; i < vertices.length; i++) {
+    const v = vertices[i], sig = vertices[i + 1];
+    const entra = sig ? v.clone().lerp(ultimo, .36 / v.distanceTo(ultimo)) : v;
+    eje.add(new T.LineCurve3(ultimo, entra));
+    if (!sig) break;
+    ultimo = v.clone().lerp(sig, .36 / v.distanceTo(sig));
+    eje.add(new T.QuadraticBezierCurve3(entra, v, ultimo));
+  }
+  const MUESTRAS = 720, largoGaleria = eje.getLength();
+  const puntosGaleria = eje.getSpacedPoints(MUESTRAS);
+  const giros = new Float32Array(MUESTRAS + 1);
+  for (let i = 0; i < MUESTRAS; i++) {
+    const p = puntosGaleria[i], q = puntosGaleria[i + 1];
+    const giro = Math.atan2(p.z - q.z, q.x - p.x), previo = i ? giros[i - 1] : giro;
+    giros[i] = previo + Math.atan2(Math.sin(giro - previo), Math.cos(giro - previo));
+  }
+  giros[MUESTRAS] = giros[MUESTRAS - 1];
+  const marcoGaleria = new T.Matrix4(), matrizPieza = new T.Matrix4(), matrizGiro = new T.Matrix4();
+  function situarEnGaleria(distancia: number) {
+    const u = distancia / largoGaleria * MUESTRAS, i = Math.min(MUESTRAS - 1, Math.floor(u)), f = u - i;
+    const p = puntosGaleria[i], q = puntosGaleria[i + 1];
+    return marcoGaleria.makeRotationY(T.MathUtils.lerp(giros[i], giros[i + 1], f))
+      .setPosition(T.MathUtils.lerp(p.x, q.x, f), ALTO_CINTA, T.MathUtils.lerp(p.z, q.z, f));
+  }
+
+  // Empaque de nogal: los juguetes entran por detrás y salen como regalos por el frente.
+  const empaque = grupo(sala, 7.2, 0, Z_EMPAQUE);
+  bloque(empaque, 0, 1.4, 0, .92, 2.8, .94, nogalFino);
+  bloque(empaque, 0, .08, 0, .98, .16, 1, "#2f1d17");
+  bloque(empaque, 0, 2.82, 0, 1, .08, 1.02, laton);
+  bloqueCapa(empaque, 0, .68, .48, .7, .82, .025, borgona);
+  bloqueCapa(empaque, 0, 2.38, .48, .7, .56, .025, borgona);
+  bloqueCapa(empaque, 0, 1.6, .48, .66, .72, .03, laton);
+  bloqueCapa(empaque, 0, 1.6, .5, .56, .62, .03, "#24130f");
+  for (const giro of [0, Math.PI / 4]) bloqueCapa(empaque, 0, 2.38, .505, giro ? .2 : .3, giro ? .2 : .3, .03, giro ? laton : luzCalida, true).rotation.z = giro + Math.PI / 4;
+  for (const lado of [-1, 1]) bloque(empaque, lado * .19, 2.96, 0, .34, .15, .24, borgona).rotation.z = lado * .4;
+  bloque(empaque, 0, 2.94, 0, .15, .17, .26, laton);
+  huella(empaque, 0, 0, .98, 1);
+
+  const LARGO_RAMPA = 1.18, INICIO_RAMPA = .47, CAIDA_RAMPA = .42, ALTO_SALIDA = 1.33;
+  const rampa = grupo(empaque, 0, 0, INICIO_RAMPA);
+  rampa.rotation.y = Math.atan2(-.22, 1.6);
+  const caidaTolva = Math.atan2(CAIDA_RAMPA, LARGO_RAMPA), largoTabla = Math.hypot(CAIDA_RAMPA, LARGO_RAMPA);
+  bloque(rampa, 0, ALTO_SALIDA - .04 - CAIDA_RAMPA / 2, LARGO_RAMPA / 2, .56, .06, largoTabla, nogalFino).rotation.x = caidaTolva;
+  for (const x of [-.3, .3]) {
+    bloque(rampa, x, ALTO_SALIDA + .03 - CAIDA_RAMPA / 2, LARGO_RAMPA / 2, .05, .16, largoTabla, laton).rotation.x = caidaTolva;
+    bloque(rampa, x * .85, .5, LARGO_RAMPA * .7, .07, 1, .07, nogalFino);
+  }
+  huella(rampa, 0, LARGO_RAMPA / 2, .66, LARGO_RAMPA);
+
+  const carro = grupo(sala, 7.08, 0, Z_EMPAQUE + 2.12);
+  bloque(carro, 0, .29, 0, 1.12, .1, .94, nogalFino);
+  for (const x of [-.4, .4]) for (const z of [-.45, .45]) {
+    bloque(carro, x, .16, z, .32, .32, .08, "#2f1d17");
+    bloque(carro, x, .16, z + Math.sign(z) * .045, .13, .13, .03, laton);
+  }
+  for (const z of [-.44, .44]) {
+    bloque(carro, 0, .41, z, 1.12, .16, .06, nogalFino);
+    bloque(carro, 0, .5, z, 1.12, .03, .08, laton);
+  }
+  // Boca abierta: el fondo oscuro oculta la caja cuando termina de caer.
+  bloque(carro, -.1, .53, 0, .76, .4, .74, rojo);
+  bloqueCapa(carro, -.1, .738, 0, .62, .02, .6, "#3d1720");
+  for (const z of [-.35, .35]) bloque(carro, -.1, .77, z, .84, .13, .12, crema);
+  for (const x of [-.47, .27]) bloque(carro, x, .77, 0, .12, .13, .6, crema);
+  bloqueCapa(carro, -.1, .56, .38, .2, .07, .02, oro);
+  bloqueCapa(carro, -.1, .56, .38, .07, .2, .02, oro);
+  cajaRegalo(carro, .43, .34, .2, .25, "#345874", crema);
+  cajaRegalo(carro, .43, .34, -.16, .28, verde, oro);
+  huella(carro, 0, 0, 1.14, 1.06);
+  const cajasEmpaque = [verde, "#345874", "#a74e42"].map((color, i) => cajaRegalo(rampa, 0, 0, 0, .4, color, i % 2 ? crema : oro));
+
+  // Un molde por modelo; todas las piezas se dibujan después en dos lotes instanciados.
+  function moldeJuguete(tipo: number, acento: string) {
+    const g = new T.Group();
+    g.scale.setScalar(.9);
+    const pieza = (...[x, y, z, an, al, fo, color, brillo]: [number, number, number, number, number, number, string, boolean?]) =>
+      bloqueMovil(g, x, y, z, an, al, fo, color, brillo);
+    if (tipo === 0) {
+      // Dron en X con patines, cámara frontal y cuatro hélices.
+      pieza(0, .31, 0, .3, .17, .36, "#eef3f7");
+      pieza(0, .41, 0, .18, .05, .22, acento, true);
+      pieza(0, .28, .2, .17, .15, .08, "#232e3b");
+      pieza(0, .28, .25, .09, .09, .03, "#6ff0ff", true);
+      for (const lado of [-1, 1]) {
+        pieza(0, .33, 0, .74, .06, .08, "#46515f").rotation.y = lado * Math.PI / 4;
+        pieza(lado * .13, .14, 0, .05, .22, .05, "#46515f");
+        pieza(lado * .13, .03, 0, .07, .06, .46, "#46515f");
+        for (const z of [-.26, .26]) {
+          pieza(lado * .26, .39, z, .11, .14, .11, acento, true);
+          const helice = pieza(lado * .26, .49, z, .3, .025, .06, "#f4fbff");
+          helice.userData.sentido = lado * z > 0 ? 7 : -7;
+        }
+      }
+    } else if (tipo === 1) {
+      // Robot de pie: cabeza grande y visor luminoso de lado a lado.
+      pieza(0, .27, 0, .34, .26, .25, "#e8eef4");
+      pieza(0, .28, .13, .13, .1, .03, acento, true);
+      pieza(0, .53, 0, .44, .25, .32, "#e8eef4");
+      pieza(0, .53, .155, .38, .16, .04, "#232e3b");
+      pieza(0, .54, .18, .31, .08, .03, acento, true);
+      for (const lado of [-1, 1]) {
+        pieza(lado * .1, .08, .02, .14, .16, .24, "#515e75");
+        pieza(lado * .245, .53, 0, .07, .13, .15, acento);
+        pieza(lado * .225, .28, .02, .1, .24, .13, "#7d8fa8");
+      }
+    } else {
+      // Consola portátil en su base, con la pantalla hacia la sala.
+      pieza(0, .05, 0, .5, .1, .32, "#232e3b");
+      pieza(0, .33, 0, .48, .42, .11, "#2b3444");
+      pieza(0, .33, .06, .42, .31, .02, "#8fe6ff", true);
+      pieza(0, .23, .073, .42, .1, .02, "#54c98a", true);
+      pieza(-.07, .32, .076, .09, .1, .02, rojo, true);
+      pieza(.1, .38, .076, .12, .05, .02, oro, true);
+      for (const lado of [-1, 1]) pieza(lado * .31, .33, 0, .15, .42, .13, lado < 0 ? "#22b8d4" : "#ff5f6d");
+      pieza(-.31, .39, .07, .1, .035, .03, "#f4fbff");
+      pieza(-.31, .39, .07, .035, .1, .03, "#f4fbff");
+      for (const y of [.35, .44]) pieza(.31, y, .07, .05, .05, .03, "#f4fbff");
+    }
+    g.updateMatrixWorld(true);
+    return g.children as ReturnType<typeof bloque>[];
+  }
+  const moldes = ([[0, "#6ff0ff"], [1, "#6ff0ff"], [2, oro], [0, "#ff7ab8"], [1, "#ffb347"]] as const)
+    .map(([tipo, acento]) => moldeJuguete(tipo, acento));
+  const JUGUETES = 20, separacion = largoGaleria / JUGUETES, VELOCIDAD_CINTA = .42;
+  const lotesJuguetes = [false, true].map(brillante => {
+    const piezas = Array.from({ length: JUGUETES }, (_, k) => moldes[k % moldes.length]
+      .filter(m => (m.material instanceof T.MeshBasicMaterial) === brillante)
+      .map(m => ({ juguete: k, base: m.matrixWorld, sentido: m.userData.sentido as number | undefined, color: m.material.color }))).flat();
+    const material = brillante ? new T.MeshBasicMaterial() : new T.MeshLambertMaterial();
+    const lote = new T.InstancedMesh(cubo, material, piezas.length);
+    lote.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    lote.frustumCulled = false;
+    piezas.forEach((p, i) => lote.setColorAt(i, p.color));
+    galeria.add(lote);
+    extras.push(material);
+    mallasInstanciadas.push(lote);
+    return { lote, piezas };
+  });
+  const tablillas = new T.InstancedMesh(cubo, materialDe(laton), 90);
+  tablillas.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  tablillas.frustumCulled = false;
+  galeria.add(tablillas);
+  mallasInstanciadas.push(tablillas);
+  const formaTablilla = new T.Matrix4().makeScale(.045, .02, .62).setPosition(0, -.01, 0);
 
   // Establo de los renos (derecha, detrás del trineo)
   const establo = grupo(fuera, 12.2, 0, -2.5);
@@ -1946,7 +2259,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     });
   }
 
-  for (const [x, z, escala] of [[-16.65, 5.12, .86], [-9.42, 8.35, .71]]) {
+  for (const [x, z, escala] of [[-16.65, 5.12, .86], [-9.5, 3.7, .71]]) {
     const pino = grupo(fuera, x, 0, z);
     pino.scale.setScalar(escala);
     claros.push([x, z, 1.25]);
@@ -1964,12 +2277,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
   }
   const puertaJuguetes = aMundo(juguetesSanta, .14, .23, 2.72);
-  const repartoJuguetes = [[-10.48, 10.31], [-8.63, 11.96], [-5.22, 12.31], [-2.89, 13.55], [.6, 12.64], [.6, 9.48]]
-    .map(([x, z]) => new T.Vector3(x, .05, z));
+  // Carriles separados al menos .9 entre la farola y el estanque: la ida pega a la Oficina y la vuelta, al hielo.
+  const [repartoJuguetes, vueltaJuguetes] = [
+    [[-10.35, 10.55], [-9.5, 11.4], [-7.7, 11.58], [-6.3, 11.5], [-5.2, 12.82], [-3.8, 12.82], [-2.3, 13.2], [-.93, 12.45], [.55, 11.65], [.6, 9.48]],
+    [[.55, 11.65], [-.93, 12.45], [-2.3, 13.5], [-3.8, 13.78], [-5.6, 13.78], [-6.9, 12.62], [-8.1, 12.5], [-9.75, 12.44], [-10.8, 11.6], [-11, 10.75]],
+  ].map(carril => carril.map(([x, z]) => new T.Vector3(x, .05, z)));
   // Las losas del ramal conectan con el camino existente en el porche.
   sendero(puertaJuguetes.x, puertaJuguetes.z, -10.48, 10.31);
   sendero(-10.48, 10.31, -8.63, 11.96);
-  const carpinteroExterior = duendeAndante(puertaJuguetes, repartoJuguetes.at(-1)!, "#a66a43", 36, 0, repartoJuguetes.slice(0, -1));
+  const carpinteroExterior = duendeAndante(puertaJuguetes, repartoJuguetes.at(-1)!, "#a66a43", 44, 0, repartoJuguetes.slice(0, -1), vueltaJuguetes);
   bloque(carpinteroExterior.cuerpo, 0, 1.23, .3, .46, .5, .055, "#e5c59e");
   bloque(carpinteroExterior.cuerpo, 0, 1.17, .336, .27, .17, .03, nogal);
 
@@ -2004,7 +2320,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       }
       for (const lado of [-1, 1]) {
         for (let z = .3; z < largo; z += .9) {
-          huella(tramo, lado * (ANCHO / 2 + .14), z, .3, .95);
+          // El remate bajo del porche se pisa igual que el escalón. Las barandillas
+          // del tramo diagonal sí limitan la circulación.
+          if (n > 0) huella(tramo, lado * (ANCHO / 2 + .14), z, .3, .95);
           bloque(tramo, lado * (ANCHO / 2 + .14), .08, z, .3, .12 + Math.abs(Math.sin(z * 2.1)) * .07, .95, "#f4f9ff");
         }
       }
@@ -2080,8 +2398,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return { g, cuerpo, cola, x, z, fase };
   });
 
-  // Circuito cerrado por los claros de la aldea. Dejar el paso libre al plantar pinos.
-  const paradasBlacky = [
+  // Circuito por los claros de la aldea. Solo reserva sitio al plantar pinos: Blacky no cabe por todo él.
+  const circuitoClaros = [
     [4.07,14.65], [3.65,16.5], [5.2,18.25], [7.9,17.6], // oso
     [7.55,13.6], [7.65,11.55], [8.83,10.25], [8.85,7.2], [11.7,5.8], // chocolate
     [13.9,4.1], [15.15,1.8], [15.5,-2.5], [14,-6.45], // establo e iglú
@@ -2091,13 +2409,21 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     [-6,14.2], [-4.5,16.8], [-2.9,15.4], [-2.3,13], // buzón
     [0,12.3], [2.8,12.25], [4.1,13],
   ].map(([x,z]) => new T.Vector3(x, 0, z));
+  // Patrulla de Blacky: ida y vuelta por el porche entre la plaza del buzón y la del oso.
+  // Evita el pasillo de la farola, donde no cabe a la vez que un duende.
+  const paradasBlacky = [
+    [4.07,14.65], [3.65,16.5], [5.2,18.25], [7.9,17.6], [7.55,13.6], [7.65,11.55], [5.2,11.9], // oso y chocolate
+    [2.8,12.1], [.3,11.95], [-.9,12.4], [-1.3,13], [-2.3,13.5], [-2.75,15.1], [-3.6,16.6], // porche y buzón
+    [-5.9,15.9], [-6,19.6], [-4.3,21], [-3.6,17.6], // estanque y letrero
+    [-2.75,15.1], [-2.3,13.5], [-1.3,13], [-.9,12.4], [.3,11.95], [2.8,12.1], [4.1,13],
+  ].map(([x,z]) => new T.Vector3(x, 0, z));
   // En escritorio sale junto al estanque, fuera del texto de portada.
   // El encuadre estrecho muestra mejor el tramo junto al oso.
   if (!matchMedia(pantallaMovil).matches && host.clientWidth > host.clientHeight) {
-    const inicioEstanque = paradasBlacky.findIndex(p => p.x === -6 && p.z === 14.2);
+    const inicioEstanque = paradasBlacky.findIndex(p => p.x === -5.9 && p.z === 15.9);
     paradasBlacky.push(...paradasBlacky.splice(0, inicioEstanque));
   }
-  const bosqueBlacky = new T.CatmullRomCurve3(paradasBlacky, true);
+  const bosqueBlacky = new T.CatmullRomCurve3(circuitoClaros, true);
   for (const punto of bosqueBlacky.getSpacedPoints(Math.ceil(bosqueBlacky.getLength()))) {
     claros.push([punto.x, punto.z, .65]);
   }
@@ -2462,16 +2788,29 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
   }
   for (const lado of [-1, 1]) {
-    const x = lado * 7.45;
-    for (const yNivel of [1.7, 2.55, 3.4]) {
-      bloque(sala, x, yNivel, 5.1, .5, .07, 3.4, "#93583c");
-      bloque(sala, x - lado * .23, yNivel - .1, 5.1, .05, .12, 3.4, "#6b3f2a");
+    // La derecha es menos profunda para no tapar el empaque desde el porche.
+    const fondo = lado < 0 ? .5 : .34, x = lado * (7.7 - fondo / 2), niveles = lado < 0 ? [2.88, 3.55] : [1.7, 2.55, 3.4];
+    for (const y of niveles) {
+      bloque(sala, x, y, 5.1, fondo, .07, 3.4, "#6d4230");
+      bloque(sala, x - lado * (fondo / 2 - .005), y, 5.1, .02, .075, 3.4, laton);
+      bloqueCapa(sala, x + lado * .1, y - .05, 5.1, .05, .03, 3.2, luzCalida, true);
     }
-    for (const z of [3.42, 6.78]) bloque(sala, x, 2.55, z, .5, 1.85, .08, "#6b3f2a");
+    // Trasera cálida: la tira LED baña el fondo sin otra luz puntual.
+    const base = niveles[0], alto = lado < 0 ? 1.25 : 2.35;
+    bloque(sala, lado * 7.69, base + alto / 2, 5.1, .03, alto, 3.36, "#a8683f");
+    for (const z of [3.42, 6.78]) bloque(sala, x, base + alto / 2 - .04, z, fondo, alto, .08, nogalFino);
     let t = lado > 0 ? 3 : 0;
-    for (const yNivel of [1.735, 2.585, 3.435]) {
-      for (let k = 0; k < 4; k++) juguete(sala, x, yNivel, 3.9 + k * .78, t++);
-    }
+    for (const y of niveles) for (let k = 0; k < 4; k++) juguete(sala, x, y + .035, 3.9 + k * .78, t++);
+  }
+
+  // Lámparas colgantes sobre la alfombra. Solo brillo propio, sin luces nuevas.
+  for (const [x, y] of [[-2.3, 4.45], [.4, 4.15], [3.1, 4.45]]) {
+    const colgante = grupo(sala, x, y, 3.5);
+    bloque(colgante, 0, (5.95 - y) / 2, 0, .035, 5.95 - y, .035, laton);
+    bloque(colgante, 0, .12, 0, .2, .1, .2, laton);
+    bloque(colgante, 0, 0, 0, .46, .16, .46, "#b8733a");
+    bloque(colgante, 0, -.09, 0, .52, .04, .52, laton);
+    bloque(colgante, 0, -.15, 0, .3, .1, .3, luzCalida, true);
   }
 
   // Casilleros sobre la estantería izquierda. Su frente mira al interior.
@@ -2719,15 +3058,35 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       bolaNieve.position.lerpVectors(desdeBola, hastaBola, vuelo);
       bolaNieve.position.y += Math.sin(vuelo * Math.PI) * 1.3 - vuelo * .25;
     }
-    // Cinta transportadora: tablillas y engranajes giran; los juguetes avanzan y caen en el saco
-    tablillas.forEach((t, i) => { t.position.x = -LARGO_CINTA / 2 + ((i / tablillas.length + a * .12) % 1) * LARGO_CINTA; });
-    engranajes.forEach(({ e, sentido }) => { e.rotation.z = a * 1.6 * sentido; });
-    cargas.forEach((c, i) => {
-      const p = (a * .12 + i / cargas.length) % 1;
-      const caida = T.MathUtils.clamp((p - .86) / .14, 0, 1);
-      c.position.set(-LARGO_CINTA / 2 + Math.min(p, .86) / .86 * (LARGO_CINTA - .1) + caida * .5, .9 + caida * .25 - caida * caida * .55, 0);
-      c.rotation.y = caida * 2;
-      c.scale.setScalar(Math.max(.001, p < .05 ? p / .05 : 1 - caida));
+    // Los juguetes viajan sin pausa del Taller al empaque. Todo sale de una única distancia recorrida.
+    const recorrido = a * VELOCIDAD_CINTA;
+    for (let i = 0; i < tablillas.count; i++) {
+      const marco = situarEnGaleria((recorrido + i * largoGaleria / tablillas.count) % largoGaleria);
+      tablillas.setMatrixAt(i, matrizPieza.multiplyMatrices(marco, formaTablilla));
+    }
+    tablillas.instanceMatrix.needsUpdate = true;
+    for (const { lote, piezas } of lotesJuguetes) {
+      let anterior = -1;
+      piezas.forEach(({ juguete: k, base, sentido }, i) => {
+        if (k !== anterior) situarEnGaleria((recorrido + k * separacion) % largoGaleria);
+        anterior = k;
+        matrizPieza.multiplyMatrices(marcoGaleria, base);
+        if (sentido) matrizPieza.multiply(matrizGiro.makeScale(1 / .3, 1, 1 / .06))
+          .multiply(matrizGiro.makeRotationY(a * sentido)).multiply(matrizGiro.makeScale(.3, 1, .06));
+        lote.setMatrixAt(i, matrizPieza);
+      });
+      lote.instanceMatrix.needsUpdate = true;
+    }
+    const inspeccion = (a * .45) % 1;
+    barrido.position.set(-.16 + inspeccion * .32, 2.29, 0);
+    luzBarrido.opacity = .3 * Math.sin(Math.PI * inspeccion);
+    // Cada juguete que llega al empaque produce exactamente un regalo.
+    const llegada = recorrido / separacion, faseCaja = llegada % 1;
+    cajasEmpaque.forEach((caja, i) => {
+      caja.visible = i === Math.floor(llegada) % cajasEmpaque.length;
+      const baja = T.MathUtils.smoothstep(faseCaja, .05, .7), cae = T.MathUtils.clamp((faseCaja - .7) / .18, 0, 1);
+      caja.position.set(0, ALTO_SALIDA - baja * CAIDA_RAMPA - cae * cae * .62, -.3 + baja * (LARGO_RAMPA + .3) + cae * .42);
+      caja.rotation.x = caidaTolva * (1 - cae);
     });
     // Vaho de los renos: bocanadas cortas desde la nariz
     renos.forEach(({ cabeza, fase }, r) => {
@@ -2743,12 +3102,18 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       }
     });
     // Duendes que llevan cajas de un punto a otro y vuelven por más
-    andantes.forEach(({ d, caja, ruta, periodo, fase }) => {
-      const u = ((a + fase) % periodo) / periodo;
+    const pasoAndantes = T.MathUtils.clamp(a - anteriorAndantes, 0, .05);
+    anteriorAndantes = a;
+    andantes.forEach(turno => {
+      const { d, caja, ruta, vuelta, periodo, fase, objetivo } = turno;
+      turno.tiempo = a > 0 ? turno.tiempo + pasoAndantes * ritmoRuta(d.raiz.position, objetivo) : fase;
+      const u = (turno.tiempo % periodo) / periodo;
       const ida = u < .5;
       const avance = ida ? T.MathUtils.smoothstep(u, .05, .45) : 1 - T.MathUtils.smoothstep(u, .55, .95);
       const caminando = a > 0 && (ida ? u > .05 && u < .45 : u > .55 && u < .95);
-      ruta.getPoint(avance, d.raiz.position);
+      if (ida || !vuelta) ruta.getPoint(avance, d.raiz.position);
+      else vuelta.getPoint(1 - avance, d.raiz.position);
+      objetivo.copy(d.raiz.position);
       caja.visible = ida;
       const zancada = caminando ? Math.sin(a * 9 + fase) : 0;
       d.piernas.forEach((pierna, i) => { pierna.rotation.x = (i ? 1 : -1) * zancada * .5; });
@@ -2798,9 +3163,317 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
   bloque(gafas,0,.018,0,.1,.025,.035,oro);
   const asiento = grupo(sala,-2.45,0,-1.55);
+  asiento.rotation.y = -.84;
   bloque(asiento,0,.49,0,1.52,.75,1.18,"#793c37");
   bloque(asiento,0,1.22,-.47,1.56,1.55,.28,"#934b42");
   for(const lado of [-1,1]) bloque(asiento,lado*.71,.95,0,.24,.45,1.12,madera);
+  // Sala nórdica junto al fuego. El corredor interior queda al este de la mesa baja.
+  const sofaNordico = grupo(sala, -6.18, 0, -.28);
+  sofaNordico.rotation.y = 1.06;
+  bloque(sofaNordico, 0, .35, 0, 2.64, .45, .99, "#526967");
+  bloque(sofaNordico, 0, .79, -.4, 2.65, .69, .22, "#425957");
+  for (const x of [-1.18, 1.18]) {
+    bloque(sofaNordico, x, .67, .02, .25, .44, 1, "#425957");
+    for (const z of [-.3, .31]) bloque(sofaNordico, x, .105, z, .15, .21, .15, madera);
+  }
+  for (const x of [-.53, .53]) bloque(sofaNordico, x, .61, .095, .98, .16, .78, "#718986");
+  for (const [x, color] of [[-.72, "#cd9568"], [.64, "#e5d4b7"]] as const) {
+    bloque(sofaNordico, x, .87, -.195, .47, .47, .16, color).rotation.z = x * .22;
+  }
+  huella(sofaNordico, 0, -.04, 2.66, 1.09, "sofa-cafe");
+
+  const mesaCafe = grupo(sala, -4.13, 0, -.88);
+  for (const x of [-.55, .55]) for (const z of [-.26, .26]) {
+    bloque(mesaCafe, x, .19, z, .09, .38, .09, "#423236");
+  }
+  bloque(mesaCafe, 0, .43, 0, 1.44, .13, .8, "#ae7956", false, "madera");
+  bloqueCapa(mesaCafe, 0, .508, .075, 1.09, .018, .44, "#e4d1ac");
+  volumen(mesaCafe);
+  const tazasMesa = [-.37, .37].map(x => tazaChocolate(mesaCafe, x, .53, .075));
+  tazasMesa.forEach(({ g }) => { g.scale.setScalar(1.24); g.visible = true; });
+  const tazaSantaCafe = tazaChocolate(santa.brazos[1], 0, -.61, .12);
+
+  const lamparaSala = grupo(sala, -6.45, 0, 1.45);
+  bloque(lamparaSala, 0, .07, 0, .5, .14, .5, "#353336");
+  bloque(lamparaSala, 0, 1.05, 0, .075, 2, .075, "#353336");
+  bloque(lamparaSala, 0, 2.05, 0, .58, .3, .56, "#cbac7d");
+  bloque(lamparaSala, 0, 1.887, 0, .46, .038, .45, "#ffc56e", true);
+  navegacion.circulo(lamparaSala.position.x, lamparaSala.position.z, .37);
+  const luzSala = new T.PointLight("#ffd2a5", 2.5, 3.6);
+  luzSala.position.set(0, 1.8, .12);
+  lamparaSala.add(luzSala);
+
+  for (const [x, z, alto] of [[-6.9, -1.99, .76], [-1.9, -3.81, .54]]) {
+    const planta = grupo(sala, x, 0, z);
+    bloque(planta, 0, .18, 0, .43, .36, .42, "#b3765e");
+    bloque(planta, 0, .34, 0, .49, .1, .47, "#c28971");
+    bloque(planta, 0, .397, 0, .36, .045, .35, "#50382f");
+    bloque(planta, 0, .41 + alto / 2, 0, .07, alto, .075, "#52674d");
+    for (const lado of [-1, 1]) {
+      bloque(planta, lado * .14, .48 + alto * .65, 0, .35, .15, .18, "#537c54").rotation.z = lado * .53;
+      bloque(planta, lado * .13, .48 + alto * .35, .09, .29, .13, .19, "#3d6648").rotation.z = lado * .68;
+    }
+    navegacion.circulo(x, z, .35);
+  }
+
+  const muebleCafe = escritorio(-6.65, 4.54, 1.5, .91, .69);
+  bloque(muebleCafe, 0, .54, 0, 1.43, .64, .64, "#694d43");
+  for (const x of [-.37, .37]) bloque(muebleCafe, x, .6, .332, .12, .07, .05, "#c6aa74");
+  bloque(muebleCafe, -.13, 1.28, -.02, .78, .59, .53, "#333b42");
+  bloque(muebleCafe, -.13, 1.52, .265, .69, .16, .064, "#a8b4b6");
+  bloque(muebleCafe, -.36, 1.518, .305, .13, .045, .025, "#93d9bd", true);
+  bloque(muebleCafe, .08, 1.51, .31, .074, .073, .033, "#ca8759");
+  bloque(muebleCafe, -.13, 1.24, .318, .31, .105, .15, "#9da8aa");
+  bloque(muebleCafe, -.13, 1.028, .29, .55, .072, .27, "#778184");
+  bloque(muebleCafe, -.13, 1.12, .36, .13, .13, .13, "#efe5d4");
+  bloque(muebleCafe, .48, 1.13, .04, .2, .28, .23, "#c7a37a");
+
+  const monitor = grupo(mesaSanta, -.49, 1.33, -.094);
+  monitor.rotation.y = Math.PI;
+  bloque(monitor, 0, 0, 0, .38, .08, .22, "#3b444b");
+  bloque(monitor, 0, .18, 0, .12, .29, .11, "#3b444b");
+  bloque(monitor, 0, .53, 0, 1.52, .76, .1, "#d3dce9");
+  const lienzoRutas = document.createElement("canvas");
+  lienzoRutas.width = 384;
+  lienzoRutas.height = 144;
+  const texRutas = texturaPixel(lienzoRutas);
+  texRutas.colorSpace = T.SRGBColorSpace;
+  rotular(texRutas, idioma => {
+    const ctx = lienzoRutas.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = "#172f3a";
+    ctx.fillRect(0, 0, 384, 144);
+    ctx.fillStyle = "#dbf2df";
+    ctx.font = "bold 20px monospace";
+    ctx.fillText(translate(idioma, "Rutas de entrega"), 16, 30);
+    ctx.strokeStyle = "#69cfaa";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(24, 110);
+    ctx.lineTo(74, 73);
+    ctx.lineTo(120, 98);
+    ctx.lineTo(182, 55);
+    ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = i % 2 ? "#43717c" : "#9bd2ba";
+      ctx.fillRect(222, 49 + 19 * i, 95 + (i % 3) * 16, 7);
+      ctx.fillRect(208, 49 + 19 * i, 7, 7);
+    }
+  });
+  const geoRutas = new T.PlaneGeometry(1.39, .62);
+  const matRutas = new T.MeshBasicMaterial({ map: texRutas, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  extras.push(geoRutas, matRutas, texRutas);
+  const pantalla = new T.Mesh(geoRutas, matRutas);
+  pantalla.position.set(0, .53, .066);
+  monitor.add(pantalla);
+  bloqueCapa(mesaSanta, .48, 1.27, -.37, .76, .047, .17, "#49565d");
+  bloqueCapa(mesaSanta, .98, 1.273, -.35, .14, .054, .15, "#bdd0cb");
+
+  // Copo luminoso sobre un fondo propio: se lee desde el porche aunque detrás haya ventana o madera.
+  const gamaRGB = ["#5ff4ff", "#a98aff", "#ff7fb0"];
+  bloqueCapa(monitor, 0, .53, -.056, 1.42, .66, .014, "#141c2e");
+  for (const lado of [-1, 1]) {
+    bloqueCapa(monitor, 0, .53 + lado * .3, -.068, 1.36, .035, .014, gamaRGB[0], true);
+    bloqueCapa(monitor, lado * .665, .53, -.068, .035, .6, .014, gamaRGB[lado > 0 ? 1 : 2], true);
+  }
+  for (let i = 0; i < 6; i++) {
+    const ang = i * Math.PI / 3;
+    const eje = grupo(monitor, 0, .53, -.075);
+    eje.rotation.z = ang;
+    bloqueCapa(eje, 0, .115, 0, .055, .23, .016, "#e9fdff", true);
+    for (const lado of [-1, 1]) bloqueCapa(eje, lado * .035, .165, 0, .035, .1, .016, gamaRGB[0], true).rotation.z = -lado * .8;
+  }
+
+  // Torre blanca sobre el tablero: antes quedaba oculta bajo la mesa.
+  const torrePc = grupo(mesaSanta, .87, 1.25, .2);
+  bloque(torrePc, 0, .03, 0, .36, .06, .42, "#2b3448");
+  bloque(torrePc, 0, .3, 0, .4, .5, .46, "#e4eaf2");
+  bloqueCapa(torrePc, 0, .3, .236, .3, .42, .02, "#1c2538");
+  bloqueCapa(torrePc, 0, .3, .25, .07, .38, .02, gamaRGB[0], true);
+  for (const lado of [-1, 1]) bloqueCapa(torrePc, lado * .1, .3, .25, .03, .38, .02, gamaRGB[lado > 0 ? 1 : 2], true);
+  bloqueCapa(torrePc, .206, .3, 0, .02, .42, .38, "#1c2538");
+  for (const [i, color] of gamaRGB.entries()) bloqueCapa(torrePc, .22, .17 + i * .13, 0, .02, .07, .3, color, true);
+
+  // Brazo articulado: la cápsula queda entre el rostro y el monitor, sin tocar ninguno.
+  const micro = grupo(mesaSanta, .1, 1.25, -.3);
+  micro.scale.setScalar(1.2);
+  bloque(micro, 0, .04, 0, .2, .08, .18, "#2b3448");
+  bloque(micro, 0, .32, 0, .055, .56, .055, "#aeb9ca");
+  bloque(micro, 0, .61, 0, .1, .1, .1, gamaRGB[1], true);
+  const brazoMicro = grupo(micro, 0, .61, 0);
+  brazoMicro.rotation.x = .32;
+  bloque(brazoMicro, 0, 0, -.13, .05, .05, .28, "#aeb9ca");
+  const capsulaMicro = grupo(micro, 0, .5, -.27);
+  bloque(capsulaMicro, 0, .06, 0, .07, .12, .07, "#aeb9ca");
+  bloque(capsulaMicro, 0, -.08, 0, .15, .2, .15, "#eef2f8");
+  bloque(capsulaMicro, 0, -.03, 0, .165, .06, .165, gamaRGB[2], true);
+
+  // Adornos suspendidos. Los remates y luces comparten los lotes del interior.
+  for (const z of [2.71, 8.06]) {
+    const alto = (x: number) => 5.84 - .61 * (1 - (x / 7.2) ** 2);
+    for (let i = 0; i < 24; i++) {
+      const x = -7.2 + .6 * i;
+      const y0 = alto(x), y1 = alto(x + .6);
+      bloque(sala, x + .3, (y0 + y1) / 2, z, Math.hypot(.6, y1 - y0), .135, .19, i % 2 ? "#356648" : "#234d3b").rotation.z = Math.atan2(y1 - y0, .6);
+      if (i % 2 === 0) {
+        bloque(sala, x + .3, alto(x + .3) - .132, z + .042, .088, .1, .084, "#ffcf8c", true);
+      } else {
+        bloque(sala, x + .3, alto(x + .3) - .142, z + .063, .052, .13, .055, oro);
+        bloque(sala, x + .3, alto(x + .3) - .247, z + .065, .163, .153, .166, i % 4 === 1 ? rojo : "#d9a05b");
+      }
+    }
+  }
+
+  function cuadroVoxel(
+    x: number, y: number, z: number, giro: number, ancho: number, alto: number,
+    pixelesX: number, pixelesY: number, dibujar: (ctx: CanvasRenderingContext2D) => void,
+  ) {
+    const marco = grupo(sala, x, y, z);
+    marco.rotation.y = giro;
+    bloque(marco, 0, 0, 0, ancho + .21, alto + .19, .102, "#8d6549");
+    bloqueCapa(marco, 0, 0, .067, ancho + .096, alto + .074, .031, "#caa16a");
+    const lienzo = document.createElement("canvas");
+    lienzo.width = pixelesX;
+    lienzo.height = pixelesY;
+    const ctx = lienzo.getContext("2d");
+    if (ctx) dibujar(ctx);
+    const textura = texturaPixel(lienzo);
+    textura.colorSpace = T.SRGBColorSpace;
+    const material = new T.MeshBasicMaterial({ map: textura, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const geometria = new T.PlaneGeometry(ancho, alto);
+    extras.push(textura, material, geometria);
+    const lienzoVoxel = new T.Mesh(geometria, material);
+    lienzoVoxel.position.z = .097;
+    marco.add(lienzoVoxel);
+  }
+  cuadroVoxel(-7.62, 3.86, 1.21, Math.PI / 2, 3.46, 1.77, mapaTierra[0].length, mapaTierra.length, ctx => {
+    ctx.fillStyle = "#203d46";
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    mapaTierra.forEach((fila, y) => {
+      for (let x = 0; x < fila.length; x++) {
+        if (fila[x] !== "1") continue;
+        ctx.fillStyle = (x + 2 * y) % 8 < 3 ? "#6b9f85" : "#517c6e";
+        ctx.fillRect(x, y, 1, 1);
+      }
+    });
+    const poloX = ctx.canvas.width * .52, poloY = 3;
+    ctx.strokeStyle = "#e6b870";
+    ctx.fillStyle = "#ffdb8a";
+    for (const [u, v] of [[.17, .31], [.28, .68], [.50, .45], [.72, .35], [.87, .73]]) {
+      const x = Math.round(ctx.canvas.width * u), y = Math.round(ctx.canvas.height * v);
+      ctx.beginPath();
+      ctx.moveTo(poloX, poloY);
+      ctx.quadraticCurveTo((poloX + x) / 2, y * .23, x, y);
+      ctx.stroke();
+      ctx.fillRect(x - 1, y - 1, 3, 3);
+    }
+    ctx.fillRect(poloX - 1, poloY - 1, 3, 3);
+  });
+  cuadroVoxel(-2.76, 3.61, -4.48, 0, 1.11, 1.34, 27, 32, ctx => {
+    ctx.fillStyle = "#826c57";
+    ctx.fillRect(0, 0, 27, 32);
+    ctx.fillStyle = "#bba98a";
+    ctx.fillRect(4, 3, 19, 26);
+    ctx.fillStyle = "#282b33";
+    ctx.fillRect(8, 9, 12, 12);
+    ctx.fillRect(5, 9, 4, 12);
+    ctx.fillRect(19, 9, 4, 12);
+    ctx.fillRect(9, 20, 10, 6);
+    ctx.fillStyle = "#9e4740";
+    ctx.fillRect(9, 22, 10, 2);
+    ctx.fillStyle = "#655049";
+    ctx.fillRect(10, 16, 8, 4);
+    ctx.fillStyle = "#eac687";
+    ctx.fillRect(10, 13, 2, 2);
+    ctx.fillRect(16, 13, 2, 2);
+    ctx.fillStyle = "#171b22";
+    ctx.fillRect(13, 17, 4, 2);
+  });
+  cuadroVoxel(3.56, 3.65, -4.47, 0, 1.55, 1.04, 36, 24, ctx => {
+    ctx.fillStyle = "#2c4a58";
+    ctx.fillRect(0, 0, 36, 24);
+    ctx.fillStyle = "#c5d5d0";
+    ctx.fillRect(0, 18, 36, 6);
+    ctx.fillStyle = "#983c43";
+    ctx.fillRect(8, 9, 4, 8);
+    ctx.fillRect(11, 13, 16, 5);
+    ctx.fillRect(25, 11, 5, 6);
+    ctx.fillStyle = "#e2b964";
+    ctx.fillRect(9, 20, 21, 2);
+    ctx.fillRect(14, 17, 2, 4);
+    ctx.fillRect(25, 17, 2, 4);
+    ctx.fillRect(30, 18, 3, 2);
+    ctx.fillStyle = "#f5dfae";
+    for (const [x, y] of [[5, 5], [14, 4], [31, 7], [25, 3]]) ctx.fillRect(x, y, 2, 2);
+  });
+
+  for (const [x, z] of [[-7.39, 7.04], [7.37, 7.17]]) {
+    const farolSala = grupo(sala, x, 0, z);
+    bloque(farolSala, 0, .12, 0, .53, .24, .51, "#503d35");
+    bloque(farolSala, 0, .31, 0, .39, .145, .37, "#323238");
+    bloque(farolSala, 0, .51, 0, .264, .298, .254, "#ffc98b", true);
+    for (const dx of [-.155, .155]) for (const dz of [-.15, .15]) {
+      bloque(farolSala, dx, .505, dz, .037, .32, .039, "#40383b");
+    }
+    bloque(farolSala, 0, .704, 0, .404, .09, .392, "#38363a");
+    navegacion.circulo(x, z, .38);
+  }
+  const cestoLena = grupo(sala, -7.07, 0, -3.12);
+  bloque(cestoLena, 0, .222, 0, .59, .436, .53, "#966348", false, "madera");
+  for (const x of [-.21, 0, .21]) {
+    const tronco = bloque(cestoLena, x, .455, .055, .135, .16, .47, "#654432");
+    tronco.rotation.y = x * .8;
+    bloqueCapa(cestoLena, x, .455, .309, .1, .104, .028, "#b68155");
+  }
+  volumen(cestoLena);
+  for (const [x, z, color] of [[-7.13, 9.22, "#47796b"], [7.29, 9.14, "#ab514d"]] as const) {
+    const rincon = grupo(sala, x, 0, z);
+    cajaRegalo(rincon, 0, 0, 0, .59, color, oro);
+    cajaRegalo(rincon, .23, .621, -.035, .33, "#4d7790", crema);
+    cajaRegalo(rincon, .52, 0, .18, .37, "#b67d52", crema);
+    volumen(rincon);
+  }
+  const aroStreamer = grupo(mesaSanta, .2, 1.25, .1);
+  aroStreamer.rotation.y = -.23;
+  bloque(aroStreamer, 0, .028, 0, .28, .056, .24, "#383d53");
+  bloque(aroStreamer, 0, .299, 0, .063, .53, .073, "#37445b");
+  const anillo = grupo(aroStreamer, 0, .745, 0);
+  for (let i = 0; i < 8; i++) {
+    const angulo = i * Math.PI / 4;
+    const x = Math.cos(angulo) * .226, y = Math.sin(angulo) * .226;
+    bloque(anillo, x, y, 0, .184, .086, .09, "#46526b").rotation.z = angulo + Math.PI / 2;
+    bloqueCapa(anillo, x, y, .062, .164, .047, .023, "#fff2d1", true).rotation.z = angulo + Math.PI / 2;
+  }
+
+  const camaBlacky = grupo(sala, -5.57, 0, 2.48);
+  bloque(camaBlacky, 0, .11, 0, 2.17, .22, 1.39, "#66584e");
+  bloque(camaBlacky, 0, .25, 0, 1.98, .15, 1.22, "#e1c9a8");
+  for (const z of [-.59, .59]) bloque(camaBlacky, 0, .32, z, 2.12, .29, .18, "#af8971");
+  bloque(camaBlacky, -.99, .32, 0, .19, .29, 1.03, "#af8971");
+  bloqueCapa(camaBlacky, -.26, .347, .04, 1.27, .044, .96, "#a5303a");
+  bloque(camaBlacky, -.28, .382, .035, .37, .03, .115, oro);
+  for (const x of [-.48, -.08]) bloque(camaBlacky, x, .385, .035, .126, .033, .246, oro);
+  huella(camaBlacky, 0, 0, 2.17, 1.39, "cama-blacky");
+
+  const lienzoSiesta = document.createElement("canvas");
+  lienzoSiesta.width = lienzoSiesta.height = 64;
+  const letrasSiesta = lienzoSiesta.getContext("2d");
+  if (letrasSiesta) {
+    letrasSiesta.font = "bold 53px monospace";
+    letrasSiesta.fillStyle = "#ffe8a5";
+    letrasSiesta.fillText("Z", 15, 50);
+  }
+  const texSiesta = texturaPixel(lienzoSiesta);
+  texSiesta.colorSpace = T.SRGBColorSpace;
+  extras.push(texSiesta);
+  const suenoBlacky = Array.from({ length: 3 }, () => {
+    const material = new T.SpriteMaterial({ map: texSiesta, transparent: true, depthWrite: false });
+    extras.push(material);
+    const sprite = new T.Sprite(material);
+    sprite.visible = false;
+    camaBlacky.add(sprite);
+    return sprite;
+  });
   const cartaAbierta = grupo(santa.cuerpo,0,1.3,.61);
   cartaAbierta.rotation.x=-.14;
   bloque(cartaAbierta,0,0,0,1.04,.70,.035,"#ffebc5");
@@ -2809,30 +3482,96 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const brillo = grupo(cartaAbierta,.39,.24,.05);
   bloque(brillo,0,0,0,.18,.035,.035,oro,true);
   bloque(brillo,0,0,0,.035,.18,.035,oro,true);
-  const ayudante = personaje(2.84, -2.66, false, "#397d76");
+  const sillaStreamer = grupo(mesaSanta, .50, 0, -1.13);
+  bloque(sillaStreamer, 0, .34, 0, .69, .15, .63, "#364253");
+  bloque(sillaStreamer, 0, .85, -.294, .686, .84, .132, "#333d4d");
+  bloque(sillaStreamer, 0, .89, -.212, .49, .64, .059, "#725c98");
+  bloque(sillaStreamer, 0, .165, 0, .105, .27, .109, "#78848d");
+  bloque(sillaStreamer, 0, .05, 0, .65, .074, .22, "#3a4758");
+  huella(sillaStreamer, 0, 0, .71, .69, "silla-streamer");
+  const asientoStreamer = aMundo(sillaStreamer, 0, 0, .07);
+  const ayudante = personaje(asientoStreamer.x, asientoStreamer.z, false, "#397d76");
+  ayudante.raiz.rotation.y = mesaSanta.rotation.y;
   ayudante.raiz.scale.setScalar(.75);
-  ayudante.raiz.rotation.y = -.42;
-  const carpintero = personaje(-.85,-3.47,false,"#3a7774");
-  const banco = escritorio(-.85,-2.6,1.55,.95,.75);
-  bloque(banco,.16,1.12,0,.58,.21,.32,"#cf9154");
-  for(const lado of [-1,1]) bloque(banco,.16+lado*.20,1.06,.18,.14,.14,.1,"#584135");
-  const martillo = grupo(carpintero.mano,0,-.08,.03);
-  bloque(martillo,0,0,.14,.07,.07,.38,madera);
-  bloque(martillo,0,0,.34,.24,.17,.15,"#687472");
-  const virutas = Array.from({length:4},(_,i)=>bloqueMovil(banco,.16,1.12,0,.045,.035,.07,i%2?oro:crema));
-  const envolvedor = personaje(4.25,-.79,false,"#aa4650");
-  const paquete = bloque(sala,4.25,1.02,.06,.68,.51,.58,"#477765");
-  bloque(paquete,0,0,.51,.16,1.01,.06,oro);
-  bloque(paquete,0,.51,0,.16,.06,1,oro);
-  const inspector = personaje(-5.9,1.3,false,"#8e5751");
-  const lapiz = grupo(inspector.mano, -.11, 0, .015);
-  lapiz.rotation.z = -.88;
-  bloque(lapiz, 0, .035, 0, .045, .36, .045, oro);
-  bloque(lapiz, 0, -.16, 0, .027, .04, .028, "#49362d");
-  const lista = grupo(inspector.cuerpo,0,1.28,.48);
-  lista.rotation.x=-.18;
-  bloque(lista,0,-.22,0,.61,.94,.04,crema);
-  for(let i=0;i<6;i++) bloque(lista,0,.11-i*.11,.024,.42,.025,.015,"#9f7952");
+  ayudante.raiz.position.y = .14;
+  ayudante.piernas.forEach(pierna => { pierna.rotation.x = -1.42; });
+  ayudante.brazos[0].rotation.x = -.96;
+  const audifonos = grupo(ayudante.cabeza, 0, .44, -.02);
+  audifonos.scale.set(1.08, 1.09, 1.13);
+  bloque(audifonos, 0, .37, -.016, .86, .12, .24, "#eef2f8");
+  bloqueCapa(audifonos, 0, .37, .112, .7, .05, .02, gamaRGB[0], true);
+  for (const lado of [-1, 1]) {
+    bloque(audifonos, lado * .455, .2, 0, .09, .36, .2, "#eef2f8");
+    bloque(audifonos, lado * .5, -.03, 0, .2, .42, .38, "#2b3448");
+    // Aro cian por delante y por fuera: se ve de frente y al girar la cabeza.
+    bloqueCapa(audifonos, lado * .5, -.03, .2, .13, .32, .02, gamaRGB[0], true);
+    bloqueCapa(audifonos, lado * .608, -.03, 0, .022, .34, .3, gamaRGB[0], true);
+    bloqueCapa(audifonos, lado * .624, -.03, 0, .022, .19, .16, "#2b3448");
+    bloqueCapa(audifonos, lado * .638, -.03, 0, .02, .09, .08, gamaRGB[2], true);
+  }
+
+  // Estación de empaque del fondo: caja apoyada en el banco y cinta que avanza con la mano.
+  const empaquetador = personaje(-.6,-2.95,false,"#3a7774");
+  const banco = escritorio(-.6,-2.08,1.55,.95,.75);
+  bloque(banco, .32, 1.2, -.09, .6, .34, .46, "#c08a55");
+  bloqueCapa(banco, .32, 1.2, .145, .1, .34, .012, "#f6e7c4");
+  cajaRegalo(banco, -.48, 1.03, 0, .32, "#477765", oro);
+  const tiraCinta = bloqueMovil(banco, .32, 1.377, -.09, .6, .014, .11, "#fff3d6");
+  const dispensador = grupo(empaquetador.mano, 0, -.05, 0);
+  bloque(dispensador, 0, 0, .02, .1, .2, .12, rojo);
+  bloque(dispensador, 0, .02, .13, .08, .2, .2, oro);
+
+  // Ayuda a llenar el carro. El regalo cuelga de su cuerpo y siempre queda entre sus manos.
+  const envolvedor = personaje(5.45,2.85,false,"#aa4650");
+  envolvedor.raiz.rotation.y = 1.15;
+  cajaRegalo(envolvedor.cuerpo, 0, .98, .62, .44, "#477765", oro);
+
+  // Archivista: clasifica la correspondencia sobre un pergamino que baja hasta el suelo.
+  const mesaArchivo = escritorio(-5.55, 7.35, 1.9, .95, .8);
+  const pergamino = grupo(mesaArchivo, .05, 0, 0);
+  bloque(pergamino, 0, 1.045, .03, .64, .025, .86, crema);
+  bloque(pergamino, 0, .54, .46, .64, 1.03, .025, crema);
+  bloque(pergamino, 0, .025, .73, .64, .025, .56, crema);
+  for (const [y, z] of [[1.11, -.36], [.1, 1.02]]) {
+    bloque(pergamino, 0, y, z, .68, .15, .15, "#f1d49c");
+    for (const lado of [-1, 1]) bloque(pergamino, lado * .38, y, z, .08, .09, .09, madera);
+  }
+  for (let i = 0; i < 6; i++) {
+    bloqueCapa(pergamino, .06, .9 - i * .12, .476, i % 3 === 2 ? .3 : .4, .035, .012, "#8d6243");
+    bloqueCapa(pergamino, -.23, .9 - i * .12, .476, .07, .07, .012, i < 4 ? verde : rojo);
+  }
+  for (let i = 0; i < 4; i++) bloqueCapa(pergamino, 0, 1.06, .32 - i * .13, .42, .012, .035, "#8d6243");
+  huella(mesaArchivo, .05, .75, .86, .72);
+  // Bandeja con separadores: cartas crema, rojas y verdes.
+  const bandejaCartas = grupo(mesaArchivo, -.64, 1.03, 0);
+  bloque(bandejaCartas, 0, .03, 0, .46, .06, .62, "#6b3f2a");
+  for (const x of [-.22, .22]) bloque(bandejaCartas, x, .13, 0, .04, .2, .62, "#6b3f2a");
+  [crema, rojo, verde].forEach((color, i) => {
+    const z = .2 - i * .2;
+    bloque(bandejaCartas, 0, .1, z - .1, .42, .14, .03, "#93583c");
+    for (let k = 0; k < 2; k++) bloque(bandejaCartas, k * .03 - .015, .21 + k * .035, z - k * .06, .36, .28, .025, color);
+    bloqueCapa(bandejaCartas, -.015, .25, z + .015, .08, .08, .02, oro);
+  });
+  bloque(mesaArchivo, .62, 1.09, .18, .17, .13, .17, "#1f2a3a");
+  bloque(mesaArchivo, .62, 1.17, .18, .1, .04, .1, "#2b2a2e");
+  for (let k = 0; k < 4; k++) bloque(mesaArchivo, .68 + (k % 2) * .025, 1.05 + k * .04, -.17, .38, .036, .26, k % 2 ? "#f3e6c8" : "#fff8e6");
+  bloque(mesaArchivo, .69, 1.195, -.17, .09, .02, .09, rojo);
+
+  const archivista = personaje(-5.5,6.44,false,"#8e5751");
+  archivista.raiz.rotation.y = .2;
+  const lentes = grupo(archivista.cabeza, 0, .42, .364);
+  for (const lado of [-1, 1]) {
+    for (const y of [-.085, .085]) bloque(lentes, lado * .17, y, 0, .24, .03, .035, oro);
+    for (const dx of [-.11, .11]) bloque(lentes, lado * .17 + dx, 0, 0, .03, .17, .035, oro);
+  }
+  bloque(lentes, 0, .02, 0, .1, .03, .035, oro);
+  const plumaArchivo = grupo(archivista.mano, 0, -.04, .02);
+  plumaArchivo.rotation.set(.8, 0, -.42);
+  bloque(plumaArchivo, 0, .2, 0, .03, .66, .03, "#8d6243");
+  bloque(plumaArchivo, 0, -.15, 0, .035, .07, .035, "#30283a");
+  bloque(plumaArchivo, .03, .38, 0, .17, .36, .03, "#fffaf0");
+  bloque(plumaArchivo, .02, .6, 0, .11, .12, .03, "#7fc6d8");
+
   const sobre = grupo(escena, -3.51, 1.33, 23.6);
   bloque(sobre, 0, 0, 0, .55, .058, .36, "#fff0bd", true);
   bloque(sobre, 0, .035, .048, .09, .025, .09, rojo, true).rotation.y = Math.PI / 4;
@@ -2967,7 +3706,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   let frame = 0;
   const markers = Array.from(game?.querySelectorAll<HTMLButtonElement>("[data-point]") ?? []);
   const anchors = [new T.Vector3(-3.65,1.8,23.8),new T.Vector3(),new T.Vector3(5.35,4.6,-2.43),
-    new T.Vector3(2.55,3.1,10.2),new T.Vector3(-4.85,2.6,-3.49),new T.Vector3(5.35,1.3,.9),
+    new T.Vector3(2.55,3.1,10.2),new T.Vector3(-4.85,2.6,-3.04),new T.Vector3(5.35,1.3,.9),
     new T.Vector3(-13.5,4.4,12.5)];
   // Dirección hacia la que mira la esfera del reloj (la torre gira hacia la cámara inicial).
   const frenteTorre = new T.Vector3(Math.sin(Math.atan2(20.5,23.5)),0,Math.cos(Math.atan2(20.5,23.5)));
@@ -2989,9 +3728,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   huella(rotulo, 0, 0, .7, .6);
   huella(rotulo, 1.03, .14, 2.14, .11, "rotulo-alto");
   for (const x of [-1.05, 3.45]) navegacion.circulo(x, 10.75, .16);
-  huella(cinta, .15, 0, 4.1, 1.07);
-  huella(sala, 4.25, .06, .72, .63);
-  huella(asiento, 0, 0, 1.67, 1.24, "sillon");
+  huella(asiento, 0, -.02, 1.67, 1.28, "sillon");
 
   const blacky = grupo(fuera, 0, .02, 0);
   const perro = grupo(blacky, 0, 0, 0);
@@ -3039,8 +3776,50 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
 
   let tiempoBlacky = 0, distanciaBlacky = 0, cicloBlacky = 0;
+  const puntoSiesta = new T.Vector3();
+  let rutaSiesta: T.CurvePath<T.Vector3> | undefined;
+  let faseSiesta: "paseo" | "entrada" | "cama" | "salida" = "paseo";
+  let progresoSiesta = 0, relojSiesta = 0;
+
+  function animarSiesta(dt: number) {
+    if (faseSiesta === "paseo" && faseClaus === "puesto" && dt > 0 && nocheBlacky) {
+      rutaSiesta = rutaComprobada([
+        new T.Vector3(pasoBlacky.agente.x, 0, pasoBlacky.agente.z),
+        new T.Vector3(1.15, 0, 13), new T.Vector3(1.14, 0, 9.7),
+        new T.Vector3(-3.7, 0, 4.04), new T.Vector3(-4.15, 0, 2.48),
+        new T.Vector3(camaBlacky.position.x, 0, camaBlacky.position.z),
+      ], .67, "cama-blacky");
+      faseSiesta = "entrada";
+      progresoSiesta = relojSiesta = 0;
+    }
+    if (!rutaSiesta || faseSiesta === "paseo") return 0;
+    rutaSiesta.getPoint(progresoSiesta, puntoSiesta);
+    const cerca = Math.hypot(pasoBlacky.agente.x - puntoSiesta.x, pasoBlacky.agente.z - puntoSiesta.z);
+    let dormir = 0;
+    if (faseSiesta === "cama") {
+      relojSiesta = T.MathUtils.clamp(relojSiesta + (nocheBlacky ? dt : -dt), 0, 1.05);
+      dormir = suavizar(relojSiesta, 0, 1.05);
+      if (!nocheBlacky && relojSiesta <= 0) faseSiesta = "salida";
+    } else if (cerca < .34) {
+      const sentido = faseSiesta === "entrada" ? 1 : -1;
+      progresoSiesta = T.MathUtils.clamp(progresoSiesta + sentido * dt * 1.36 / Math.max(1, rutaSiesta.getLength()), 0, 1);
+      if (cerca < .1 && progresoSiesta === (sentido > 0 ? 1 : 0)) {
+        faseSiesta = sentido > 0 ? "cama" : "paseo";
+
+      }
+      rutaSiesta.getPoint(progresoSiesta, puntoSiesta);
+    }
+    return dormir;
+  }
   let nocheAnterior = false;
-  function pasearBlacky(dt: number, quieto: boolean) {
+  const objetivoBlacky = blacky.position.clone();
+  function pasearBlacky(dt: number, quieto: boolean, ambiente: number) {
+    if (quieto) {
+      faseSiesta = "paseo";
+      rutaSiesta = undefined;
+    }
+    const siesta = animarSiesta(dt);
+    const enCasa = faseSiesta !== "paseo";
     if (quieto) tiempoBlacky = distanciaBlacky = cicloBlacky = 0;
     // Al entrar de madrugada ya está dormido. Si cambia la hora con la página
     // abierta, se tumba donde esté y se levanta al amanecer sin saltar de posición.
@@ -3051,29 +3830,40 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       tiempoBlacky = 15;
     }
     nocheAnterior = nocheBlacky;
-    tiempoBlacky += dt;
+    tiempoBlacky += enCasa ? 0 : dt;
     const t = tiempoBlacky;
     const segundo = nocheBlacky ? Math.min(t, 12) : t % 46;
     const tramo = (a: number, b: number, c: number, d: number) =>
       T.MathUtils.smoothstep(segundo, a, b) - T.MathUtils.smoothstep(segundo, c, d);
-    const pausa = tramo(1, 2, 18, 19);
-    const cavar = tramo(2, 2.65, 5.25, 6);
+    const pausa = enCasa ? Number(faseSiesta === "cama") : tramo(1, 2, 18, 19);
+    const cavar = enCasa ? 0 : tramo(2, 2.65, 5.25, 6);
     const palada = t*2.25;
     escarbarNieve(palada, cavar);
-    const reposo = tramo(6, 7, 17, 18);
-    const dormir = tramo(9, 10.5, 15, 16.5);
+    const reposo = enCasa ? siesta : tramo(6, 7, 17, 18);
+    const dormir = siesta;
     const sentado = reposo - dormir;
-    const correr = tramo(20, 21.2, 24, 25.2);
+    const correr = enCasa ? 0 : tramo(20, 21.2, 24, 25.2);
     const marcha = 1 - pausa;
     const recorrido = dt * marcha * (.83 + 1.65*correr);
-    distanciaBlacky += recorrido;
+    if (!enCasa) distanciaBlacky += recorrido * ritmoRuta(blacky.position, objetivoBlacky);
     const caminata = marcha * pasoBlacky.marcha;
     cicloBlacky += recorrido * pasoBlacky.marcha / (.55 + .44*correr);
     const avance = (distanciaBlacky % largoRutaBlacky) / largoRutaBlacky;
-    rutaBlacky.getPoint(avance, blacky.position);
+    if (enCasa) blacky.position.copy(puntoSiesta);
+    else rutaBlacky.getPoint(avance, blacky.position);
+    objetivoBlacky.copy(blacky.position);
     const { x, z } = blacky.position;
     const sobrePiedras = 1 - T.MathUtils.smoothstep(Math.abs(x - 1.2), .85, 1.25);
-    blacky.position.y = .015 + (z < 13.4 ? .12 * sobrePiedras : 0);
+    const sobreCama = enCasa ? 1 - suavizar(Math.hypot(x - camaBlacky.position.x, z - camaBlacky.position.z), .27, .81) : 0;
+    blacky.position.y = .015 + (z < 13.4 ? .12 * sobrePiedras : 0)
+      + (enCasa ? .15 * suavizar(10.9 - z, 0, .8) + .31 * sobreCama : 0);
+    suenoBlacky.forEach((sprite, i) => {
+      const fase = (ambiente * .48 + i / 3) % 1;
+      sprite.visible = siesta > .72;
+      sprite.position.set(-.48 + .29 * fase, .87 + .71 * fase, -.15);
+      sprite.material.opacity = siesta * .75 * Math.sin(fase * Math.PI);
+      sprite.scale.setScalar(.155 + .12 * fase);
+    });
 
     const ritmo = cicloBlacky * 2*Math.PI;
     const impulso = correr * pasoBlacky.marcha * .067 * Math.max(0, Math.sin(2*ritmo));
@@ -3097,7 +3887,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       rodilla.rotation.x = -2*flexion;
       pie.rotation.x = -pata.rotation.x - rodilla.rotation.x;
     }
-    const respiracion = .012*Math.sin(t*2.3);
+    const respiracion = .012*Math.sin(ambiente*2.3);
     torso.position.y = .74 - .19*sentado - .393*dormir - .105*cavar + impulso
       + caminata*.014*Math.sin(2*ritmo) + reposo*respiracion;
     torso.rotation.x = -.52*sentado + .25*cavar;
@@ -3125,6 +3915,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // El taller oculta parte del circuito. Un clic sobre su pared debe pasar de largo.
   const volumenTaller = new T.Box3(new T.Vector3(-8, -.18, -5), new T.Vector3(8, 6.2, 10.5));
   const cruceTaller = new T.Vector3();
+  const posicionPunteroBlacky = new T.Vector3();
+  function impactoBlacky() {
+    perro.getWorldPosition(posicionPunteroBlacky);
+    const impacto = ray.intersectObject(perro, true)[0];
+    if (!impacto) return;
+    const dentro = volumenTaller.containsPoint(posicionPunteroBlacky);
+    if (dentro || !ray.ray.intersectBox(volumenTaller, cruceTaller) ||
+      cruceTaller.distanceTo(ray.ray.origin) >= impacto.distance) return impacto;
+  }
   const objetivos: T.Object3D[] = [];
   escena.traverse(obj => {
     if (obj.userData.toque || obj.userData.point !== undefined) objetivos.push(obj);
@@ -3210,14 +4009,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     pointer.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
     ray.setFromCamera(pointer,camara);
     // La nieve, el humo y el bosque de fondo no son zonas interactivas.
-    const impacto = ray.intersectObjects(objetivos, true)[0];
+    const perroVisible = impactoBlacky();
+    const impacto = perroVisible && volumenTaller.containsPoint(posicionPunteroBlacky)
+      ? perroVisible : ray.intersectObjects(objetivos, true)[0];
     let object: T.Object3D | null = impacto?.object ?? null;
     // Elementos de la aldea que responden al clic: torre del reloj, trineo con renos y caseta de chocolate.
     for (let o: T.Object3D | null = object; o; o = o.parent) {
       const tipo = o.userData.toque as string | undefined;
       if (!tipo) continue;
-      if (tipo === "blacky" && ray.ray.intersectBox(volumenTaller, cruceTaller)
-        && cruceTaller.distanceTo(ray.ray.origin) < impacto.distance) return clearHover();
+      if (tipo === "blacky" && !perroVisible) return clearHover();
       if (torreEnfocada() && tipo !== "reloj") break;
       if (tipo !== "reloj" || !sobreTorre) clearHover();
       if (tipo === "reloj" && !sobreTorre && event.type !== "click") {
@@ -3274,9 +4074,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   });
   escena.updateMatrixWorld(true);
   // Preparar las rutas una vez, después de registrar el bosque, las barandillas y el mobiliario.
-  function rutaComprobada(puntos: T.Vector3[], radio: number, zona?: string) {
+  function rutaComprobada(puntos: T.Vector3[], radio: number, zona?: string, holgura?: number) {
     const ruta = new T.CurvePath<T.Vector3>();
-    const seguros = navegacion.rutaSegura(puntos, radio, zona);
+    const seguros = navegacion.rutaSegura(puntos, radio, zona, holgura);
     for (let i = 1; i < seguros.length; i++) {
       const p = seguros[i - 1], q = seguros[i];
       ruta.add(new T.LineCurve3(new T.Vector3(p.x, puntos[0].y, p.z), new T.Vector3(q.x, puntos[0].y, q.z)));
@@ -3294,12 +4094,16 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   perro.rotation.y = Math.atan2(direccionBlacky.x, direccionBlacky.z);
   rutaCacao = rutaComprobada(paradasCacao, .45);
   largoRutaCacao = rutaCacao.getLength();
+  function comprobarLineas(ruta: T.CurvePath<T.Vector3>) {
+    const lineas = ruta.curves as T.LineCurve3[];
+    return rutaComprobada([lineas[0].v1, ...lineas.map(linea => linea.v2)], .44);
+  }
   for (const turno of andantes) {
-    const lineas = turno.ruta.curves as T.LineCurve3[];
-    turno.ruta = rutaComprobada([lineas[0].v1, ...lineas.map(linea => linea.v2)], .44);
+    turno.ruta = comprobarLineas(turno.ruta);
+    if (turno.vuelta) turno.vuelta = comprobarLineas(turno.vuelta);
   }
   const rutasPinguinos = pinguinos.map(({ g }) => rutaComprobada(
-    [-1.15, 1.15].map(x => aMundo(estanque, x, g.position.y, g.position.z)), .245, "hielo",
+    [-.8, .8].map(x => aMundo(estanque, x, g.position.y, g.position.z)), .245, "hielo", .3,
   ));
   const puntoPinguino = new T.Vector3();
   const destinoPorche = new T.Vector3(1.32, .05, 10.7);
@@ -3308,15 +4112,70 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   ], .56);
   rutaMensajero.getPoint(1, destinoPorche);
   const puntoMensajero = new T.Vector3();
+  const puestoClaus = sraClaus.position.clone();
+  const asientoClaus = aMundo(sofaNordico, -.75, 0, .25);
   const rutaClaus = rutaComprobada([
     aMundo(sraClaus, 0, 0, 0),
     new T.Vector3(7.5, -.18, 11.35),
-    new T.Vector3(4.24, -.18, 11.55),
-  ], .49);
+    new T.Vector3(1.05, -.18, 12.1),
+    new T.Vector3(1.06, -.18, 9.24),
+    new T.Vector3(-1.12, -.18, 4.46),
+    new T.Vector3(-3.65, -.18, 1.42), new T.Vector3(-3.77, -.18, .93),
+    new T.Vector3(-5.18, -.18, .94), asientoClaus,
+  ], .49, "sofa-cafe");
   const duracionRutaClaus = Math.max(1, rutaClaus.getLength() / 1.3);
   const puntoClaus = new T.Vector3();
+  const asientoSanta = aMundo(asiento, 0, 0, .06);
+  const giroCafeClaus = Math.atan2(asientoSanta.x - asientoClaus.x, Math.max(.9, asientoSanta.z - asientoClaus.z));
+  const giroCafeSanta = Math.atan2(asientoClaus.x - asientoSanta.x, Math.max(.9, asientoClaus.z - asientoSanta.z));
+  let sentadoCafeClaus = 0, sentadoCafeSanta = 0, pasosCafeSanta = 0, pasosClaus = 0;
+  const rutaCafeSanta = rutaComprobada([
+    new T.Vector3(2.55, .05, 10.2), new T.Vector3(1.49, .05, 6.35),
+    new T.Vector3(-.85, .05, 3.73), new T.Vector3(-2.32, .05, .5),
+    new T.Vector3(asientoSanta.x, .05, asientoSanta.z),
+  ], .64, "sillon");
+  const puntoCafeSanta = new T.Vector3();
+  const DURACION_CHARLA_CAFE = 68;
+  let progresoCafeSanta = 0, tiempoCafeCompartido = 0;
+  const duracionCafeSanta = Math.max(1, rutaCafeSanta.getLength() / 3.25);
   let progresoClaus = 0;
-  let faseClaus: "puesto" | "ida" | "visita" | "vuelta" = "puesto";
+  // Si llega una lectura en plena charla, la Sra. Claus se levanta y acompaña de pie, a la derecha del sillón.
+  const ladoClaus = new T.Vector3(-1.25, -.18, -.95);
+  const salidaSofa = new T.Vector3(-5.18, -.18, .94);
+  const rutaAcompanar = rutaComprobada([asientoClaus, salidaSofa], .49, "sofa-cafe");
+  rutaAcompanar.curves.push(...rutaComprobada([salidaSofa, new T.Vector3(-3.77, -.18, .93), new T.Vector3(-1.2, -.18, .5), ladoClaus], .49, "sillon").curves);
+  const duracionAcompanar = Math.max(1, rutaAcompanar.getLength() / 1.4);
+  let progresoAcompanar = 0, encuadreClaus = 0;
+  // La vuelta puede empezar en el sofá o junto a Santa; siempre termina en el puesto.
+  let rutaClausActual = rutaClaus, duracionClausActual = duracionRutaClaus;
+  function volverDesdeSillon() {
+    const { x, z } = pasoClaus.agente;
+    rutaClausActual = rutaComprobada([
+      aMundo(fuera, puestoClaus.x, 0, puestoClaus.z), new T.Vector3(7.5, -.18, 11.35), new T.Vector3(1.05, -.18, 12.1),
+      new T.Vector3(1.06, -.18, 9.24), new T.Vector3(-1.12, -.18, 4.46), new T.Vector3(x, -.18, z),
+    ], .49, zonaClaus());
+    duracionClausActual = Math.max(1, rutaClausActual.getLength() / 1.3);
+    progresoClaus = 1;
+  }
+  function zonaClaus() {
+    const { x, z } = pasoClaus.agente;
+    return Math.hypot(x - ladoClaus.x, z - ladoClaus.z) < 1.8 ? "sillon" : "sofa-cafe";
+  }
+  // Lectura: Santa parte de donde esté. Solo recorre la entrada si de verdad estaba en el porche.
+  let rutaLectura = rutaCafeSanta, duracionCamino = 0, sentadoAlAbrir = false;
+  function prepararLectura() {
+    const { x, z } = movilSanta.agente;
+    sentadoAlAbrir = sentadoCafeSanta > .5 && Math.hypot(x - asientoSanta.x, z - asientoSanta.z) < .5;
+    duracionCamino = 0;
+    if (!sentadoAlAbrir) {
+      const cerca = Math.hypot(x - asientoSanta.x, z - asientoSanta.z) < 2.5;
+      const paradas = cerca ? [] : [[1.49, 6.35], [-.85, 3.73], [-2.32, .5]].filter(p => p[1] < z - .6);
+      rutaLectura = rutaComprobada([[x, z], ...paradas, [asientoSanta.x, asientoSanta.z]].map(p => new T.Vector3(p[0], .05, p[1])), .64, "sillon");
+      duracionCamino = Math.max(.5, rutaLectura.getLength() / 3.4);
+    }
+    sentadoCafeSanta = progresoCafeSanta = 0;
+  }
+  let faseClaus: "puesto" | "ida" | "giro" | "visita" | "acompana" | "vuelta" = "puesto";
   let cambioClaus = 0;
   let primeraVisitaClaus = true;
   function registrarMovil(
@@ -3327,25 +4186,29 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const agente = navegacion.agente({ x: mundo.x, z: mundo.z }, radio, prioridad, velocidad, zona);
     if (velocidad > 0) {
       agente.orientacion = { rumbo: 0, reposo: 0 };
-      if (obj !== santa.raiz) agente.holgura = .6;
+      // Los animales pequeños caben por huecos donde un duende no pasaría.
+      if (obj !== santa.raiz) agente.holgura = radio < .3 ? .3 : .6;
     }
     return { obj, mundo, cuerpo, piernas, agente, anteriorXZ: new T.Vector2(), marcha: 0 };
   }
-  const pasoMensajero = registrarMovil(mensajero.raiz, .56, 3, 8, undefined, mensajero.piernas);
-  const pasoBlacky = registrarMovil(blacky, .67, 2, 2.8, "rotulo-alto", undefined, perro);
-  const movilSanta = registrarMovil(santa.raiz, .64, 1, 7);
-  const pasoClaus = registrarMovil(sraClaus, .49, 1, 1.7);
+  // Prioridad única por personaje: al cruzarse, solo se aparta el número menor.
+  const PRIORIDAD = { mensajeroActivo: 50, blacky: 40, santa: 31, claus: 30, mensajeroEnReposo: 29, quietos: 20, duendes: 15, zorros: 6, conejos: 4, pinguinos: 2 };
+  const pasoMensajero = registrarMovil(mensajero.raiz, .56, PRIORIDAD.mensajeroEnReposo, 8, undefined, mensajero.piernas);
+  const pasoBlacky = registrarMovil(blacky, .67, PRIORIDAD.blacky, 2.8, "rotulo-alto", undefined, perro);
+  const movilSanta = registrarMovil(santa.raiz, .64, PRIORIDAD.santa, 7);
+  const pasoClaus = registrarMovil(sraClaus, .49, PRIORIDAD.claus, 1.7);
   const moviles = [
     pasoMensajero, pasoBlacky, movilSanta,
     pasoClaus,
-    registrarMovil(chocolatero.raiz, .45, 0, 1.7, undefined, chocolatero.piernas),
-    ...andantes.map(({ d }) => registrarMovil(d.raiz, .44, 0, 1.65, undefined, d.piernas)),
-    ...pinguinos.map(({ g }) => registrarMovil(g, .245, 0, 1.15, "hielo")),
-    ...conejos.map(({ g }) => registrarMovil(g, .24, 0, 1.1)),
-    ...zorros.map(({ g }) => registrarMovil(g, .43, 0, 1.45)),
-    ...guardias.map(({ g }, i) => registrarMovil(g, .64 * g.scale.x, 1, 0, i ? "anden" : undefined)),
-    ...[jefeEstacion, ...traviesos, ayudante, carpintero, envolvedor, inspector]
-      .map(({ raiz }) => registrarMovil(raiz, .44, 1, 0)),
+    ...andantes.map(({ d }, i) => registrarMovil(d.raiz, .44, PRIORIDAD.duendes - i, 1.65, undefined, d.piernas)),
+    registrarMovil(chocolatero.raiz, .45, PRIORIDAD.duendes - andantes.length, 1.7, undefined, chocolatero.piernas),
+    ...zorros.map(({ g }, i) => registrarMovil(g, .43, PRIORIDAD.zorros - i, 1.45)),
+    ...conejos.map(({ g }, i) => registrarMovil(g, .24, PRIORIDAD.conejos - i, 1.1)),
+    ...pinguinos.map(({ g }, i) => registrarMovil(g, .245, PRIORIDAD.pinguinos - i, 1.15, "hielo")),
+    ...guardias.map(({ g }, i) => registrarMovil(g, .64 * g.scale.x, PRIORIDAD.quietos + i, 0, i ? "anden" : undefined)),
+    registrarMovil(ayudante.raiz, .44, PRIORIDAD.quietos + 2, 0, "silla-streamer"),
+    ...[jefeEstacion, ...traviesos, empaquetador, envolvedor, archivista]
+      .map(({ raiz }, i) => registrarMovil(raiz, .44, PRIORIDAD.quietos + 3 + i, 0)),
   ];
   let navegacionIniciada = false;
   let colocacionReducida = "";
@@ -3448,7 +4311,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     if (!alternar) tiempoSimulacion += dt;
     const ambiente = alternar ? 0 : tiempoSimulacion;
     const animarBlacky = !alternar && (enInicio() || enViaje) && !torreEnfocada() && !aro.visible;
-    pasearBlacky(animarBlacky ? dt : 0, alternar);
+    pasearBlacky(animarBlacky ? dt : 0, alternar, ambiente);
     if(view==="mesa" || (view==="inicio" && !enViaje)) entregada=false;
     if(mensajeroMostrado===undefined || alternar){mensajeroMostrado=messenger;inicioCambio=-1;}
     else if(messenger!==mensajeroMostrado && inicioCambio<0) inicioCambio=ahora;
@@ -3464,14 +4327,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     else if (!inicioPliegue) inicioPliegue = ahora;
     // La carta espera al mensajero si el camino se estrecha durante la entrega.
     if (enViaje && !alternar) {
-      mensajeroEnPorche ||= Math.hypot(pasoMensajero.agente.x - destinoPorche.x, pasoMensajero.agente.z - destinoPorche.z) < .22;
+      mensajeroEnPorche ||= Math.hypot(pasoMensajero.agente.x - destinoPorche.x, pasoMensajero.agente.z - destinoPorche.z) < .22
+        && Math.hypot(movilSanta.agente.x - 2.55, movilSanta.agente.z - 10.2) < .32;
       tiempoEntrega = Math.min(tiempoEntrega + dt, mensajeroEnPorche ? duracion : 3.78);
     }
     const segundos = tiempoEntrega;
     const t = entregada || (alternar && enViaje) ? duracion : enViaje ? segundos : 0;
     const lectura=Number(game?.dataset.lectura ?? 0);
-    if(lectura && !ultimaLectura) inicioCaminata=ambiente;
-    const reloj=alternar?6:ambiente-inicioCaminata;
+    if(lectura && !ultimaLectura){inicioCaminata=ambiente;prepararLectura();}
+    const reloj=alternar?99:ambiente-inicioCaminata;
     if(lectura!==ultimaLectura){ultimaLectura=lectura;inicioLectura=ambiente;}
     const gesto=alternar?1:ambiente-inicioLectura;
     const regreso=suavizar(t,4.55,7.65);
@@ -3525,13 +4389,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     santa.brazos[1].rotation.x = -.14 - Math.sin(suavizar(t, 4.24, 5.35) * Math.PI) * 1.55;
     santa.brazos[1].rotation.z = .15 + Math.sin(suavizar(t, 4.24, 5.35) * Math.PI) * .51;
 
-    const camino=lectura?suavizar(reloj,0,3.8):0;
-    const asientoFinal=lectura?suavizar(reloj,3.8,4.5):0;
-    const ajustarGafas=lectura?suavizar(reloj,4.45,5.15):0;
-    const abrir=lectura?suavizar(reloj,5.05,5.55):0;
-    const pisadaSillon=Math.sin(camino*16*Math.PI)*Math.sin(camino*Math.PI);
+    const camino=!lectura?0:duracionCamino?suavizar(reloj,0,duracionCamino):1;
+    const asientoFinal=!lectura?0:sentadoAlAbrir?1:suavizar(reloj,duracionCamino,duracionCamino+.7);
+    // Ya sentado, pasa directo a las gafas y la carta.
+    const inicioGesto=sentadoAlAbrir?.1:duracionCamino+.65;
+    const ajustarGafas=lectura?suavizar(reloj,inicioGesto,inicioGesto+.7):0;
+    const abrir=lectura?suavizar(reloj,inicioGesto+.6,inicioGesto+1.1):0;
+    const pisadaSillon = Math.sin(pasosCafeSanta) * movilSanta.marcha * (1 - asientoFinal);
     // Pasos de Santa sobre la madera, al ritmo de sus piernas, camino del sillón.
-    const pasoSanta=lectura?Math.floor(camino*16):-1;
+    const pasoSanta=lectura?Math.floor(camino*duracionCamino*4.2):-1;
     if(pasoSanta!==pisadaSanta){
       if(pasoSanta>0 && camino<.98 && !alternar) sonar("paso-madera");
       pisadaSanta=pasoSanta;
@@ -3539,15 +4405,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     // Fogata: suena mientras Santa está sentado en el sillón frente a la chimenea.
     const sentado=lectura>0 && asientoFinal>.9;
     if(sentado!==fogataEncendida){fogataEncendida=sentado;sonar(sentado?"fogata-on":"fogata-off");}
-    santa.raiz.position.set(
-      2.55 - 5 * T.MathUtils.smoothstep(camino, .29, .84),
-      .05 + .09 * Math.abs(pisadaSillon) - .09 * asientoFinal,
-      10.2 - 9.1 * Math.min(1, camino / .72) - 2.56 * T.MathUtils.smoothstep(camino, .78, 1),
-    );
+    santa.raiz.position.set(2.55, .05, 10.2);
     if(lectura){
-      santa.raiz.rotation.y=-2.73*suavizar(reloj,0,.4)*(1-suavizar(reloj,3.05,3.85));
-      santa.brazos.forEach((brazo,i)=>{brazo.rotation.x=pisadaSillon*(i?-.5:.5)
-        -(i?2.3:0)*Math.sin(ajustarGafas*Math.PI);});
+      if(sentadoAlAbrir) santa.raiz.position.copy(asientoSanta);
+      else rutaLectura.getPoint(camino, santa.raiz.position);
+      // Misma altura y piernas que en la charla: abrir la lista no cambia la postura.
+      santa.raiz.position.y=.05+.09*Math.abs(pisadaSillon)+.18*asientoFinal;
+      santa.raiz.rotation.y=asiento.rotation.y;
+      santa.brazos.forEach((brazo,i)=>{brazo.rotation.x=pisadaSillon*(i?-.5:.5)-1.05*asientoFinal
+        -(i?1.25:0)*Math.sin(ajustarGafas*Math.PI);});
     }
     if(!lectura) lecturaSaludada=0;
     if(ajustarGafas===1 && lecturaSaludada!==lectura){
@@ -3561,15 +4427,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     cartaAbierta.scale.x=lectura?.15+.85*abrir:1;
     brillo.visible=cartaAbierta.visible;
     brillo.scale.setScalar(lectura && gesto<2 ? .8+Math.sin(gesto*9)*.65 : .45);
-    santa.piernas.forEach((pierna,i)=>{pierna.rotation.x=-1.2*asientoFinal+pisadaSillon*(i?.65:-.65);});
+    santa.piernas.forEach((pierna,i)=>{pierna.rotation.x=-1.48*asientoFinal+pisadaSillon*(i?.65:-.65);});
     if(cartaAbierta.visible){
-      santa.raiz.rotation.y=0;
+      if(!lectura) santa.raiz.rotation.y=0;
       santa.brazos.forEach((brazo,i)=>{
         brazo.rotation.x=-1.25;
         brazo.rotation.z=i===0?.18:-.18;
       });
       const consejo=!lectura && !!game?.dataset.consejo;
-      const risa=consejo?9:lectura?Math.min(gesto,Math.max(0,reloj-5.1)):t-4.24;
+      const risa=consejo?9:lectura?Math.min(gesto,Math.max(0,reloj-inicioGesto-.65)):t-4.24;
       santa.cabeza.rotation.x=.15-Math.sin(suavizar(risa,0,1.65)*Math.PI)*.27
         + (risa<1.5?Math.sin(risa*17)*.075:0);
       santa.cuerpo.position.y+=risa<1.5?Math.abs(Math.sin(risa*10))*.047:0;
@@ -3642,44 +4508,99 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       const cambiarClaus = (fase: typeof faseClaus) => {
         faseClaus = fase;
         cambioClaus = ambiente;
+        if (fase === "visita") tiempoCafeCompartido = 0;
+        if (fase === "acompana") progresoAcompanar = 0;
+        if (fase === "puesto") { rutaClausActual = rutaClaus; duracionClausActual = duracionRutaClaus; }
       };
-      const santaLibre = !enViaje && !lectura && !entregada;
+      const santaLibre = !enViaje && !lectura && !entregada && !plegando && view === "inicio";
       if (alternar) {
         progresoClaus = 0;
         cambiarClaus("puesto");
-      } else if (faseClaus === "puesto" && santaLibre && ambiente - cambioClaus >= (primeraVisitaClaus ? 6 : 11)) {
+      } else if (faseClaus === "puesto" && (faseSiesta === "paseo" || faseSiesta === "cama") && santaLibre && ambiente - cambioClaus >= (primeraVisitaClaus ? 6 : 11)) {
         primeraVisitaClaus = false;
         cambiarClaus("ida");
-      } else if (faseClaus === "visita" && (!santaLibre || ambiente - cambioClaus >= 3.2)) {
+      } else if (faseClaus === "visita" && lectura && sentadoCafeClaus > .5) {
+        cambiarClaus("acompana");
+      } else if (faseClaus === "acompana" && !lectura && sentadoCafeClaus === 0) {
+        volverDesdeSillon();
+        cambiarClaus("vuelta");
+      } else if (((faseClaus === "ida" || faseClaus === "giro" || faseClaus === "visita") && !santaLibre) ||
+        (faseClaus === "visita" && (tiempoCafeCompartido >= DURACION_CHARLA_CAFE || (tiempoCafeCompartido === 0 && ambiente - cambioClaus > 24)))) {
         cambiarClaus("vuelta");
       }
 
-      rutaClaus.getPoint(progresoClaus, puntoClaus);
+      const acompana = faseClaus === "acompana";
+      if (acompana) rutaAcompanar.getPoint(progresoAcompanar, puntoClaus);
+      else rutaClausActual.getPoint(progresoClaus, puntoClaus);
       const alcanzado = Math.hypot(pasoClaus.agente.x - puntoClaus.x, pasoClaus.agente.z - puntoClaus.z);
-      if (alcanzado < .34 && (faseClaus === "ida" || faseClaus === "vuelta")) {
+      if (alcanzado < .34 && (faseClaus === "ida" || (faseClaus === "vuelta" && sentadoCafeClaus === 0))) {
         const sentido = faseClaus === "ida" ? 1 : -1;
-        progresoClaus = T.MathUtils.clamp(progresoClaus + sentido * dt / duracionRutaClaus, 0, 1);
-        if (alcanzado < .11 && progresoClaus === (sentido > 0 ? 1 : 0)) {
-          cambiarClaus(sentido > 0 ? "visita" : "puesto");
+        progresoClaus = T.MathUtils.clamp(progresoClaus + sentido * dt / duracionClausActual, 0, 1);
+        if (alcanzado < .028 && progresoClaus === (sentido > 0 ? 1 : 0)) {
+          cambiarClaus(sentido > 0 ? "giro" : "puesto");
         }
-        rutaClaus.getPoint(progresoClaus, puntoClaus);
+        rutaClausActual.getPoint(progresoClaus, puntoClaus);
       }
-      sraClaus.position.set(puntoClaus.x, .018 * pasoClaus.marcha * Math.abs(Math.sin(ambiente * 8)), puntoClaus.z);
-      sraClaus.rotation.z = pasoClaus.marcha * Math.sin(ambiente * 8) * .023;
+      if (acompana && sentadoCafeClaus === 0 && alcanzado < .34) {
+        progresoAcompanar = Math.min(1, progresoAcompanar + dt / duracionAcompanar);
+        rutaAcompanar.getPoint(progresoAcompanar, puntoClaus);
+      }
+      const diferenciaClaus = giroCafeClaus - sraClaus.rotation.y;
+      if (faseClaus === "giro" && Math.abs(Math.atan2(Math.sin(diferenciaClaus), Math.cos(diferenciaClaus))) < .075) {
+        cambiarClaus("visita");
+      }
+      sentadoCafeClaus = alternar ? 0 : T.MathUtils.clamp(sentadoCafeClaus + (faseClaus === "visita" ? 1 : -1) * dt, 0, 1);
+      const poseClaus = suavizar(sentadoCafeClaus, 0, 1);
+      const entrar = T.MathUtils.smoothstep(10.65 - puntoClaus.z, 0, .9);
+      sraClaus.position.set(puntoClaus.x, entrar * .18 + .073 * poseClaus + .031 * (1 - poseClaus) * pasoClaus.marcha * Math.abs(Math.sin(pasosClaus)), puntoClaus.z);
+      sraClaus.rotation.z = (1 - poseClaus) * pasoClaus.marcha * Math.sin(pasosClaus) * .023;
+      faldaClaus.rotation.x = -1.19 * poseClaus;
 
       const ciclo = (ambiente - cambioClaus) % 9;
       const enPuesto = faseClaus === "puesto";
-      const viajando = faseClaus === "ida" || faseClaus === "vuelta";
+      const viajando = acompana || faseClaus === "ida" || faseClaus === "vuelta";
       const servir = enPuesto ? suavizar(ciclo, .6, 1.4) * (1 - suavizar(ciclo, 3.6, 4.3)) : 0;
       const saludo = viajando ? 0 : suavizar(ciclo, .35, .85) * (1 - suavizar(ciclo, 2.1, 2.8));
       const [bIzq, bDer] = brazosClaus;
       bIzq.rotation.x = (enPuesto ? -1.22 : -.42) - saludo * .9;
       bIzq.rotation.z = saludo * (.52 + .14 * Math.sin(ambiente * 10));
       bDer.rotation.x = -1.22 - servir * .31;
+      bDer.rotation.z = 0;
+      if (faseClaus === "ida") {
+        const balance = Math.sin(pasosClaus) * pasoClaus.marcha;
+        bIzq.rotation.x = -1.2 + .12 * balance;
+        bDer.rotation.x -= .09 * balance;
+      }
       cabezaClaus.rotation.set(-.12 * servir, Math.sin(ambiente * .7) * .16, saludo * .08);
-      bandeja.visible = enPuesto;
+      bandeja.visible = enPuesto || faseClaus === "ida";
       bandeja.position.y = 1.2 + .018 * Math.sin(ambiente * 1.6);
-      tazaClaus.g.visible = !enPuesto || (ciclo > 1.35 && ciclo < 4);
+      piernasClaus.forEach(({ pierna, rodilla }, i) => {
+        const paso = (i ? -1 : 1) * pasoClaus.marcha * Math.sin(pasosClaus);
+        pierna.rotation.x = -1.51 * poseClaus + .36 * paso * (1 - poseClaus);
+        rodilla.rotation.x = 1.38 * poseClaus + Math.max(0, -paso) * .43 * (1 - poseClaus);
+      });
+      if (faseClaus === "vuelta" && poseClaus === 0) {
+        bIzq.rotation.x += .31 * Math.sin(pasosClaus) * pasoClaus.marcha;
+        bDer.rotation.x = -.38 - .29 * Math.sin(pasosClaus) * pasoClaus.marcha;
+      }
+      if (acompana) {
+        // La taza no se suelta: el brazo derecho la mantiene a la altura del pecho y da un sorbo de vez en cuando.
+        const sorbo = progresoAcompanar < 1 ? 0 : suavizar(ciclo, 3, 3.7) * (1 - suavizar(ciclo, 4.8, 5.6));
+        bIzq.rotation.x += .26 * Math.sin(pasosClaus) * pasoClaus.marcha * (1 - poseClaus);
+        bDer.rotation.x = -1.22 - .99 * sorbo;
+        bDer.rotation.z = -.5;
+        cabezaClaus.rotation.set(-.15 * sorbo, -.22 * progresoAcompanar + Math.sin(ambiente * .7) * .08, 0);
+      }
+      const juntos = faseClaus === "visita" && sentadoCafeSanta >= .98 && sentadoCafeClaus >= .98;
+      const turnoClaus = tiempoCafeCompartido % 12;
+      const sorboClaus = juntos ? suavizar(turnoClaus, 1.4, 2.05) * (1 - suavizar(turnoClaus, 3.15, 3.9)) : 0;
+      if (juntos) {
+        const asentir = suavizar(turnoClaus, 5.3, 5.85) * (1 - suavizar(turnoClaus, 7, 7.6));
+        cabezaClaus.rotation.x = -.15 * sorboClaus + .13 * Math.sin(turnoClaus * 5) * asentir;
+        bIzq.rotation.x -= .24 * asentir;
+      }
+      bDer.rotation.x -= sorboClaus * .99;
+      tazaClaus.g.visible = juntos || acompana || (enPuesto && ciclo > 1.35 && ciclo < 4);
       tazaClaus.g.rotation.x = -bDer.rotation.x;
       tazaClaus.humo.forEach((m, i) => {
         const q = (ambiente * .65 + i / tazaClaus.humo.length) % 1;
@@ -3687,28 +4608,80 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         m.scale.setScalar(Math.max(.001, (.04 + q * .08) * Math.sin(q * Math.PI)));
       });
     }
+    {
+      const haciaCafe = faseClaus === "visita" && !enViaje && !lectura;
+      const extremoCafeSanta = rutaCafeSanta.getPoint(1, puntoCafeSanta);
+      const puedeSentarse = haciaCafe && progresoCafeSanta >= .999 &&
+        (sentadoCafeSanta > 0 || Math.hypot(movilSanta.agente.x - extremoCafeSanta.x, movilSanta.agente.z - extremoCafeSanta.z) < .19);
+      sentadoCafeSanta = alternar ? 0 : T.MathUtils.clamp(sentadoCafeSanta + (puedeSentarse ? 1 : -1) * dt, 0, 1);
+      const poseSanta = suavizar(sentadoCafeSanta, 0, 1);
+      if (lectura || alternar) progresoCafeSanta = 0;
+      else if (haciaCafe || progresoCafeSanta > 0) {
+        rutaCafeSanta.getPoint(progresoCafeSanta, puntoCafeSanta);
+        if (sentadoCafeSanta === 0 && Math.hypot(movilSanta.agente.x - puntoCafeSanta.x, movilSanta.agente.z - puntoCafeSanta.z) < .47) {
+          progresoCafeSanta = T.MathUtils.clamp(progresoCafeSanta + (haciaCafe ? 1 : -1) * dt / duracionCafeSanta, 0, 1);
+        }
+        rutaCafeSanta.getPoint(progresoCafeSanta, puntoCafeSanta);
+        puntoCafeSanta.lerp(asientoSanta, poseSanta);
+        santa.raiz.position.set(puntoCafeSanta.x, .05 + .18 * poseSanta, puntoCafeSanta.z);
+        santa.piernas.forEach(p => { p.rotation.x = -1.48 * poseSanta; });
+      }
+      const mezclandoCafe = haciaCafe && sentadoCafeSanta >= .98 && sentadoCafeClaus >= .98 &&
+        Math.hypot(movilSanta.agente.x - puntoCafeSanta.x, movilSanta.agente.z - puntoCafeSanta.z) < .18 &&
+        Math.hypot(pasoClaus.agente.x - asientoClaus.x, pasoClaus.agente.z - asientoClaus.z) < .19;
+      tazaSantaCafe.g.visible = mezclandoCafe;
+      if (mezclandoCafe) {
+        tiempoCafeCompartido += dt;
+        const tCafe = tiempoCafeCompartido % 12;
+        const sorbo = suavizar(tCafe, 2.1, 2.7) * (1 - suavizar(tCafe, 3.75, 4.55));
+        const asentir = suavizar(tCafe, 7.2, 7.8) * (1 - suavizar(tCafe, 9.15, 9.75));
+        santa.brazos[1].rotation.x = -1.05 - sorbo * 1.16;
+        santa.cabeza.rotation.x = -.18 * sorbo + .12 * Math.sin(tCafe * 4.8) * asentir;
+        santa.brazos[0].rotation.x -= asentir * .29;
+        tazaSantaCafe.g.rotation.x = -santa.brazos[1].rotation.x;
+      }
+      tazasMesa.forEach(({ g }, i) => { g.visible = i === 1 && faseClaus === "acompana" ? false : !mezclandoCafe || i === 1 && !tazaClaus.g.visible; });
+      for (const { g, humo } of [...tazasMesa, tazaSantaCafe]) {
+        if (!g.visible) continue;
+        humo.forEach((particula, i) => {
+          const u = (ambiente * .52 + i / humo.length) % 1;
+          particula.position.set(Math.sin(u * 6) * .028, .22 + u * .48, 0);
+          particula.scale.setScalar(.014 + .065 * Math.sin(u * Math.PI));
+        });
+      }
+    }
     sobre.visible=!plegando && !cartaAbierta.visible;
-    const golpe=ambiente*3.1;
-    carpintero.brazos[1].rotation.x=-1.25-.72*Math.cos(golpe);
-    carpintero.cabeza.rotation.x=.18+.1*Math.sin(golpe);
-    virutas.forEach((v,i)=>{
-      const fase=(golpe/(2*Math.PI)+.5+i*.04)%1;
-      v.position.set(.16+(i-1.5)*fase*.32,1.24+Math.sin(fase*Math.PI)*.34,fase*.25);
-      v.visible=fase<.65;
-    });
-    envolvedor.brazos.forEach((brazo,i)=>{
-      brazo.rotation.x=-1.1+.21*Math.sin(ambiente*2+i);
-      brazo.rotation.z=(i?-1:1)*(.32+.16*Math.cos(ambiente*2));
-    });
-    inspector.cabeza.rotation.y=.12*Math.sin(ambiente*1.6);
-    inspector.cabeza.rotation.x=.24+.08*Math.cos(ambiente);
-    lista.rotation.x = -.18 + .025 * Math.sin(ambiente * 1.2);
-    inspector.brazos[1].rotation.z = .08 + .045 * Math.sin(ambiente * 3.1);
-    inspector.brazos[0].rotation.x=-1.02;
-    inspector.brazos[1].rotation.x=-1.14+.17*Math.sin(ambiente);
-    ayudante.cabeza.rotation.y = Math.sin(ambiente * 1.4) * .21;
-    ayudante.cuerpo.position.y = Math.sin(ambiente * 2.2) * .032;
-    ayudante.brazos[1].rotation.x = -.29 + Math.sin(ambiente * 2.1) * .19;
+    // Empaque: la mano arrastra la cinta de un extremo al otro y vuelve levantada.
+    const turnoCinta = ambiente % 5.2;
+    const pegado = suavizar(turnoCinta, .5, 2.9), retorno = suavizar(turnoCinta, 3.7, 4.9);
+    const manoCinta = pegado * (1 - retorno);
+    empaquetador.brazos[1].rotation.set(-1.42 - .28 * Math.sin(Math.PI * retorno), 0, -.8 + .8 * manoCinta);
+    empaquetador.brazos[0].rotation.set(-1.2, 0, .2);
+    empaquetador.cabeza.rotation.set(.2, .16 * (manoCinta - .5), 0);
+    const largoCinta = Math.max(.001, .6 * pegado * (1 - suavizar(turnoCinta, 4.9, 5.2)));
+    tiraCinta.scale.x = largoCinta;
+    tiraCinta.position.x = .02 + largoCinta / 2;
+
+    envolvedor.brazos.forEach((brazo, i) => { brazo.rotation.set(-1.12, 0, (i ? -1 : 1) * .3); });
+    envolvedor.cuerpo.rotation.y = .16 * Math.sin(ambiente * .7);
+    envolvedor.cabeza.rotation.y = .22 * Math.sin(ambiente * .7 - .5);
+
+    // El archivista escribe, repasa la línea con la cabeza y levanta la vista hacia el porche.
+    const turnoArchivo = ambiente % 11;
+    const levantar = suavizar(turnoArchivo, 7, 8) * (1 - suavizar(turnoArchivo, 9.6, 10.6));
+    const trazo = Math.sin(ambiente * 2.1) * (1 - levantar);
+    archivista.brazos[0].rotation.set(-.84, 0, .16);
+    archivista.brazos[1].rotation.set(-.86 - .14 * levantar, 0, -.3 + .11 * trazo);
+    archivista.cabeza.rotation.set(.3 - .3 * levantar, -.05 + .06 * trazo + .26 * levantar, 0);
+
+    // Streamer: gira entre pantalla y cámara con curvas continuas y asiente al hablar.
+    const turnoStream = ambiente % 14;
+    const aCamara = suavizar(turnoStream, 4.2, 5.8) * (1 - suavizar(turnoStream, 11.6, 13.2));
+    const asentirStream = suavizar(turnoStream, 6.2, 7) * (1 - suavizar(turnoStream, 9.8, 10.6));
+    ayudante.cuerpo.rotation.y = T.MathUtils.lerp(-.2, .18, aCamara);
+    ayudante.cabeza.rotation.y = T.MathUtils.lerp(-.42, .42, aCamara);
+    ayudante.cabeza.rotation.x = .05 + .1 * Math.sin((turnoStream - 6.2) * 3.4) * asentirStream;
+    ayudante.brazos[1].rotation.x = -.98 + .07 * Math.sin(ambiente * 2.4);
 
     // Pies sobre las losas, sin rebote en reposo ni un segundo ciclo de pasos.
     mensajero.raiz.position.y = -.045 + .095 * suavizar(avance - regreso, .88, 1);
@@ -3724,11 +4697,42 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       p.material.opacity = .52 * Math.min(1, k * 9) * (1 - k);
     });
     animarMundo(ambiente);
-    movilSanta.agente.permitir = camino > .87 || inicioRetorno >= 0 ? "sillon" : undefined;
-    pasoMensajero.agente.prioridad = enViaje ? 3 : 1;
+    movilSanta.agente.permitir = lectura > 0 || inicioRetorno >= 0 || sentadoCafeSanta > 0 ||
+      (progresoCafeSanta > .5 && Math.hypot(movilSanta.agente.x - asientoSanta.x, movilSanta.agente.z - asientoSanta.z) < 2.2)
+      ? "sillon" : undefined;
+    pasoClaus.agente.permitir = faseClaus === "acompana" || (rutaClausActual !== rutaClaus && progresoClaus > .7) ? zonaClaus()
+      : progresoClaus > .81 ? "sofa-cafe" : undefined;
+    pasoClaus.agente.velocidad = (faseClaus === "giro" || faseClaus === "visita" || sentadoCafeClaus > 0) ? 0 : 1.7;
+    pasoMensajero.agente.prioridad = enViaje ? PRIORIDAD.mensajeroActivo : PRIORIDAD.mensajeroEnReposo;
     pasoBlacky.agente.velocidad = animarBlacky ? 2.8 : 0;
+    pasoBlacky.agente.permitir = faseSiesta === "paseo" ? undefined : "cama-blacky";
     pasoMensajero.agente.pasoReservado = enViaje;
     resolverMoviles(dt, alternar ? `${view}/${lectura}/${enViaje}/${enOrigen}` : "");
+    // Las poses de interacción usan el arco corto y conservan su rumbo al reanudar la marcha.
+    function orientarPose(agente: typeof movilSanta.agente, cuerpo: T.Group, yaw: number, peso: number) {
+      const orientacion = agente.orientacion;
+      if (!orientacion || peso <= 0) return;
+      const diferencia = Math.PI / 2 - yaw - orientacion.rumbo;
+      orientacion.rumbo += Math.atan2(Math.sin(diferencia), Math.cos(diferencia)) * (1 - Math.exp(-dt * 13 * peso));
+      cuerpo.rotation.y = Math.PI / 2 - orientacion.rumbo;
+    }
+    orientarPose(pasoBlacky.agente, perro, 1.12, faseSiesta === "cama" ? 1 : 0);
+    orientarPose(pasoClaus.agente, sraClaus, giroCafeClaus, faseClaus === "giro" || faseClaus === "visita" ? 1 : sentadoCafeClaus);
+    if (faseClaus === "acompana" && progresoAcompanar === 1) orientarPose(pasoClaus.agente, sraClaus, -.6, 1);
+    pasosClaus += Math.hypot(pasoClaus.agente.x - pasoClaus.anteriorXZ.x, pasoClaus.agente.z - pasoClaus.anteriorXZ.y) * Math.PI * 2 / .81;
+    orientarPose(movilSanta.agente, santa.raiz, giroCafeSanta, sentadoCafeSanta);
+    if (lectura) orientarPose(movilSanta.agente, santa.raiz, asiento.rotation.y, asientoFinal);
+    if ((progresoCafeSanta > 0 || (lectura && asientoFinal < 1)) && sentadoCafeSanta < 1) {
+      const metros = Math.hypot(movilSanta.agente.x - movilSanta.anteriorXZ.x, movilSanta.agente.z - movilSanta.anteriorXZ.y);
+      pasosCafeSanta += metros / 1.04 * Math.PI * 2;
+      const marcha = movilSanta.marcha * (1 - Math.max(sentadoCafeSanta, asientoFinal));
+      const paso = Math.sin(pasosCafeSanta) * marcha;
+      santa.cuerpo.position.y += .052 * Math.abs(paso);
+      if (!lectura) {
+        santa.piernas.forEach((pierna, i) => { pierna.rotation.x += (i ? -1 : 1) * .46 * paso; });
+        if (!cartaAbierta.visible) santa.brazos.forEach((brazo, i) => { brazo.rotation.x += (i ? 1 : -1) * .31 * paso; });
+      }
+    }
     chispasEntrega.visible = !aconsejar && enViaje && entrega >= 1 && !alternar;
     if (chispasEntrega.visible) {
       const centro = cartaAbierta.getWorldPosition(new T.Vector3());
@@ -3807,9 +4811,19 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         cameraPosition.z += guide===0?6:5;
       }else if(lectura || (entrega>0 && (enViaje || view==="buzon"))){
         const pos=santa.raiz.position;
-        cameraTarget.set(pos.x,1.48,pos.z);
+        // En el sillón gira a tres cuartos de su frente. El desvío lateral se limita para no meterse en la pared ni tras el archivista.
+        const enSillon = lectura ? suavizar(camino, .55, 1) : 0;
+        cameraTarget.set(pos.x,1.48 + .12 * enSillon,pos.z);
         const distanciaSanta = tablet.matches ? Math.max(7, 2.6 * alto / (ancho - 2 * offsetX)) : ancho>820 ? 6.9 : 12.5;
-        cameraPosition.set(pos.x, 1.72, pos.z + distanciaSanta);
+        const tresCuartos = Math.max(asiento.rotation.y + .45, -Math.asin(Math.min(1, 18 / distanciaSanta ** 2))) * enSillon;
+        // Si ella acompaña, el encuadre se abre hacia su lado para que el panel no la tape.
+        encuadreClaus += ((lectura && faseClaus === "acompana" ? 1 : 0) - encuadreClaus) * (1 - Math.exp(-dt * 2));
+        const ladoX = Math.cos(tresCuartos) * .62 * encuadreClaus, ladoZ = -Math.sin(tresCuartos) * .62 * encuadreClaus;
+        cameraTarget.x += ladoX;
+        cameraTarget.z += ladoZ;
+        cameraPosition.set(pos.x + Math.sin(tresCuartos) * distanciaSanta, 1.72 + .55 * enSillon, pos.z + Math.cos(tresCuartos) * distanciaSanta);
+        cameraPosition.x += ladoX;
+        cameraPosition.z += ladoZ;
       }else if(view==="inicio"){
         // En pantallas verticales la cámara se aleja para que entre la cabaña completa.
         if (movil.matches) {
@@ -3914,7 +4928,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       if (aro.visible || pendiente) blacky.updateWorldMatrix(true, true);
       if (aro.visible && !pendiente) {
         ray.setFromCamera(pointer, camara);
-        if (!enInicio() || !ray.intersectObject(perro, true).length) clearHover();
+        if (!enInicio() || !impactoBlacky()) clearHover();
       }
       if (pendiente) {
         interact(pendiente);
