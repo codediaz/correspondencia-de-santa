@@ -2616,22 +2616,91 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
   baston(-14.4, 17.1, 1.8); baston(-13.7, 18.4, 1.8);
 
+  // Plazoleta de la Torre del Reloj: adoquines nevados y un banco que mira al lago, orientados como la torre.
+  const RADIO_PLAZA = 2.2;
+  {
+    const plaza = grupo(fuera, torre.position.x, 0, torre.position.z);
+    plaza.rotation.y = torre.rotation.y;
+    for (let i = -6; i <= 6; i++) {
+      const z = i * .33, w = 2 * Math.sqrt(RADIO_PLAZA ** 2 - (Math.abs(z) + .1) ** 2);
+      bloqueCapa(plaza, 0, .02, z, w, .06, .33, "#5e5a62");
+    }
+    const piedras = ["#8f8b93", "#9c97a0", "#85818a", "#a5a0a8"];
+    [[1.3, 15], [1.66, 19], [2.02, 23]].forEach(([radio, n], anillo) => {
+      for (let i = 0; i < n; i++) {
+        const ang = (i + anillo * .5) / n * Math.PI * 2, x = Math.sin(ang) * radio, z = Math.cos(ang) * radio;
+        if (Math.max(Math.abs(x), Math.abs(z)) < 1.22) continue;
+        const k = i * 7 + anillo * 3;
+        bloqueCapa(plaza, x, .07, z, .46, .08, .3, piedras[k % 4]).rotation.y = ang;
+        if (k % 5 < 2) bloqueCapa(plaza, x, .125, z, .28, .035, .17, "#f4f7fb").rotation.y = ang + .2;
+      }
+    });
+
+    // Banco de nogal y latón, de espaldas a la torre
+    const banco = grupo(plaza, .05, .1, 1.5);
+    for (const [y, z] of [[.4, -.12], [.4, .03], [.4, .18]]) bloque(banco, 0, y, z, 1.4, .06, .13, nogal);
+    for (const y of [.58, .76]) bloque(banco, 0, y, -.225 - (y - .58) * .2, 1.4, .13, .05, nogal);
+    bloque(banco, 0, .865, -.265, 1.44, .04, .08, laton);
+    bloque(banco, 0, .9, -.265, 1.2, .035, .1, nevado);
+    for (const lado of [-1, 1]) {
+      bloque(banco, lado * .62, .185, .18, .06, .37, .06, laton);
+      bloque(banco, lado * .62, .43, -.225, .06, .86, .06, laton);
+      bloque(banco, lado * .72, .6, -.02, .07, .05, .44, nogal);
+      bloque(banco, lado * .72, .49, .17, .05, .2, .05, laton);
+    }
+    huella(banco, 0, 0, 1.5, .6);
+
+    // Farol bajo: solo material luminoso y halo, sin otra luz puntual
+    const farol = grupo(plaza, -1.12, .1, 1.5);
+    bloque(farol, 0, .04, 0, .26, .08, .26, bronce);
+    bloque(farol, 0, .24, 0, .08, .34, .08, bronce);
+    bloque(farol, 0, .43, 0, .24, .04, .24, laton);
+    bloque(farol, 0, .58, 0, .17, .26, .17, "#ffcf7a", true);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) bloque(farol, x * .1, .58, z * .1, .03, .26, .03, bronce);
+    bloque(farol, 0, .73, 0, .28, .05, .28, bronce);
+    bloque(farol, 0, .78, 0, .18, .05, .18, nevado);
+    const brillo = new T.Mesh(cubo, matBrilloFarol);
+    brillo.position.y = .58;
+    brillo.scale.setScalar(.31);
+    farol.add(brillo);
+    const suelo = aMundo(farol, 0, 0, .3);
+    charcoLuz(suelo.x, suelo.z, 1.5);
+
+    for (const [x, z, e] of [[1.72, .1, 1], [-1.55, .62, .88]]) {
+      const arbusto = grupo(plaza, x, .08, z);
+      arbusto.scale.setScalar(e);
+      arbusto.rotation.y = x;
+      bloque(arbusto, 0, .15, 0, .56, .3, .5, "#24493d");
+      bloque(arbusto, .06, .36, -.02, .42, .2, .38, "#2f5d4c");
+      bloque(arbusto, -.17, .29, .13, .2, .16, .2, "#2f5d4c");
+      bloque(arbusto, .06, .48, -.02, .36, .06, .32, nevado);
+      bloque(arbusto, -.17, .385, .13, .18, .04, .18, nevado);
+      for (const [bx, by, bz] of [[.2, .22, .26], [-.1, .14, .26], [.29, .2, -.05]]) bloque(arbusto, bx, by, bz, .06, .06, .06, "#c9323b");
+    }
+  }
+
   // Compacto y pegado a la base de la torre: no tapa el lago ni a quien juega en él.
   const rotulo = grupo(fuera, -14.2, 0, 14.75);
   rotulo.rotation.y = .42;
   rotulo.scale.setScalar(.6);
-  // Poste de madera con flechas direccionales (sin el cartel de POLO NORTE)
+  // Mástil oscuro con anillas y remate de latón; flechas de nogal fileteadas (sin el cartel de POLO NORTE)
+  const NOGAL_FLECHA = "#5a3524";
   bloque(rotulo, 0, .1, 0, .7, .2, .6, "#f4f9ff");
-  bloque(rotulo, 0, 1.95, 0, .2, 3.9, .2, madera);
-  bloque(rotulo, 0, 3.94, 0, .3, .1, .3, nevado);
-  const flechasRotulo: [string, number, number][] = [["Taller de Santa", 3.45, -1], ["Expreso Polar", 2.9, -1], ["Establo", 2.35, 1], ["Chocolatería", 1.8, 1]];
+  bloque(rotulo, 0, .27, 0, .36, .16, .36, bronce);
+  bloque(rotulo, 0, 2.1, 0, .16, 3.9, .16, bronce);
+  for (const y of [.39, 1.36, 2.65, 3.94]) bloque(rotulo, 0, y, 0, .22, .07, .22, laton);
+  bloque(rotulo, 0, 4.09, 0, .1, .1, .1, bronce);
+  const remate = bloque(rotulo, 0, 4.26, 0, .22, .22, .22, laton);
+  remate.rotation.set(Math.PI / 4, 0, Math.PI / 4);
+  const flechasRotulo: [string, number, number][] = [["Taller de Santa", 3.6, -1], ["Expreso Polar", 2.98, -1], ["Establo", 2.32, 1], ["Chocolatería", 1.7, 1]];
   for (const [etiqueta, y, sentido] of flechasRotulo) {
     const flecha = grupo(rotulo, 0, y, .14);
     flecha.scale.x = sentido;
-    bloque(flecha, 1.02, 0, 0, 1.9, .4, .08, "#a26a3e");
-    const punta = bloque(flecha, 2.0, 0, 0, .29, .29, .08, "#a26a3e");
+    bloque(flecha, 1.02, 0, 0, 1.9, .4, .08, NOGAL_FLECHA);
+    const punta = bloque(flecha, 1.97, 0, 0, .29, .29, .075, laton);
     punta.rotation.z = Math.PI / 4;
-    bloque(flecha, 1.02, .22, 0, 1.94, .06, .12, nevado);
+    for (const y of [-.2, .2]) bloque(flecha, 1.02, y, .005, 1.92, .035, .1, laton);
+    bloque(flecha, 1.02, .235, 0, 1.7, .035, .1, nevado);
     const lienzoFlecha = document.createElement("canvas");
     lienzoFlecha.width = 512; lienzoFlecha.height = 104;
     const tex = texturaPixel(lienzoFlecha);
@@ -2639,8 +2708,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       const c2 = lienzoFlecha.getContext("2d");
       if (!c2) return;
       const texto = translate(idioma, etiqueta);
-      c2.fillStyle = "#a26a3e"; c2.fillRect(0, 0, 512, 104);
-      c2.fillStyle = "#fff3d6"; c2.textAlign = "center"; c2.textBaseline = "middle";
+      c2.fillStyle = NOGAL_FLECHA; c2.fillRect(0, 0, 512, 104);
+      c2.fillStyle = "#ffe9b8"; c2.textAlign = "center"; c2.textBaseline = "middle";
       let tam = 58;
       do c2.font = `700 ${tam}px Georgia, serif`;
       while (c2.measureText(texto).width > 470 && (tam -= 2) > 24);
@@ -3926,6 +3995,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   huella(establo, 0, .03, 5.21, 3.74);
   huella(fabrica, 0, .04, 5.4, 4.1);
   huella(torre, 0, 0, 2.3, 2.3);
+  // La plazoleta entera es sólida para quien camina: nadie se mete entre el banco y la torre.
+  navegacion.circulo(torre.position.x, torre.position.z, RADIO_PLAZA);
   huella(iglu, 0, 1.99, 1.06, .75);
   navegacion.circulo(iglu.position.x, iglu.position.z, 1.96);
   navegacion.circulo(oso.position.x, oso.position.z, .84);
