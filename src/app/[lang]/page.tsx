@@ -792,7 +792,7 @@ export default function Home() {
     });
 
     let registro: CartaRecord = {
-      nombre: nombre.trim(), ciudad: ciudad.trim(), carta: carta.trim(), sello,
+      nombre: nombre.trim(), ciudad: ciudad.trim(), pais: codigo || undefined, carta: carta.trim(), sello,
       respuesta: "", fecha: new Date().toISOString(), id: String(marcaDeTiempo()),
     };
     let abiertaAhora = false;

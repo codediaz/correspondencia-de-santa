@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
 
   // 4. Honeypot: si un bot rellenó el campo oculto, simulamos éxito sin llamar a Gemini ni guardar nada
   if (sitio_web) {
-    const respuestaSimulada = generarRespuesta({ nombre, ciudad, carta }, locale);
+    const respuestaSimulada = generarRespuesta({ nombre, ciudad, carta, pais }, locale);
     const registroSimulado: CartaRecord = {
       sello,
       id: crypto.randomUUID(),
@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
       }
     }
     if (request.signal.aborted) return;
-    const atendida = disponible && conGemini ? await atenderCarta({ nombre, ciudad, carta }, locale, request.signal) : null;
+    const atendida = disponible && conGemini ? await atenderCarta({ nombre, ciudad, carta, pais }, locale, request.signal) : null;
     if (request.signal.aborted) return;
     if (atendida) {
       Object.assign(registro, atendida);

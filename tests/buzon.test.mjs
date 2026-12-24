@@ -126,17 +126,41 @@ test("sin voz, Firestore guarda la carta sin exigir bucket", async t => {
   assert.equal((await voz(req({ id: postal.id }))).status, 404);
 });
 
-test("respuestas de Santa de 300 caracteres como máximo", () => {
-  const { recortarRespuesta } = load("../src/lib/gemini.ts");
+test("respuestas de Santa de 350 a 400 caracteres, con jerga del país", async t => {
+  const { atenderCarta, MAX_RESPUESTA, recortarRespuesta } = load("../src/lib/gemini.ts");
   const { generarRespuesta } = load("../src/lib/santa.ts");
+  const { jergaDe } = load("../src/lib/jerga.ts");
+  const { impublicable } = load("../src/lib/seguridad.ts");
+  const { paises } = load("../src/lib/origen.ts");
   assert.equal(recortarRespuesta(" Hola, Ana. "), "Hola, Ana.");
   const larga = recortarRespuesta("Una frase amable para Ana. ".repeat(20));
-  assert.ok(larga.length <= 300 && larga.endsWith("Ana."));
-  assert.ok(recortarRespuesta("palabra ".repeat(60)).length <= 300);
-  for (const locale of ["es", "en-US"]) for (let i = 0; i < 4; i++) {
-    const texto = generarRespuesta({ nombre: "N".repeat(20), ciudad: "C".repeat(30), carta: "x".repeat(5 + i) }, locale);
-    assert.ok(texto.length <= 300, `${locale} ${i}: ${texto.length}`);
+  assert.ok(larga.length <= MAX_RESPUESTA && larga.endsWith("Ana."));
+  assert.ok(recortarRespuesta("palabra ".repeat(80)).length <= MAX_RESPUESTA);
+  for (const locale of ["es", "en-US"]) for (const pais of [undefined, ...Object.keys(paises)]) for (let i = 0; i < 4; i++) {
+    for (const [nombre, ciudad] of [["Ana", "Lima"], ["Sebastián", "Guayaquil"]]) {
+      const texto = generarRespuesta({ nombre, ciudad, pais, carta: "x".repeat(5 + i) }, locale);
+      assert.ok(texto.length >= 350 && texto.length <= 400, `${locale} ${pais} ${i} ${nombre}: ${texto.length}`);
+      assert.ok(!impublicable(texto), `${locale} ${pais}: ${texto}`);
+    }
+    assert.ok(!impublicable(...jergaDe(pais, locale)), `${locale} ${pais}`);
+    assert.ok(generarRespuesta({ nombre: "N".repeat(40), ciudad: "C".repeat(30), pais, carta: "x".repeat(i) }, locale).length <= 470);
   }
+  assert.match(generarRespuesta({ nombre: "Ana", ciudad: "Quito", pais: "EC", carta: "Hola" }), /¡Qué bacán!/);
+  // Gemini recibe el nombre del país y ejemplos; sin país, ninguno de los dos.
+  const previo = process.env.GEMINI_API_KEY;
+  t.after(() => { if (previo === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previo; });
+  process.env.GEMINI_API_KEY = "prueba";
+  let datos;
+  t.mock.method(globalThis, "fetch", async (_, { body }) => {
+    datos = JSON.parse(JSON.parse(body).contents[0].parts[0].text);
+    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ tipo: "carta", carta: "Quiero paz.", ciudad: "Quito", respuesta: "Hola, Ana." }) }] }, finishReason: "STOP" }] });
+  });
+  const pedir = pais => atenderCarta({ nombre: "Ana", ciudad: "Quito", carta: "Quiero paz.", pais });
+  assert.equal((await pedir("EC")).respuesta, "Hola, Ana.");
+  assert.equal(datos.pais, "Ecuador");
+  assert.ok(datos.jerga.includes("¡Qué bacán!"));
+  await pedir();
+  assert.ok(!("pais" in datos) && !("jerga" in datos));
 });
 
 test("Santa saluda según el nombre y no usa formas dobles", () => {

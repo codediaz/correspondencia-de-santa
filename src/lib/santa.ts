@@ -1,3 +1,4 @@
+import { expresionDe } from "./jerga";
 import type { Locale } from "./locale";
 
 export const sellosNavidenos = ["Muñeco de nieve", "Duende navideño", "Rodolfo"] as const;
@@ -51,70 +52,76 @@ export function respuestaDatosPersonales(locale: Locale = "es") {
     : "¡Gracias por escribirme! Tu carta lleva un teléfono, un correo o una dirección, y este buzón lo puede leer cualquiera. La dejé a un lado para cuidarte. ¿Me la escribes de nuevo sin esos datos?\n\nCon cariño,\nSanta Claus";
 }
 
-type PlantillaSanta = (input: CartaInput) => string;
+type PlantillaSanta = (input: CartaInput & { expresion: string }) => string;
 
+// Con un nombre y una ciudad corrientes, cada plantilla queda entre 350 y 400 caracteres.
 const PLANTILLAS_SANTA: PlantillaSanta[] = [
-  ({ nombre, ciudad }) =>
-    `¡Jo, jo, jo! ${saludar(nombre)} de ${ciudad}:\n\n` +
-    `Muchas gracias por enviarme tu carta hasta el Polo Norte. Acabo de leerla junto a la chimenea.\n\n` +
-    `Rodolfo ya está preparando su nariz brillante. Sigue compartiendo alegría esta Navidad.\n\n` +
+  ({ nombre, ciudad, expresion }) =>
+    `${saludar(nombre)}:\n\n` +
+    `${expresion} Tu carta llegó desde ${ciudad} hasta el Polo Norte y acabo de leerla junto a la chimenea, con una taza de chocolate caliente. Los elfos se asomaron para escucharla y terminaron aplaudiendo.\n\n` +
+    `Rodolfo ya está puliendo su nariz brillante. Sigue compartiendo tu alegría con quienes más quieres, que esa es la verdadera magia.\n\n` +
     `Con todo mi cariño,\nSanta Claus`,
 
-  ({ nombre, ciudad }) =>
-    `¡Hola, ${nombre}! Qué alegría recibir noticias tuyas desde ${ciudad}.\n\n` +
-    `Tu carta llegó volando a nuestro buzón mágico y nos sacó una gran sonrisa a mí y a los elfos.\n\n` +
-    `Ya anoté tu casa en la ruta del trineo. ¡Feliz Navidad!\n\n` +
+  ({ nombre, ciudad, expresion }) =>
+    `¡Hola, ${nombre}!\n\n` +
+    `${expresion} Hoy sonó la campanita del buzón mágico y era tu carta, recién llegada de ${ciudad}. La leí en voz alta en el taller y nos sacó una gran sonrisa a mí y a todos los elfos.\n\n` +
+    `Ya marqué tu ciudad en el gran mapa del trineo. Esta Navidad regala muchos abrazos, de esos que calientan mucho más que mi abrigo rojo.\n\n` +
     `Un abrazo gigante,\nSanta Claus`,
 
-  ({ nombre, ciudad }) =>
-    `${saludar(nombre)} de ${ciudad}:\n\n` +
-    `¡Gracias por escribirme! Aquí en el Polo Norte los elfos celebraron tu carta con chocolate caliente.\n\n` +
-    `Nunca dejes de creer en la magia de estas fiestas.\n\n` +
+  ({ nombre, ciudad, expresion }) =>
+    `${saludar(nombre)}:\n\n` +
+    `${expresion} ¡Gracias por escribirme desde ${ciudad}! Afuera nevaba mucho cuando llegó tu carta, y en el taller hicimos una pausa para leerla juntos. Hasta los renos levantaron las orejas para no perderse nada.\n\n` +
+    `Nunca dejes de creer en la magia de estas fiestas: vive en cada gesto amable que tienes con los demás.\n\n` +
     `Con afecto navideño,\nSanta Claus`,
 
-  ({ nombre, ciudad }) =>
-    `¡Jo, jo, jo! Saludos desde el Polo Norte, ${nombre}:\n\n` +
-    `Recibí tu hermosa carta desde ${ciudad}. Cada mensaje como el tuyo llena de energía el taller.\n\n` +
-    `Rodolfo y yo ya estamos preparando el trineo.\n\n` +
+  ({ nombre, ciudad, expresion }) =>
+    `¡Jo, jo, jo! Saludos, ${nombre}:\n\n` +
+    `${expresion} Recibí tu hermosa carta desde ${ciudad} y la guardé en mi cajón favorito, el de las que me alegran el día. Mensajes como el tuyo llenan de energía y de risas a todo el taller.\n\n` +
+    `Rodolfo y yo estamos dejando listo el trineo. Mira al cielo en Nochebuena y piensa muy fuerte en tu deseo más bonito.\n\n` +
     `¡Feliz Navidad!\nSanta Claus`,
 ];
 
-/**
- * Genera la respuesta de Santa a partir de los datos de la carta.
- * Diseñada para poder reemplazarse fácilmente por una llamada a un modelo de IA.
- */
 const englishReplies: PlantillaSanta[] = [
-  ({ nombre, ciudad }) => `Dear ${nombre},
+  ({ nombre, ciudad, expresion }) => `Dear ${nombre},
 
-Your letter made it all the way from ${ciudad}! I read it by the fire while the elves wrapped presents. Rudolph poked his shiny nose over my shoulder to peek.
+${expresion} Your letter made it all the way from ${ciudad} to the North Pole! I read it by the fire with a mug of hot cocoa while the elves wrapped the last presents. Rudolph poked his shiny nose over my shoulder to peek.
+
+Keep sharing your joy with the people you love most. That is where the real magic of Christmas lives.
 
 Merry Christmas!
 Santa Claus`,
-  ({ nombre, ciudad }) => `Ho, ho, ho, ${nombre}!
+  ({ nombre, ciudad, expresion }) => `Ho, ho, ho, ${nombre}!
 
-Guess what landed in my mailbox today? A letter from you! The elves and I are sending a big Christmas hug all the way to ${ciudad}.
+${expresion} Guess what landed in my magic mailbox today? A letter from you! I read it out loud in the workshop, and all the elves clapped until their hats fell off.
+
+We are sending a great big Christmas hug all the way to ${ciudad}. Pass it on to someone who needs one, because hugs always grow bigger when you share them.
 
 Your friend,
 Santa Claus`,
-  ({ nombre, ciudad }) => `Dear ${nombre},
+  ({ nombre, ciudad, expresion }) => `Dear ${nombre},
 
-Snow was falling on my workshop when your letter from ${ciudad} arrived. We took a little cocoa break to read it. Thank you for thinking of us!
+${expresion} Snow was falling on my workshop when your letter from ${ciudad} arrived. We took a cozy little cocoa break to read it, and even the reindeer perked up their ears to listen in. Thank you for thinking of us!
 
-With love from the North Pole,
+Never stop believing in the magic of this season. It shines in every kind thing you do, even the smallest ones.
+
+With love,
 Santa Claus`,
-  ({ nombre, ciudad }) => `Hello, ${nombre}!
+  ({ nombre, ciudad, expresion }) => `Hello, ${nombre}!
 
-Thank you for writing from ${ciudad}. An elf just rang the sleigh bells outside my window. Time to check the sleigh with Rudolph! I hope your Christmas is full of happy surprises.
+${expresion} Thank you for writing to me from ${ciudad}. I put your letter in my favorite drawer, the one for the letters that brighten my whole day.
+
+An elf just rang the sleigh bells outside my window, so it is time to check the sleigh with Rudolph. Look up at the sky on Christmas Eve and think of your very happiest wish.
 
 With love,
 Santa Claus`,
 ];
 
-export function generarRespuesta({ nombre, ciudad, carta }: CartaInput, locale: Locale = "es"): string {
+/** Respuesta de Santa sin IA, a partir de los datos de la carta y con una expresión del país. */
+export function generarRespuesta({ nombre, ciudad, carta, pais }: CartaInput & { pais?: string }, locale: Locale = "es"): string {
   const replies = locale === "en-US" ? englishReplies : PLANTILLAS_SANTA;
   const indice =
     (nombre.length + ciudad.length + carta.length) % replies.length;
-  return replies[indice]({ nombre, ciudad, carta });
+  return replies[indice]({ nombre, ciudad, carta, expresion: expresionDe(pais, locale) });
 }
 
 /** Mensaje de cariño cuando una carta no se guarda y no hay respuesta de la IA. */
