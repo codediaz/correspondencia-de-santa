@@ -1,7 +1,7 @@
 import * as T from "three";
 
-export function crearRenderVoxel(alpha = false) {
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha, powerPreference: "high-performance" });
+export function crearRenderVoxel(alpha = false, logarithmicDepthBuffer = false) {
+  const renderer = new T.WebGLRenderer({ antialias: true, logarithmicDepthBuffer, alpha, powerPreference: "high-performance" });
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   return renderer;

@@ -1,3 +1,4 @@
+import { NavegacionAldea } from "@/lib/navegacion-aldea";
 import { crearBlacky } from "./blacky";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { rostroTaller } from "./rostro-taller";
@@ -49,7 +50,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     dibujar(locale);
     rotulos.push(idioma => { dibujar(idioma); textura.needsUpdate = true; });
   }
-  const renderer = crearRenderVoxel();
+  const renderer = crearRenderVoxel(false, true);
   const escena = new T.Scene();
   const fondo = new T.Color(), niebla = new T.Fog(0, 38, 115);
   escena.background = fondo;
@@ -109,6 +110,23 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return pieza;
   }
 
+  const materialesCapas = new Map<T.Material, ReturnType<typeof bloque>["material"]>();
+  function bloqueCapa(...args: Parameters<typeof bloque>) {
+    const pieza = bloque(...args);
+    let material = materialesCapas.get(pieza.material);
+    if (!material) {
+      material = pieza.material.clone();
+      material.polygonOffset = true;
+      material.polygonOffsetFactor = -1;
+      material.polygonOffsetUnits = -1;
+      materialesCapas.set(pieza.material, material);
+      extras.push(material);
+    }
+    pieza.material = material;
+    pieza.receiveShadow = false;
+    return pieza;
+  }
+
   function bloqueMovil(...args: Parameters<typeof bloque>) {
     const pieza = bloque(...args);
     fijas.delete(pieza);
@@ -124,7 +142,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       if (!padre || pieza.children.length) continue;
       const material = pieza.material;
       const farol = brillantes.has(material);
-      const clave = [pieza.geometry.id, material.type, material.map?.id, pieza.castShadow, farol].join("/");
+      const clave = [pieza.geometry.id, material.type, material.map?.id, pieza.castShadow, farol, material.polygonOffset].join("/");
       let lotes = grupos.get(padre);
       if (!lotes) grupos.set(padre, lotes = new Map());
       const piezas = lotes.get(clave);
@@ -168,6 +186,29 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return pieza;
   }
 
+  const navegacion = new NavegacionAldea();
+  const limites = new T.Box3();
+  const puntoHuella = new T.Vector3();
+  function huella(obj: T.Object3D, x: number, z: number, ancho: number, fondo: number, zona?: string) {
+    obj.updateWorldMatrix(true, false);
+    limites.makeEmpty();
+    for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
+      limites.expandByPoint(puntoHuella.set(x + dx * ancho / 2, 0, z + dz * fondo / 2).applyMatrix4(obj.matrixWorld));
+    }
+    navegacion.caja({ minX: limites.min.x, maxX: limites.max.x, minZ: limites.min.z, maxZ: limites.max.z }, zona);
+  }
+  function barrera(obj: T.Object3D, x: number, z: number, ancho: number, largo: number) {
+    const n = Math.ceil(largo / .55);
+    for (let i = 0; i < n; i++) huella(obj, x, z + (i + .5) * largo / n, ancho, largo / n);
+  }
+  function volumen(obj: T.Object3D) {
+    obj.updateWorldMatrix(true, true);
+    limites.setFromObject(obj);
+    if (!limites.isEmpty()) navegacion.caja({
+      minX: limites.min.x, maxX: limites.max.x, minZ: limites.min.z, maxZ: limites.max.z,
+    });
+  }
+
   const sala = grupo(escena, 0, 0, 0);
   bloque(sala, 0, -.17, 2.75, 16, .28, 15.5, "#49302c");
   bloque(sala, 0, 6.13, 2.75, 16, .26, 15.5, "#674031");
@@ -191,7 +232,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const x = -7.6 + i * .8;
     bloque(sala, x, -.055, 2.75, .78, .1, 15.5, ["#955b43", "#844b36", "#a16849"][i % 3], false, "madera");
     for (let j = 0; j < 4; j++) {
-      bloque(sala, x, -.002, -4 + j * 3.4 + i % 3 * .6, .77, .013, .025, "#644034");
+      bloqueCapa(sala, x, .001, -4 + j * 3.4 + i % 3 * .6, .77, .013, .025, "#644034");
     }
   }
 
@@ -211,6 +252,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
   for (const y of [1.15, 5.77]) bloque(sala, 0, y, -4.43, 16, .15, .27, "#be8254");
 
+  huella(sala, 0, -4.67, 16, .65);
+  for (const x of [-7.9, 7.9]) huella(sala, x, 2.75, .45, 15.5);
+  // El frente del diorama queda abierto a la vista. El tránsito usa el hueco del porche.
+  huella(sala, -4.525, 10.45, 6.95, .15);
+  huella(sala, 5.725, 10.45, 4.55, .15);
   const ventana = grupo(sala, 0, 3.36, -4.55);
   for (const x of [-2.15, 0, 2.15]) bloque(ventana, x, 0, 0, .13, 2.87, .22, "#d0965d");
   for (const y of [-1.36, .12, 1.36]) bloque(ventana, 0, y, 0, 4.44, .15, .24, "#d0965d");
@@ -287,6 +333,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const caja = grupo(sala, x, 0, z);
     caja.userData.point = 5;
     caja.rotation.y = x * .13;
+    huella(caja, 0, 0, lado * 1.08, lado * 1.08);
     bloque(caja, 0, lado * .39, 0, lado, lado * .78, lado, color);
     bloque(caja, 0, lado * .73, 0, lado * 1.06, lado * .17, lado * 1.06, color);
     bloque(caja, 0, lado * .81, 0, lado * .18, .035, lado * 1.07, cinta);
@@ -304,17 +351,18 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   regalo(6.18, -2.16, .52, "#814459", oro);
   regalo(7.0, -.35, .6, verde, crema);
 
-  bloque(sala, .03, .009, 1.05, 7.7, .024, 3.33, "#743440");
-  bloque(sala, .03, .025, 1.05, 7.45, .014, 3.06, "#c98b57");
-  bloque(sala, .03, .034, 1.05, 7.24, .014, 2.87, "#97454b", false, "alfombra");
+  bloqueCapa(sala, .03, .011, 1.05, 7.7, .024, 3.33, "#743440");
+  bloqueCapa(sala, .03, .031, 1.05, 7.45, .014, 3.06, "#c98b57");
+  bloqueCapa(sala, .03, .046, 1.05, 7.24, .014, 2.87, "#97454b", false, "alfombra");
   for (let i = 0; i < 15; i++) {
     for (const z of [-.24, 2.33]) {
-      bloque(sala, -3.34 + i * .48, .046, z, .16, .012, .14, "#cf9161").rotation.y = Math.PI / 4;
+      bloqueCapa(sala, -3.34 + i * .48, .06, z, .16, .012, .14, "#cf9161").rotation.y = Math.PI / 4;
     }
   }
 
   function escritorio(x: number, z: number, ancho: number, alto: number, fondo: number, suelo = 0) {
     const mesa = grupo(sala, x, 0, z);
+    huella(mesa, 0, 0, ancho, fondo);
     for (const dx of [-1, 1]) {
       for (const dz of [-1, 1]) {
         bloque(mesa, dx * (ancho / 2 - .15), (alto + suelo) / 2, dz * (fondo / 2 - .14), .2, alto - suelo, .2, madera);
@@ -485,8 +533,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const nevado = "#f7f7ef", bronce = "#2b2a2e";
   const fuera = grupo(escena, 0, -.18, 0);
 
-  function cajaRegalo(padre: T.Object3D, x: number, y: number, z: number, lado: number, color: string, cinta: string) {
+  function cajaRegalo(padre: T.Object3D, x: number, y: number, z: number, lado: number, color: string, cinta: string, fijo = false) {
     const c = grupo(padre, x, y, z);
+    if (fijo) huella(c, 0, 0, lado * 1.04, lado * 1.06);
     bloque(c, 0, lado / 2, 0, lado, lado, lado, color);
     bloque(c, 0, lado / 2, 0, lado * 1.04, lado * .16, lado * 1.04, cinta);
     bloque(c, 0, lado / 2, 0, lado * .16, lado * 1.04, lado * 1.06, cinta);
@@ -523,11 +572,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
 
   // Camino de losas nevadas: entrada del taller → escritorio del mensajero, y ramal al trineo
   function losa(x: number, z: number, i: number) {
-    const g = grupo(fuera, x, .03, z);
+    const g = grupo(fuera, x, .031 + (i % 4) * .011, z);
     g.rotation.y = Math.sin(i * 2.3) * .5;
     const ancho = .8 + (i * 7 % 3) * .12, fondo = .6 + (i * 5 % 3) * .1;
-    bloque(g, 0, 0, 0, ancho, .1, fondo, i % 3 ? "#8d8a91" : "#a09ba3");
-    bloque(g, (i % 2 ? .12 : -.1), .06, (i % 3 - 1) * .08, ancho * .55, .05, fondo * .5, "#f4f7fb");
+    bloqueCapa(g, 0, 0, 0, ancho, .1, fondo, i % 3 ? "#8d8a91" : "#a09ba3");
+    bloqueCapa(g, (i % 2 ? .12 : -.1), .068, (i % 3 - 1) * .08, ancho * .55, .05, fondo * .5, "#f4f7fb");
   }
   let nLosa = 0;
 
@@ -565,6 +614,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(r, 0, 1, 0, .75, .66, 1.2, pelo);
     bloque(r, 0, .75, .02, .6, .16, .95, claro);
     bloque(r, 0, 1.2, -.66, .2, .3, .14, nevado);
+    huella(r, 0, .16, .93, 1.9);
     const cuello = grupo(r, 0, 1.25, .5);
     bloque(cuello, 0, .2, .1, .38, .55, .38, pelo);
     const cabeza = grupo(cuello, 0, .5, .25);
@@ -605,6 +655,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   for (const dz of [-.8, .8]) bloque(caravana, 5.6, 1.05, 21 + dz, 1.9, .05, .05, bronce);
 
   // Trineo
+  huella(caravana, 7.65, 21.03, 2.55, 1.78);
   const trineo = grupo(caravana, 9.5, 0, 21);
   trineo.rotation.y = -Math.PI / 2 + .06;
   for (const lado of [-1, 1]) {
@@ -628,8 +679,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   cajaRegalo(trineo, -.3, .57, 1.0, .36, verde, oro);
   cajaRegalo(trineo, 0, .57, -.35, .4, "#a74e42", crema);
   cajaRegalo(trineo, .22, 1.5, -.05, .34, rojo, oro);
-  cajaRegalo(caravana, 11.6, 0, 22.2, .5, "#477765", oro);
-  cajaRegalo(caravana, 8.7, 0, 22.9, .6, "#345874", crema);
+  cajaRegalo(caravana, 11.6, 0, 22.2, .5, "#477765", oro, true);
+  cajaRegalo(caravana, 8.7, 0, 22.9, .6, "#345874", crema, true);
+  volumen(trineo);
   // Pilas de regalos a la derecha del trineo: allí los dejan los duendes que vienen del establo y de la casita.
   for (const [x, z, giro] of [[15, 8.4, .3], [15.9, 8.9, -.4]]) {
     const pila = grupo(fuera, x, 0, z);
@@ -679,11 +731,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(saco, 0, .3, .26, .3, .3, .02, "#d9c29a");
     bloque(saco, .1, .78, .05, .26, .18, .03, "#fff3d6").rotation.z = .3;
     bloque(saco, -.08, .76, -.06, .24, .16, .03, "#f6e6c4").rotation.z = -.25;
+    volumen(saco);
   }
 
   // Dos faroles delgados a los lados exteriores de la entrada, con luz puntual cálida
   const lucesFarol: T.PointLight[] = [];
   function farol(x: number, z: number) {
+    navegacion.circulo(x, z, .19);
     const g = grupo(fuera, x, 0, z);
     bloque(g, 0, .08, 0, .26, .16, .26, bronce);
     bloque(g, 0, 1.4, 0, .07, 2.8, .07, bronce);
@@ -697,7 +751,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     g.add(luzF);
     lucesFarol.push(luzF);
   }
-  for (const x of [-8.6, 8.6]) farol(x, 11.2);
+  const farolesEntrada = [[-8.6, 11.2], [9.35, 13.2]] as const;
+  for (const [x, z] of farolesEntrada) farol(x, z);
 
   extras.push(...extrasSuelo);
 
@@ -723,17 +778,19 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     m.scale.setScalar(radio * 2);
     escena.add(m);
   }
-  charcoLuz(-8.6, 11.2, 3.2); charcoLuz(8.6, 11.2, 3.2);
+  for (const [x, z] of farolesEntrada) charcoLuz(x, z, 3.2);
 
   // ---- Estanque congelado con pingüinos (izquierda, junto al bosque) ----
   const estanque = grupo(fuera, -8.95, 0, 15.1);
   for (let i = 0; i < 9; i++) {
     const w = 4.2 - Math.abs(i - 4) ** 1.6 * .3;
-    bloque(estanque, 0, .02, (i - 4) * .36, w, .05, .38, i % 2 ? "#b9dcf2" : "#c6e5f7");
+    huella(estanque, 0, (i - 4) * .36, w, .36, "hielo");
+    bloqueCapa(estanque, 0, .023, (i - 4) * .36, w, .05, .36, i % 2 ? "#b9dcf2" : "#c6e5f7");
   }
-  for (let i = 0; i < 6; i++) bloque(estanque, -1.2 + i * .5, .05, -.6 + (i % 3) * .45, .5, .01, .04, "#e9f6ff").rotation.y = .4 + i * .3;
+  for (let i = 0; i < 6; i++) bloqueCapa(estanque, -1.2 + i * .5, .059 + (i % 2) * .011, -.6 + (i % 3) * .45, .5, .01, .04, "#e9f6ff").rotation.y = .4 + i * .3;
   for (let i = 0; i < 20; i++) {
     const a = i / 20 * Math.PI * 2;
+    navegacion.circulo(estanque.position.x + Math.cos(a) * 2.25, estanque.position.z + Math.sin(a) * 1.75, .36);
     bloque(estanque, Math.cos(a) * 2.25, .08, Math.sin(a) * 1.75, .55, .16 + (i % 3) * .04, .42, "#f4f9ff").rotation.y = -a;
   }
   const pinguinos = [0, 1].map((k) => {
@@ -819,15 +876,19 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   });
 
   // ---- Duendes que van y vienen cargando cajas ----
-  const andantes: { d: ReturnType<typeof personaje>; caja: T.Object3D; desde: T.Vector3; hasta: T.Vector3; periodo: number; fase: number }[] = [];
-  function duendeAndante(desde: T.Vector3, hasta: T.Vector3, traje: string, periodo: number, fase: number) {
+  const andantes: { d: ReturnType<typeof personaje>; caja: T.Object3D; ruta: T.CurvePath<T.Vector3>; periodo: number; fase: number }[] = [];
+  function duendeAndante(desde: T.Vector3, hasta: T.Vector3, traje: string, periodo: number, fase: number, paradas: T.Vector3[] = []) {
     const d = personaje(desde.x, desde.z, false, traje);
     d.raiz.scale.setScalar(.72);
     const caja = cajaRegalo(d.cuerpo, 0, 1.12, .42, .5, [rojo, "#345874", verde][andantes.length % 3], oro);
-    andantes.push({ d, caja, desde, hasta, periodo, fase });
+    const ruta = new T.CurvePath<T.Vector3>();
+    const puntos = [desde, ...paradas, hasta];
+    for (let i = 1; i < puntos.length; i++) ruta.add(new T.LineCurve3(puntos[i - 1], puntos[i]));
+    andantes.push({ d, caja, ruta, periodo, fase });
+    return d;
   }
   // Desde la puerta de la casita hasta las pilas de regalos junto al trineo (sin atravesar nada).
-  duendeAndante(new T.Vector3(15.5, .05, 4.5), new T.Vector3(15.8, .05, 7.6), "#2f7a5a", 10, 0);
+  duendeAndante(new T.Vector3(15.1, .05, 5.25), new T.Vector3(15.8, .05, 7.6), "#2f7a5a", 10, 0);
 
   // Vaho de los renos
   const matVaho = traslucido("#f2f6ff", .3);
@@ -863,7 +924,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       for (const lado of [-1, 1]) {
         const x = lado * (ancho / 2 - (k + .5) * px), y = base + (k + .5) * py;
         bloque(padre, x, y, 0, px, py, fondo, k % 2 ? teja : "#3f2716");
-        bloque(padre, x, y + py / 2 + .07, 0, px + .006, .14 + (k % 3) * .04, fondo + .1, k % 2 ? "#f4f9ff" : "#eaf2fb");
+        bloqueCapa(padre, x, y + py / 2 + .07, 0, px - .012, .14 + (k % 3) * .04, fondo + .1, k % 2 ? "#f4f9ff" : "#eaf2fb");
       }
       for (const z of [fondo / 2 - .12, -fondo / 2 + .12]) {
         bloque(padre, 0, base + (k + .5) * py, z, 2 * (ancho / 2 - (k + 1) * px) + .02, py, .12, "#6b4530");
@@ -888,6 +949,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       bloque(cercas, x, .35, z, .14, .7, .14, "#6b4530");
       bloque(cercas, x, .74, z, .19, .08, .19, "#f4f9ff");
     }
+    for (let k = 0; k <= Math.ceil(largo / .25); k++) {
+      const t = k / Math.ceil(largo / .25);
+      navegacion.circulo(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, .14);
+    }
     for (const y of [.3, .58]) bloque(cercas, (x0 + x1) / 2, y, (z0 + z1) / 2, .07, .09, largo, "#7a5035").rotation.y = ang;
     bloque(cercas, (x0 + x1) / 2, .65, (z0 + z1) / 2, .1, .04, largo, "#f4f9ff").rotation.y = ang;
     claros.push([(x0 + x1) / 2, (z0 + z1) / 2, largo / 2 + .8]);
@@ -900,6 +965,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     edificiosFijos.push(g);
     g.rotation.y = Math.atan2(7 - x, 36 - z);
     g.scale.setScalar(escala);
+    huella(g, 0, .03, 3.28, 2.75);
     bloque(g, 0, 1.1, 0, 3.2, 2.2, 2.6, pared);
     for (let i = 0; i < 5; i++) bloque(g, 0, .22 + i * .44, 1.31, 3.22, .04, .02, "#4a2e1b");
     techoDosAguas(g, 3.8, 3.2, 2.2, 1.6, 6, "#4a2e1b");
@@ -920,7 +986,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // B y D se retiran hacia el fondo para dejar sitio a la estación del Expreso Polar.
   const puertaB = cabana(-16.5, -12.5, "#7a4b33", .95);
   const puertaD = cabana(-12.5, -20, "#93603f", 1.1);
-  cabana(18.5, -6, "#7a4b33", 1);
+  cabana(21.2, -8.1, "#7a4b33", 1);
 
   // ==== Estación del Expreso Polar (izquierda, entre la torre del reloj y la cabaña A) ====
   // La vía cruza en diagonal desde el lateral izquierdo hasta el bosque del fondo.
@@ -931,6 +997,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const VIA_DESDE = -50, VIA_HASTA = 92;
   const via = grupo(fuera, centroVia.x, 0, centroVia.z);
   via.rotation.y = anguloVia;
+  barrera(via, 0, VIA_DESDE, 2.85, VIA_HASTA - VIA_DESDE);
   {
     const largo = VIA_HASTA - VIA_DESDE, medio = (VIA_HASTA + VIA_DESDE) / 2;
     bloque(via, 0, .01, medio, 2, .06, largo, "#9a97a0");
@@ -958,8 +1025,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const ANDEN_Z0 = -6, ANDEN_Z1 = 7.5;
   {
     const largo = ANDEN_Z1 - ANDEN_Z0, medio = (ANDEN_Z0 + ANDEN_Z1) / 2;
+    for (let z = ANDEN_Z0 - .6; z < ANDEN_Z1 + .6; z += .5) huella(estacion, 0, z + .25, 3.05, .5, "anden");
+    for (const x of [-1.2, 1.2]) for (const z of [6.6, 2, -2.6]) huella(estacion, x, z, .3, .3);
     bloque(estacion, 0, .28, medio, 3, .5, largo, "#8a5638");
-    for (let z = ANDEN_Z0 + .4; z < ANDEN_Z1; z += .8) bloque(estacion, 0, .535, z, 3.02, .02, .05, "#6b3f2a");
+    for (let z = ANDEN_Z0 + .4; z < ANDEN_Z1; z += .8) bloqueCapa(estacion, 0, .535, z, 3.02, .02, .05, "#6b3f2a");
     bloque(estacion, 1.46, .545, medio, .08, .03, largo, oro);
     bloque(estacion, -1.42, .57, medio, .16, .07, largo, "#f4f9ff");
     for (const z of [ANDEN_Z0 - .3, ANDEN_Z1 + .3]) bloque(estacion, 0, .12, z, 2.6, .24, .6, "#7a4b33");
@@ -1019,6 +1088,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(banco, -.22, .6, 0, .07, .5, 1.5, "#93583c");
     for (const dz of [-.6, .6]) bloque(banco, 0, .14, dz, .4, .28, .08, "#2b2a2e");
     bloque(banco, -.05, .37, 0, .5, .03, 1.55, "#f4f9ff");
+    volumen(banco);
   }
   {
     const pila = grupo(estacion, -.4, .55, 4.4);
@@ -1029,10 +1099,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     cajaRegalo(pila, .05, .8, 0, .42, rojo, oro);
     cajaRegalo(pila, .1, 0, .7, .5, verde, "#f4f9ff");
     cajaRegalo(pila, -.25, 0, -.65, .38, "#e2343f", oro);
+    volumen(pila);
   }
   // Duende jefe de estación con un farol encendido
   const jefeEstacion = personaje(0, 0, false, "#2c4a7a");
-  jefeEstacion.raiz.position.copy(aMundo(estacion, 4.15, 0, 4.2));
+  jefeEstacion.raiz.position.copy(aMundo(estacion, 4.45, 0, 4.2));
   jefeEstacion.raiz.rotation.y = Math.atan2(normalVia.x, normalVia.z);
   jefeEstacion.raiz.scale.setScalar(.78);
   jefeEstacion.raiz.userData.toque = "tren";
@@ -1197,7 +1268,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // ==== Personajes, fauna y señalización nuevos ====
   // Sra. Claus al costado izquierdo del puesto de chocolate, de cuerpo entero, ofreciendo una bandeja
   const sraClaus = grupo(fuera, 0, 0, 0);
-  sraClaus.position.copy(aMundo(caseta, -.6, 0, 1.25));
+  sraClaus.position.copy(aMundo(caseta, -1.4, 0, 1.75));
   sraClaus.position.y = 0;
   sraClaus.rotation.y = -.5;
   sraClaus.userData.toque = "chocolate";
@@ -1262,9 +1333,6 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return { g, humo };
   }
   const tazaClaus = tazaChocolate(brazosClaus[1], 0, -.56, .1);
-  const casaClaus = sraClaus.position.clone();
-  // Junto al porche, a la derecha de los escalones, frente a donde descansa Santa
-  const visitaClaus = new T.Vector3(3.95, 0, 11.05);
   // Galletas de jengibre en el mostrador y tazas humeantes
   for (const [x, giro] of [[-.05, .2], [.62, -.25]] as const) {
     const galleta = grupo(caseta, x, 1.18, .4);
@@ -1450,7 +1518,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(m, 0, 2, 0, .42, .08, .42, "#2b2a2e");
     bloque(m, 0, 2.18, 0, .3, .3, .3, "#2b2a2e");
   }
-  for (const [x, z] of [[-13.6, 14.6], [-7, 13.3], [-12.4, 15.6]]) bloque(fuera, x, .12, z, .5, .24, .5, "#f4f9ff");
+  navegacion.circulo(-11.8, 16.5, .63);
+  for (const [x, z] of [[-13.6, 14.6], [-7, 13.3], [-12.4, 15.6]]) {
+    huella(fuera, x, z, .5, .5);
+    bloque(fuera, x, .12, z, .5, .24, .5, "#f4f9ff");
+  }
   const bolaNieve = bloqueMovil(escena, 0, -10, 0, .2, .2, .2, "#ffffff");
   const desdeBola = new T.Vector3(), hastaBola = new T.Vector3();
   claros.push([-12.4, 15, 2.6]);
@@ -1478,6 +1550,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(saco, 0, .95, 0, .65, .14, .6, "#9b1b24");
   bloque(saco, 0, 1.03, 0, .5, .08, .5, oro);
   bloque(saco, 0, .95, 0, .72, .06, .66, crema);
+  volumen(saco);
   function juguetecito(tipo: number) {
     const g = grupo(cinta, 0, .9, 0);
     if (tipo === 0) cajaRegalo(g, 0, 0, 0, .34, rojo, oro);
@@ -1625,6 +1698,281 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   { const luz = aMundo(torre, 0, 0, 2.2); charcoLuz(luz.x, luz.z, 2.2); }
   claros.push([-13.5, 12.5, 2.8]);
 
+  // Chocolatería del Polo, en el claro al este del establo.
+  const fabrica = grupo(fuera, 18.75, 0, -3.6);
+  fabrica.rotation.y = -.25;
+  claros.push([18.75, -3.6, 3.7]);
+  const cacao = "#542d26", jengibre = "#a45c39", glaseado = "#fff0d2", caramelo = "#b62f46";
+  bloque(fabrica, 0, .15, 0, 5.4, .3, 4.05, cacao);
+  bloque(fabrica, 0, 1.76, 0, 5, 2.94, 3.7, jengibre);
+  for (let i = 0; i < 8; i++) {
+    const ancho = 5.6 - i * .65;
+    const y = 3.23 + i * .24;
+    bloque(fabrica, 0, y + .105, 0, ancho, .21, 4.18, i % 2 ? cacao : "#693932");
+    bloqueCapa(fabrica, 0, y + .226, 0, ancho + .08, .07, 4.28, nevado);
+  }
+  for (const x of [-2.35, 2.35]) {
+    for (let i = 0; i < 10; i++) {
+      bloque(fabrica, x, .145 + i * .315, 1.97, .27, .29, .3, i % 2 ? glaseado : caramelo);
+    }
+  }
+  bloque(fabrica, 0, 1.13, 1.876, 1.06, 2.26, .12, glaseado);
+  bloque(fabrica, 0, 1.025, 1.945, .85, 2.05, .08, cacao);
+  bloque(fabrica, .29, 1, 2.003, .085, .085, .04, oro);
+  const colorVentanasCacao = new T.Color("#ffc478");
+  const luzVentanasCacao = new T.MeshBasicMaterial({ color: colorVentanasCacao });
+  extras.push(luzVentanasCacao);
+  const cristalesCacao = new T.InstancedMesh(cubo, luzVentanasCacao, 8);
+  const matrizCristal = new T.Matrix4().makeScale(.43, .47, .035);
+  let indiceCristal = 0;
+  for (const x of [-1.45, 1.45]) {
+    bloque(fabrica, x, 1.82, 1.87, 1.23, 1.31, .1, cacao);
+    bloque(fabrica, x, 1.15, 1.98, 1.34, .13, .31, glaseado);
+    for (const dx of [-.251, .251]) for (const dy of [-.269, .269]) {
+      cristalesCacao.setMatrixAt(indiceCristal++, matrizCristal.setPosition(x + dx, 1.82 + dy, 1.933));
+    }
+  }
+  fabrica.add(cristalesCacao);
+  mallasInstanciadas.push(cristalesCacao);
+  bloque(fabrica, 0, 2.57, 1.91, 4.67, .12, .16, glaseado);
+  for (let i = 0; i < 13; i++) {
+    bloque(fabrica, (i - 6) * .35, 2.83 + (i % 2) * .08, 1.91, .16, .16, .16,
+      [glaseado, caramelo, "#739568"][i % 3]).rotation.z = Math.PI / 4;
+  }
+
+  // Taza de paredes escalonadas, con chocolate visible y asa hueca.
+  bloque(fabrica, 0, 5.2, 0, 1.95, .12, 1.62, glaseado);
+  bloque(fabrica, 0, 5.37, 0, 1.32, .25, 1.05, caramelo);
+  bloque(fabrica, 0, 5.83, 0, 1.66, .74, 1.32, caramelo);
+  bloque(fabrica, 0, 6.201, 0, 1.42, .04, 1.08, cacao);
+  for (const z of [-.61, .61]) bloque(fabrica, 0, 6.25, z, 1.74, .14, .16, glaseado);
+  for (const x of [-.785, .785]) bloque(fabrica, x, 6.25, 0, .16, .14, 1.05, glaseado);
+  for (const y of [5.6, 6.02]) bloque(fabrica, 1.04, y, 0, .45, .14, .23, caramelo);
+  bloque(fabrica, 1.285, 5.81, 0, .14, .56, .24, caramelo);
+  for (const [x, y] of [[0, 5.84], [-.14, 5.98], [.14, 5.98], [0, 5.7]]) {
+    bloque(fabrica, x, y, .674, .14, .14, .046, glaseado);
+  }
+  for (let i = 0; i < 5; i++) {
+    bloque(fabrica, -1.68, 4.14 + i * .24, -.82, .63, .228, .64, i % 2 ? "#834539" : cacao);
+  }
+  bloque(fabrica, -1.68, 5.25, -.82, .8, .15, .81, glaseado);
+  bloque(fabrica, -1.68, 5.332, -.82, .47, .045, .47, cacao);
+
+  const vaporCacao = [[0, 6.25, 0], [-1.68, 5.36, -.82]].flatMap(([x, y, z], fuente) =>
+    Array.from({ length: 4 }, (_, i) => {
+      const cuboVapor = new T.Mesh(cubo, traslucido("#ffe6ca", .28));
+      fabrica.add(cuboVapor);
+      return { cuboVapor, x, y, z, fase: i / 4 + fuente * .13 };
+    }));
+
+  // El chocolatero sale por el costado libre con su bandeja y vuelve al caldero.
+  const caldero = grupo(fabrica, 1.27, 0, 4.31);
+  bloque(caldero, 0, .32, 0, .65, .56, .61, "#3c2b31");
+  bloque(caldero, 0, .63, 0, .81, .13, .73, "#503442");
+  bloque(caldero, 0, .703, 0, .66, .035, .58, "#713c29");
+  const cucharon = grupo(caldero, 0, .68, 0);
+  const mango = bloque(cucharon, .105, .26, 0, .075, .59, .075, "#bd8654");
+  mango.rotation.z = -.36;
+  bloque(cucharon, 0, .02, 0, .18, .09, .14, cacao);
+
+  const origenCacao = aMundo(fabrica, 1.27, .23, 3.13);
+  const chocolatero = personaje(origenCacao.x, origenCacao.z, false, "#975051");
+  chocolatero.raiz.scale.setScalar(.76);
+  chocolatero.raiz.rotation.y = fabrica.rotation.y;
+  bloque(chocolatero.cuerpo, 0, 1.16, .294, .47, .43, .044, glaseado);
+  bloque(chocolatero.cuerpo, 0, 1.13, .327, .14, .12, .028, caramelo);
+  const bandejaCacao = grupo(chocolatero.cuerpo, 0, 1.04, .57);
+  bloque(bandejaCacao, 0, 0, 0, .84, .075, .46, "#a76742");
+  for (const x of [-.27, 0, .27]) {
+    bloque(bandejaCacao, x, .077, 0, .17, .08, .22, jengibre);
+    bloque(bandejaCacao, x, .125, .02, .09, .03, .09, glaseado);
+  }
+  let rutaCacao = new T.CurvePath<T.Vector3>();
+  const paradasCacao = [origenCacao, aMundo(fabrica, 2.39, .23, 3.04), aMundo(fabrica, 2.39, .23, 4.24),
+    new T.Vector3(18.65, .05, 6.9), new T.Vector3(18.18, .05, 9.97), new T.Vector3(11.98, .05, 10.13)];
+  for (let i = 1; i < paradasCacao.length; i++) {
+    const p = paradasCacao[i - 1], q = paradasCacao[i];
+    rutaCacao.add(new T.LineCurve3(p, q));
+    if (i > 1) sendero(p.x, p.z, q.x, q.z);
+  }
+  let largoRutaCacao = rutaCacao.getLength();
+  const puntoCacao = new T.Vector3();
+
+  function animarChocolateria(a: number) {
+    for (const { cuboVapor, x, y, z, fase } of vaporCacao) {
+      const k = (a * .44 + fase) % 1;
+      cuboVapor.position.set(x + k * .39, y + .06 + k * 1.45, z + Math.sin(k * 5 + fase) * .1);
+      cuboVapor.scale.setScalar(.1 + k * .24);
+      cuboVapor.material.opacity = .32 * Math.sin(k * Math.PI);
+    }
+    const brillo = (.89 + .065 * Math.sin(a * 2.3) + .025 * Math.sin(a * 4.9)) * (.75 + nivelFaroles * .25);
+    luzVentanasCacao.color.copy(colorVentanasCacao).multiplyScalar(brillo);
+
+    const ida = largoRutaCacao / 1.45;
+    const preparacion = 7, pausa = 1.4;
+    const t = a % (preparacion + 2 * ida + pausa);
+    const sirviendo = t >= preparacion && t < preparacion + ida + pausa;
+    const removiendo = t < preparacion;
+    const vuelta = t >= preparacion + ida + pausa;
+    const u = T.MathUtils.clamp(vuelta ? 1 - (t - preparacion - ida - pausa) / ida : (t - preparacion) / ida, 0, 1);
+    rutaCacao.getPoint(u, puntoCacao);
+    chocolatero.raiz.position.copy(puntoCacao);
+
+    const paso = u > 0 && u < 1 ? Math.sin(a * 10) : 0;
+    chocolatero.piernas[0].rotation.x = paso * .45;
+    chocolatero.piernas[1].rotation.x = -paso * .45;
+    chocolatero.cuerpo.position.y = Math.abs(paso) * .045;
+    chocolatero.brazos[0].rotation.x = sirviendo ? -.95 : paso * .28;
+    chocolatero.brazos[1].rotation.x = removiendo ? -1.4 + Math.sin(a * 4) * .14 : sirviendo ? -.95 : -paso * .28;
+    chocolatero.brazos[1].rotation.z = removiendo ? -.48 + Math.cos(a * 4) * .18 : 0;
+    cucharon.rotation.y = removiendo ? a * 4 : 0;
+    bandejaCacao.visible = sirviendo;
+  }
+
+  // Taller de juguetes, entre el andén y el lateral izquierdo de la Oficina.
+  const juguetesSanta = grupo(fuera, -12.93, 0, 6.53);
+  juguetesSanta.rotation.y = .32;
+  juguetesSanta.scale.x = .92;
+  claros.push([-12.93, 6.53, 3.75]);
+  edificiosFijos.push(juguetesSanta);
+  huella(juguetesSanta, 0, .03, 5.57, 3.98);
+  const pinoTaller = "#245749", rojoTaller = "#96373d", nogal = "#654033";
+  bloque(juguetesSanta, 0, .14, 0, 5.57, .28, 3.98, nogal);
+  bloque(juguetesSanta, 0, 1.72, -1.8, 5.36, 2.88, .23, "#85543b", false, "madera");
+  for (const x of [-2.55, 2.55]) {
+    bloque(juguetesSanta, x, 1.72, -.1, .24, 2.88, 3.63, "#a06b47", false, "madera");
+    bloque(juguetesSanta, x, 1.64, 1.86, .22, 3.18, .23, rojoTaller);
+  }
+  bloque(juguetesSanta, 0, .58, 1.77, 5.12, .62, .24, "#935e42", false, "madera");
+  bloque(juguetesSanta, 0, 2.88, 1.77, 5.12, .56, .24, "#a8724d", false, "madera");
+  for (const x of [-2.33, -.65, .65, 2.33]) {
+    bloque(juguetesSanta, x, 1.77, 1.76, .17, 1.87, .28, nogal);
+  }
+  bloque(juguetesSanta, 0, 1.2, 1.81, 1.12, 2.34, .24, pinoTaller);
+  bloque(juguetesSanta, 0, 1.14, 1.96, .87, 2.13, .08, "#37725a");
+  bloque(juguetesSanta, .29, 1.08, 2.015, .095, .095, .04, oro);
+  for (const x of [-1.49, 1.49]) {
+    // Ventanales hundidos. La luz está detrás de los montantes y de los juguetes.
+    bloque(juguetesSanta, x, 1.77, 1.48, 1.55, 1.65, .08, "#ffcf8c", true);
+    bloque(juguetesSanta, x, 1.76, 1.91, .09, 1.82, .12, rojoTaller);
+    bloque(juguetesSanta, x, 2.12, 1.9, 1.52, .08, .12, rojoTaller);
+    bloque(juguetesSanta, x, .89, 1.91, 1.62, .14, .37, pinoTaller);
+    cajaRegalo(juguetesSanta, x - .34, .96, 1.69, .29, rojo, oro);
+    cajaRegalo(juguetesSanta, x + .35, .96, 1.68, .24, "#37725a", crema);
+    bloque(juguetesSanta, x + .25, 1.09, 1.79, .11, .13, .14, "#854c36");
+    const reflejo = aMundo(juguetesSanta, x, 0, 2.68);
+    charcoLuz(reflejo.x, reflejo.z, 1.3);
+  }
+  bloque(juguetesSanta, 0, 3.1, 1.91, 5.48, .14, .27, pinoTaller);
+  for (let i = 0; i < 8; i++) {
+    const ancho = 5.93 - i * .69, y = 3.15 + i * .235;
+    bloque(juguetesSanta, 0, y + .105, -.07, ancho, .21, 4.2, i % 2 ? nogal : rojoTaller);
+    bloqueCapa(juguetesSanta, 0, y + .234, -.07, ancho + .075, .081, 4.28, nevado);
+  }
+  // Tragaluces elevados sobre el faldón frontal.
+  bloque(juguetesSanta, 0, 4.38, 1.98, 1.43, .81, .36, pinoTaller);
+  bloque(juguetesSanta, 0, 4.39, 2.178, 1.14, .58, .055, "#ffd27a", true);
+  bloque(juguetesSanta, 0, 4.39, 2.224, .073, .66, .034, nogal);
+  bloque(juguetesSanta, 0, 4.81, 2.03, 1.58, .14, .58, nevado);
+
+  const placaJuguetes = document.createElement("canvas");
+  placaJuguetes.width = 768;
+  placaJuguetes.height = 128;
+  const texturaJuguetes = texturaPixel(placaJuguetes);
+  texturaJuguetes.colorSpace = T.SRGBColorSpace;
+  rotular(texturaJuguetes, idioma => {
+    const ctx = placaJuguetes.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = "#743a36";
+    ctx.fillRect(0, 0, 768, 128);
+    ctx.fillStyle = "#f9db9b";
+    ctx.font = "bold 50px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(translate(idioma, "Taller de Juguetes de Santa"), 384, 66, 724);
+  });
+  const materialPlaca = new T.MeshBasicMaterial({ map: texturaJuguetes, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  extras.push(texturaJuguetes, materialPlaca);
+  bloque(juguetesSanta, 0, 2.65, 1.92, 3.82, .53, .2, nogal);
+  const placa = new T.Mesh(geoCartel, materialPlaca);
+  placa.scale.set(2, 1.23, 1);
+  placa.position.set(0, 2.65, 2.034);
+  juguetesSanta.add(placa);
+
+  // El canal nace en la fachada y desemboca en la caja de la carretilla.
+  const salidaRampaX = -.92, salidaRampaZ = 2.44;
+  const largoRampa = Math.hypot(salidaRampaX, salidaRampaZ);
+  const rampaJuguetes = grupo(juguetesSanta, -2.22, 0, 1.91);
+  rampaJuguetes.rotation.y = Math.atan2(salidaRampaX, salidaRampaZ);
+  const inclinacionRampa = Math.atan2(1.41, largoRampa);
+  const canal = grupo(rampaJuguetes, 0, 2.04, 0);
+  canal.rotation.x = inclinacionRampa;
+  const largoCanal = Math.hypot(largoRampa, 1.41);
+  bloque(canal, 0, -.08, largoCanal / 2, .95, .16, largoCanal, nogal);
+  for (const x of [-.45, .45]) {
+    bloque(canal, x, .159, largoCanal / 2, .1, .324, largoCanal - .016, rojoTaller);
+  }
+  bloque(juguetesSanta, -2.22, 2.24, 1.92, .79, .61, .16, nogal);
+  for (const z of [.87, 1.9]) {
+    const h = 2.04 - z / largoRampa * 1.41;
+    for (const x of [-.34, .34]) bloque(rampaJuguetes, x, h / 2, z, .15, h, .15, nogal);
+  }
+  barrera(rampaJuguetes, 0, 0, 1, largoRampa);
+  const carroRegalos = grupo(rampaJuguetes, 0, 0, largoRampa + .57);
+  bloque(carroRegalos, 0, .32, 0, 1.09, .14, 1.3, nogal);
+  for (const x of [-.49, .49]) {
+    bloque(carroRegalos, x, .52, 0, .11, .33, 1.3, pinoTaller);
+    bloque(carroRegalos, x * .78, .47, .82, .115, .11, .63, nogal).rotation.x = -.15;
+  }
+  bloque(carroRegalos, 0, .46, .61, .88, .26, .1, pinoTaller);
+  for (const x of [-.61, .61]) {
+    bloque(carroRegalos, x, .265, -.24, .16, .48, .53, "#362b31");
+    bloque(carroRegalos, x, .26, -.24, .18, .57, .34, "#362b31");
+    bloque(carroRegalos, x * 1.16, .265, -.24, .06, .17, .17, oro);
+  }
+  cajaRegalo(carroRegalos, -.25, .4, .2, .35, "#345874", crema);
+  cajaRegalo(carroRegalos, .23, .4, .3, .3, rojo, oro);
+  volumen(carroRegalos);
+  const regalosRampa = [rojo, "#345874", "#37725a"].map(color =>
+    cajaRegalo(rampaJuguetes, 0, 0, 0, .34, color, oro));
+  function deslizarRegalos(a: number) {
+    regalosRampa.forEach((regalo, i) => {
+      const t = (a + i * 1.4) % 4.2;
+      const u = Math.min(1, (t / 1.22) ** 1.45);
+      const caida = T.MathUtils.clamp((t - 1.22) / .34, 0, 1);
+      regalo.visible = t < 1.56;
+      regalo.position.set(0, 2.06 - u * 1.41 - caida * caida * .26, u * largoRampa + caida * .53);
+      regalo.rotation.x = inclinacionRampa * (1 - caida);
+    });
+  }
+
+  for (const [x, z, escala] of [[-16.65, 5.12, .86], [-9.42, 8.35, .71]]) {
+    const pino = grupo(fuera, x, 0, z);
+    pino.scale.setScalar(escala);
+    claros.push([x, z, 1.25]);
+    navegacion.circulo(x, z, 1.24 * escala);
+    edificiosFijos.push(pino);
+    bloque(pino, 0, .47, 0, .31, .94, .31, nogal);
+    for (let i = 0; i < 4; i++) {
+      const ancho = 1.72 - i * .37, y = .94 + i * .43;
+      bloque(pino, 0, y, 0, ancho, .49, ancho, i % 2 ? "#31604b" : pinoTaller);
+      bloque(pino, 0, y + .232, 0, ancho + .055, .09, ancho + .055, nevado);
+      for (const lado of [-1, 1]) {
+        bloque(pino, lado * ancho * .31, y - .06, lado * (ancho / 2 + .036), .11, .12, .09, "#ffd27a", true);
+        bloque(pino, lado * (ancho / 2 + .033), y + .07, -lado * ancho * .26, .09, .12, .11, "#ffd27a", true);
+      }
+    }
+  }
+  const puertaJuguetes = aMundo(juguetesSanta, .14, .23, 2.72);
+  const repartoJuguetes = [[-10.48, 10.31], [-8.63, 11.96], [-5.22, 12.31], [-2.89, 13.55], [.6, 12.64], [.6, 9.48]]
+    .map(([x, z]) => new T.Vector3(x, .05, z));
+  // Las losas del ramal conectan con el camino existente en el porche.
+  sendero(puertaJuguetes.x, puertaJuguetes.z, -10.48, 10.31);
+  sendero(-10.48, 10.31, -8.63, 11.96);
+  const carpinteroExterior = duendeAndante(puertaJuguetes, repartoJuguetes.at(-1)!, "#a66a43", 36, 0, repartoJuguetes.slice(0, -1));
+  bloque(carpinteroExterior.cuerpo, 0, 1.23, .3, .46, .5, .055, "#e5c59e");
+  bloque(carpinteroExterior.cuerpo, 0, 1.17, .336, .27, .17, .03, nogal);
+
   // Senderos hacia las cabañas y el establo
   sendero(-9.4, 9.4, puertaA.x, puertaA.z);
   sendero(puertaA.x, puertaA.z, puertaB.x, puertaB.z);
@@ -1650,12 +1998,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
           const x = (c + desfase) * .46;
           if (Math.abs(x) > ANCHO / 2 - .12) continue;
           const k = f * 5 + c + n * 7;
-          bloque(tramo, x, .08, z, .4, .08, .36, piedras[T.MathUtils.euclideanModulo(k * 7 + 3, 4)]);
-          if ((k * 3) % 7 === 0) bloque(tramo, x + .05, .13, z, .2, .03, .16, "#f4f7fb");
+          bloqueCapa(tramo, x, .089, z, .4, .08, .36, piedras[T.MathUtils.euclideanModulo(k * 7 + 3, 4)]);
+          if ((k * 3) % 7 === 0) bloqueCapa(tramo, x + .05, .14, z, .2, .03, .16, "#f4f7fb");
         }
       }
       for (const lado of [-1, 1]) {
         for (let z = .3; z < largo; z += .9) {
+          huella(tramo, lado * (ANCHO / 2 + .14), z, .3, .95);
           bloque(tramo, lado * (ANCHO / 2 + .14), .08, z, .3, .12 + Math.abs(Math.sin(z * 2.1)) * .07, .95, "#f4f9ff");
         }
       }
@@ -1671,6 +2020,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       for (const t of [.3, .85]) {
         const [fx, fz] = punto(t, lado, 1.85);
         const farolito = grupo(fuera, fx, 0, fz);
+        navegacion.circulo(fx, fz, .155);
         bloque(farolito, 0, .06, 0, .3, .12, .3, "#f4f9ff");
         bloque(farolito, 0, .85, 0, .1, 1.7, .1, bronce);
         bloque(farolito, 0, 1.72, 0, .3, .05, .3, bronce);
@@ -1736,8 +2086,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     [7.55,13.6], [7.65,11.55], [8.83,10.25], [8.85,7.2], [11.7,5.8], // chocolate
     [13.9,4.1], [15.15,1.8], [15.5,-2.5], [14,-6.45], // establo e iglú
     [9,-7.8], [0,-7.4], [-9,-7.5], [-12,-6], // detrás del taller
-    [-12,-2], [-15,-.9], [-17,3], [-16.5,8], // cabañas y estación
-    [-14,9], [-11.3,10], [-10.6,11.9], [-9,12.27], [-7.12,11.55], // torre y estanque
+    [-12,-2], [-15,-.9], [-18.2,3], [-18.1,7.65], // cabañas y estación
+    [-15.2,9.4], [-11.6,10.81], [-10.6,11.9], [-9,12.27], [-7.12,11.55], // torre y estanque
     [-6,14.2], [-4.5,16.8], [-2.9,15.4], [-2.3,13], // buzón
     [0,12.3], [2.8,12.25], [4.1,13],
   ].map(([x,z]) => new T.Vector3(x, 0, z));
@@ -1747,10 +2097,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const inicioEstanque = paradasBlacky.findIndex(p => p.x === -6 && p.z === 14.2);
     paradasBlacky.push(...paradasBlacky.splice(0, inicioEstanque));
   }
-  const rutaBlacky = new T.CatmullRomCurve3(paradasBlacky, true);
-  rutaBlacky.arcLengthDivisions = 1024;
-  const largoRutaBlacky = rutaBlacky.getLength();
-  for (const punto of rutaBlacky.getSpacedPoints(Math.ceil(largoRutaBlacky))) {
+  const bosqueBlacky = new T.CatmullRomCurve3(paradasBlacky, true);
+  for (const punto of bosqueBlacky.getSpacedPoints(Math.ceil(bosqueBlacky.getLength()))) {
     claros.push([punto.x, punto.z, .65]);
   }
 
@@ -1817,6 +2165,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     [-17, 23, 7], [-24, 15, 6], [-28, 2, 6], [-27, -10, 5], [-14, -17, 6], [-4, -17, 5], [6, -17, 5], [16, -15, 6],
     [24, -1, 5], [26, 10, 5], [20, 20, 6], [17, 31, 4], [-19, 32, 4], [30, 24, 4], [-34, 22, 5], [-33, -4, 4],
   ];
+  const matrizRama = new T.Matrix4();
   bosques.forEach(([cx, cz, n], ci) => {
     const arboles: { matriz: T.Matrix4; piezas: PiezaPino[] }[] = [];
     for (let j = 0; j < n; j++) {
@@ -1830,13 +2179,24 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       const matriz = new T.Matrix4().compose(
         new T.Vector3(x, -.18, z), new T.Quaternion().setFromAxisAngle(ejeY, semilla * Math.PI * 2),
         new T.Vector3(escala * (.95 + semilla * .1), escala, escala * (1.05 - semilla * .1)));
-      arboles.push({ matriz, piezas: plantillasPino[semilla > .5 ? 1 : 0] });
+      const piezas = plantillasPino[semilla > .5 ? 1 : 0];
+      arboles.push({ matriz, piezas });
+      for (const pieza of piezas) {
+        // Las ramas bajas también ocupan espacio. Las copas altas dejan paso debajo.
+        limites.min.set(-.5, -.5, -.5);
+        limites.max.set(.5, .5, .5);
+        limites.applyMatrix4(matrizRama.multiplyMatrices(matriz, pieza.matriz));
+        if (limites.min.y > 1.9) continue;
+        navegacion.caja({ minX: limites.min.x, minZ: limites.min.z, maxX: limites.max.x, maxZ: limites.max.z });
+      }
     }
     plantarBosque(arboles);
   });
 
   // Bastones de caramelo, letrero y muñecos de nieve
   function baston(x: number, z: number, alto: number) {
+    navegacion.circulo(x, z, .215);
+    if (alto < 2.7) huella(fuera, x + .3, z, .9, .3);
     const g = grupo(fuera, x, 0, z);
     const n = Math.round(alto / .3);
     for (let i = 0; i < n; i++) bloque(g, 0, i * .3, 0, .3, .3, .3, i % 2 ? "#f8f4e8" : "#c9323b");
@@ -1852,7 +2212,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(rotulo, 0, .1, 0, .7, .2, .6, "#f4f9ff");
   bloque(rotulo, 0, 1.95, 0, .2, 3.9, .2, madera);
   bloque(rotulo, 0, 3.94, 0, .3, .1, .3, nevado);
-  const flechasRotulo: [string, number, number][] = [["Taller de Santa", 3.45, 1], ["Expreso Polar", 2.9, -1], ["Establo", 2.35, 1]];
+  const flechasRotulo: [string, number, number][] = [["Taller de Santa", 3.45, -1], ["Expreso Polar", 2.9, -1], ["Establo", 2.35, 1], ["Chocolatería", 1.8, 1]];
   for (const [etiqueta, y, sentido] of flechasRotulo) {
     const flecha = grupo(rotulo, 0, y, .14);
     flecha.scale.x = sentido;
@@ -1875,16 +2235,17 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       c2.fillText(texto, 256, 55);
     });
     tex.colorSpace = T.SRGBColorSpace;
-    const mat = new T.MeshBasicMaterial({ map: tex });
+    const mat = new T.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     extras.push(tex, mat);
     const cartel = new T.Mesh(geoCartel, mat);
     // La flecha se refleja con scale.x; el cartel se compensa para que el texto siempre se lea al derecho.
     cartel.scale.x = sentido;
-    cartel.position.set(1.02, 0, .045);
+    cartel.position.set(1.02, 0, .052);
     flecha.add(cartel);
   }
 
   function muneco(x: number, z: number, e: number, ry: number) {
+    navegacion.circulo(x, z, .72 * e);
     const g = grupo(fuera, x, 0, z);
     g.scale.setScalar(e); g.rotation.y = ry;
     bloque(g, 0, .45, 0, 1, .9, 1, nevado);
@@ -1911,7 +2272,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       bloque(sala, x, y, zTecho, pasoX, pasoY, fondoTecho, k % 2 ? "#4a2e1b" : "#3f2716");
       // Nieve gruesa e irregular sobre cada escalón
       const grosor = .17 + (k * 7 % 3) * .05;
-      bloque(sala, x, y + pasoY / 2 + grosor / 2 - .02, zTecho, pasoX, grosor, fondoTecho + .12, k % 2 ? "#f4f9ff" : "#eaf2fb");
+      bloqueCapa(sala, x, y + pasoY / 2 + grosor / 2 - .02, zTecho, pasoX, grosor, fondoTecho + .12, k % 2 ? "#f4f9ff" : "#eaf2fb");
       for (let m = 0; m < 4; m++) {
         const z = -5 + ((k * 5 + m * 7 + (lado > 0 ? 3 : 0)) % 15) + .5;
         bloque(sala, x + lado * (m % 2) * .08, y + pasoY / 2 + grosor + .04, z, pasoX * .8, .1 + (m % 3) * .05, .7 + (m % 2) * .5, "#f4f9ff");
@@ -1984,16 +2345,21 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       uniforms: { uTiempo: { value: 0 }, uFase: { value: fase }, uColor: { value: new T.Color(color) } },
       vertexShader: `
         uniform float uTiempo; uniform float uFase; varying vec2 vUv;
+        #include <common>
+        #include <logdepthbuf_pars_vertex>
         void main() {
           vUv = uv;
           vec3 p = position;
           p.z += sin(p.x * .11 + uTiempo * .35 + uFase) * 1.6 + sin(p.x * .047 - uTiempo * .18 + uFase * 1.7) * 2.2;
           p.y += sin(p.x * .08 + uTiempo * .25 + uFase) * .9;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+          #include <logdepthbuf_vertex>
         }`,
       fragmentShader: `
         uniform float uTiempo; uniform float uFase; uniform vec3 uColor; varying vec2 vUv;
+        #include <logdepthbuf_pars_fragment>
         void main() {
+          #include <logdepthbuf_fragment>
           float vertical = smoothstep(0., .3, vUv.y) * (1. - smoothstep(.45, 1., vUv.y));
           float rayos = .55 + .45 * sin(vUv.x * 90. + sin(vUv.x * 13. + uTiempo * .6 + uFase) * 3.);
           float bordes = smoothstep(0., .12, vUv.x) * (1. - smoothstep(.88, 1., vUv.x));
@@ -2029,6 +2395,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
 
   // Trenecito de juguete alrededor del árbol
   const centroArbol = { x: 5.35, z: -2.43 }, radioVia = 1.75;
+  navegacion.circulo(centroArbol.x, centroArbol.z, radioVia + .27);
   for (let i = 0; i < 28; i++) {
     const a = i / 28 * Math.PI * 2;
     bloque(sala, centroArbol.x + Math.cos(a) * radioVia, .05, centroArbol.z + Math.sin(a) * radioVia, .55, .05, .12, "#5a3a2a").rotation.y = -a;
@@ -2144,6 +2511,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   });
 
   function animarMundo(a: number) {
+    animarChocolateria(a);
+    deslizarRegalos(a);
     renos.forEach(({ cuello, cabeza, orejas, patas, nariz, halo, fase }) => {
       const t = a + fase;
       cuello.rotation.x = Math.sin(t * .8) * .09;
@@ -2253,9 +2622,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     destellosTrineo.forEach((d, i) => d.scale.setScalar(.12 * Math.max(0, Math.sin(a * 1.8 + i * 2.1))));
 
     // Pingüinos: caminan y se lanzan de panza sobre el hielo
-    pinguinos.forEach(({ g, cuerpo, fase }) => {
+    pinguinos.forEach(({ g, cuerpo, fase }, i) => {
       const u = a * .55 + fase, v = Math.cos(u);
-      g.position.x = Math.sin(u) * 1.6;
+      rutasPinguinos[i].getPoint((Math.sin(u) + 1) / 2, puntoPinguino);
+      g.position.x = puntoPinguino.x - estanque.position.x;
+      g.position.z = puntoPinguino.z - estanque.position.z;
       g.rotation.y = Math.tanh(v * 3) * 1.05;
       const desliz = suavizar(Math.abs(v), .45, 1);
       cuerpo.rotation.x = desliz * .48;
@@ -2266,7 +2637,6 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     conejos.forEach(({ g, c, x, z, fase }) => {
       const t = a * 1.2 + fase, salto = Math.max(0, Math.sin(t * 3)), ang = t * .35;
       g.position.set(x + Math.cos(ang) * .9, 0, z + Math.sin(ang) * .6);
-      g.rotation.y = Math.atan2(-Math.sin(ang) * .9, Math.cos(ang) * .6);
       c.position.y = salto * .35;
       c.rotation.x = -Math.cos(t * 3) * .25 * salto;
     });
@@ -2373,14 +2743,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       }
     });
     // Duendes que llevan cajas de un punto a otro y vuelven por más
-    andantes.forEach(({ d, caja, desde, hasta, periodo, fase }) => {
+    andantes.forEach(({ d, caja, ruta, periodo, fase }) => {
       const u = ((a + fase) % periodo) / periodo;
       const ida = u < .5;
       const avance = ida ? T.MathUtils.smoothstep(u, .05, .45) : 1 - T.MathUtils.smoothstep(u, .55, .95);
       const caminando = a > 0 && (ida ? u > .05 && u < .45 : u > .55 && u < .95);
-      d.raiz.position.lerpVectors(desde, hasta, avance);
-      const rumbo = Math.atan2(hasta.x - desde.x, hasta.z - desde.z);
-      d.raiz.rotation.y = ida ? rumbo : rumbo + Math.PI;
+      ruta.getPoint(avance, d.raiz.position);
       caja.visible = ida;
       const zancada = caminando ? Math.sin(a * 9 + fase) : 0;
       d.piernas.forEach((pierna, i) => { pierna.rotation.x = (i ? 1 : -1) * zancada * .5; });
@@ -2391,7 +2759,6 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     zorros.forEach(({ g, cuerpo, cola, x, z, fase }) => {
       const t = a * .5 + fase, ang = t;
       g.position.set(x + Math.cos(ang) * 1.3, 0, z + Math.sin(ang) * .9);
-      g.rotation.y = Math.atan2(-Math.sin(ang) * 1.3, Math.cos(ang) * .9);
       cuerpo.position.y = a > 0 ? Math.abs(Math.sin(t * 7)) * .08 : 0;
       cola.rotation.y = Math.sin(t * 5) * .35;
     });
@@ -2430,11 +2797,6 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     for(const dx of [-.12,.12]) bloque(gafas,lado*.17+dx,0,0,.025,.17,.035,oro);
   }
   bloque(gafas,0,.018,0,.1,.025,.035,oro);
-  const tazaSanta = tazaChocolate(santa.brazos[1], 0, -.68, .1);
-  // Visitas de la Sra. Claus: va a charlar con Santa y, una visita sí y otra no, le lleva una taza de chocolate.
-  // Si llega una carta mientras tanto, Santa le devuelve la taza y ella regresa al puesto.
-  let faseClaus: "puesto" | "ida" | "charla" | "devuelve" | "vuelta" = "puesto";
-  let desdeClaus = 0, recorridoClaus = 0, visitasClaus = 0, tazaConSanta = false, ultimoClaus = 0, giroClaus = -.5, mirarSanta = 0;
   const asiento = grupo(sala,-2.45,0,-1.55);
   bloque(asiento,0,.49,0,1.52,.75,1.18,"#793c37");
   bloque(asiento,0,1.22,-.47,1.56,1.55,.28,"#934b42");
@@ -2447,10 +2809,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const brillo = grupo(cartaAbierta,.39,.24,.05);
   bloque(brillo,0,0,0,.18,.035,.035,oro,true);
   bloque(brillo,0,0,0,.035,.18,.035,oro,true);
-  const ayudante = personaje(3.51, -2.66, false, "#397d76");
+  const ayudante = personaje(2.84, -2.66, false, "#397d76");
   ayudante.raiz.scale.setScalar(.75);
   ayudante.raiz.rotation.y = -.42;
-  const carpintero = personaje(-.85,-3.25,false,"#3a7774");
+  const carpintero = personaje(-.85,-3.47,false,"#3a7774");
   const banco = escritorio(-.85,-2.6,1.55,.95,.75);
   bloque(banco,.16,1.12,0,.58,.21,.32,"#cf9154");
   for(const lado of [-1,1]) bloque(banco,.16+lado*.20,1.06,.18,.14,.14,.1,"#584135");
@@ -2458,7 +2820,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(martillo,0,0,.14,.07,.07,.38,madera);
   bloque(martillo,0,0,.34,.24,.17,.15,"#687472");
   const virutas = Array.from({length:4},(_,i)=>bloqueMovil(banco,.16,1.12,0,.045,.035,.07,i%2?oro:crema));
-  const envolvedor = personaje(4.25,-.35,false,"#aa4650");
+  const envolvedor = personaje(4.25,-.79,false,"#aa4650");
   const paquete = bloque(sala,4.25,1.02,.06,.68,.51,.58,"#477765");
   bloque(paquete,0,0,.51,.16,1.01,.06,oro);
   bloque(paquete,0,.51,0,.16,.06,1,oro);
@@ -2528,11 +2890,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   luz.shadow.mapSize.set(1024, 1024);
   Object.assign(luz.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 130 });
   luz.shadow.camera.updateProjectionMatrix();
-  luz.shadow.bias = -.00015;
-  luz.shadow.normalBias = .035;
+  luz.shadow.bias = -.0005;
+  luz.shadow.normalBias = .02;
   luz.shadow.autoUpdate = false;
-  for (const edificio of [...edificiosFijos, torre, establo, estacion]) edificio.traverse(obj => {
-    if (obj instanceof T.Mesh && obj.material instanceof T.MeshLambertMaterial) obj.castShadow = true;
+  for (const edificio of [...edificiosFijos, torre, establo, estacion, fabrica]) edificio.traverse(obj => {
+    if (obj instanceof T.Mesh && obj.material instanceof T.MeshLambertMaterial && !obj.material.polygonOffset) obj.castShadow = true;
   });
   // Dibujar la nieve al final de los opacos evita calcular luces y sombras
   // en los píxeles que ya cubren los edificios.
@@ -2591,8 +2953,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const manoSanta = new T.Vector3();
   const objetivo = new T.Vector3();
   const suavizar = T.MathUtils.smoothstep;
-  let inicio = 0;
   let enViaje = false;
+  let mensajeroEnPorche = false;
   let inicioPliegue = 0;
   let inicioConsejo = 0;
   let alRecibir: (() => void) | undefined;
@@ -2613,7 +2975,24 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   arbol.userData.point = 2;
   santa.raiz.userData.point = 3;
   chimenea.userData.point = 4;
-  // Blacky sale desde la cerca del mensajero.
+  // Huellas en el suelo. Escaleras, alfombras y andadores se pueden pisar.
+  for (const obj of [chimenea, caseta, buzon, caldero]) volumen(obj);
+  huella(casita, 0, 0, 3.02, 2.49);
+  huella(establo, 0, .03, 5.21, 3.74);
+  huella(fabrica, 0, .04, 5.4, 4.1);
+  huella(torre, 0, 0, 2.3, 2.3);
+  huella(iglu, 0, 1.99, 1.06, .75);
+  navegacion.circulo(iglu.position.x, iglu.position.z, 1.96);
+  navegacion.circulo(oso.position.x, oso.position.z, .84);
+  huella(arbol, 0, 0, 2.92, 2.92);
+  navegacion.circulo(poste.position.x, poste.position.z, .39);
+  huella(rotulo, 0, 0, .7, .6);
+  huella(rotulo, 1.03, .14, 2.14, .11, "rotulo-alto");
+  for (const x of [-1.05, 3.45]) navegacion.circulo(x, 10.75, .16);
+  huella(cinta, .15, 0, 4.1, 1.07);
+  huella(sala, 4.25, .06, .72, .63);
+  huella(asiento, 0, 0, 1.67, 1.24, "sillon");
+
   const blacky = grupo(fuera, 0, .02, 0);
   const perro = grupo(blacky, 0, 0, 0);
   perro.userData.toque = "blacky";
@@ -2688,17 +3067,16 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const marcha = 1 - pausa;
     const recorrido = dt * marcha * (.83 + 1.65*correr);
     distanciaBlacky += recorrido;
-    cicloBlacky += recorrido / (.55 + .44*correr);
+    const caminata = marcha * pasoBlacky.marcha;
+    cicloBlacky += recorrido * pasoBlacky.marcha / (.55 + .44*correr);
     const avance = (distanciaBlacky % largoRutaBlacky) / largoRutaBlacky;
-    rutaBlacky.getPointAt(avance, blacky.position);
+    rutaBlacky.getPoint(avance, blacky.position);
     const { x, z } = blacky.position;
     const sobrePiedras = 1 - T.MathUtils.smoothstep(Math.abs(x - 1.2), .85, 1.25);
     blacky.position.y = .015 + (z < 13.4 ? .12 * sobrePiedras : 0);
-    rutaBlacky.getTangentAt(avance, direccionBlacky);
-    perro.rotation.y = Math.atan2(direccionBlacky.x, direccionBlacky.z) - .63*reposo;
 
     const ritmo = cicloBlacky * 2*Math.PI;
-    const impulso = correr * .067 * Math.max(0, Math.sin(2*ritmo));
+    const impulso = correr * pasoBlacky.marcha * .067 * Math.max(0, Math.sin(2*ritmo));
     for (const { pata, rodilla, pie, extremo, desfase } of patas) {
       const delantera = extremo > 0;
       const p = (cicloBlacky + desfase + (delantera ? .26*correr : 0)) % 1;
@@ -2706,13 +3084,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       const vuelo = Math.max(0, (p - apoyo) / (1 - apoyo));
       const paso = (.17 + .05*correr) * (p < apoyo ? 1 - 2*p/apoyo : -Math.cos(Math.PI*vuelo));
       const barrido = (palada + desfase) * 2*Math.PI;
-      const alcance = paso*marcha + (delantera
+      const alcance = paso*caminata + (delantera
         ? .08*sentado + .55*dormir + cavar*(.17 + .245*Math.cos(barrido))
         : .19*reposo - .1*cavar);
       const descenso = delantera ? .39*dormir + .21*cavar : .4*reposo;
       pata.position.y = .665 - descenso + impulso;
       const elevacion = delantera ? .16*cavar*Math.max(0, -Math.sin(barrido)) : 0;
-      const altura = .61 - descenso - elevacion - marcha*(.083 + .065*correr)*Math.sin(Math.PI*vuelo)**2;
+      const altura = .61 - descenso - elevacion - caminata*(.083 + .065*correr)*Math.sin(Math.PI*vuelo)**2;
       // Al tumbarse estira las patas delanteras y recoge las traseras.
       const flexion = extremo * Math.acos(Math.min(1, Math.hypot(altura, alcance) / .65));
       pata.rotation.x = -Math.atan2(alcance, altura) + flexion;
@@ -2721,9 +3099,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
     const respiracion = .012*Math.sin(t*2.3);
     torso.position.y = .74 - .19*sentado - .393*dormir - .105*cavar + impulso
-      + marcha*.014*Math.sin(2*ritmo) + reposo*respiracion;
+      + caminata*.014*Math.sin(2*ritmo) + reposo*respiracion;
     torso.rotation.x = -.52*sentado + .25*cavar;
-    torso.rotation.z = marcha*.032*Math.sin(ritmo);
+    torso.rotation.z = caminata*.032*Math.sin(ritmo);
     cuelloBlacky.rotation.x = 1.02*dormir + .45*cavar;
     cabeza.position.set(0, .45 - .48*dormir - .22*cavar, .66 + .17*dormir + .1*cavar);
     cabeza.rotation.x = .52*sentado + .045*dormir + .48*cavar
@@ -2894,6 +3272,114 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     p.visible = false;
     return p;
   });
+  escena.updateMatrixWorld(true);
+  // Preparar las rutas una vez, después de registrar el bosque, las barandillas y el mobiliario.
+  function rutaComprobada(puntos: T.Vector3[], radio: number, zona?: string) {
+    const ruta = new T.CurvePath<T.Vector3>();
+    const seguros = navegacion.rutaSegura(puntos, radio, zona);
+    for (let i = 1; i < seguros.length; i++) {
+      const p = seguros[i - 1], q = seguros[i];
+      ruta.add(new T.LineCurve3(new T.Vector3(p.x, puntos[0].y, p.z), new T.Vector3(q.x, puntos[0].y, q.z)));
+    }
+    if (!ruta.curves.length) {
+      const p = seguros[0];
+      const origen = new T.Vector3(p.x, puntos[0].y, p.z);
+      ruta.add(new T.LineCurve3(origen, origen.clone()));
+    }
+    return ruta;
+  }
+  const rutaBlacky = rutaComprobada([...paradasBlacky, paradasBlacky[0]], .67, "rotulo-alto");
+  const largoRutaBlacky = rutaBlacky.getLength() || 1;
+  rutaBlacky.getTangent(0, direccionBlacky);
+  perro.rotation.y = Math.atan2(direccionBlacky.x, direccionBlacky.z);
+  rutaCacao = rutaComprobada(paradasCacao, .45);
+  largoRutaCacao = rutaCacao.getLength();
+  for (const turno of andantes) {
+    const lineas = turno.ruta.curves as T.LineCurve3[];
+    turno.ruta = rutaComprobada([lineas[0].v1, ...lineas.map(linea => linea.v2)], .44);
+  }
+  const rutasPinguinos = pinguinos.map(({ g }) => rutaComprobada(
+    [-1.15, 1.15].map(x => aMundo(estanque, x, g.position.y, g.position.z)), .245, "hielo",
+  ));
+  const puntoPinguino = new T.Vector3();
+  const destinoPorche = new T.Vector3(1.32, .05, 10.7);
+  const rutaMensajero = rutaComprobada([
+    new T.Vector3(inicioMensajeroX, .05, 22.7), new T.Vector3(1.2, .05, 13.4), destinoPorche,
+  ], .56);
+  rutaMensajero.getPoint(1, destinoPorche);
+  const puntoMensajero = new T.Vector3();
+  const rutaClaus = rutaComprobada([
+    aMundo(sraClaus, 0, 0, 0),
+    new T.Vector3(7.5, -.18, 11.35),
+    new T.Vector3(4.24, -.18, 11.55),
+  ], .49);
+  const duracionRutaClaus = Math.max(1, rutaClaus.getLength() / 1.3);
+  const puntoClaus = new T.Vector3();
+  let progresoClaus = 0;
+  let faseClaus: "puesto" | "ida" | "visita" | "vuelta" = "puesto";
+  let cambioClaus = 0;
+  let primeraVisitaClaus = true;
+  function registrarMovil(
+    obj: T.Object3D, radio: number, prioridad: number, velocidad: number, zona?: string,
+    piernas?: T.Group[], cuerpo = obj,
+  ) {
+    const mundo = obj.getWorldPosition(new T.Vector3());
+    const agente = navegacion.agente({ x: mundo.x, z: mundo.z }, radio, prioridad, velocidad, zona);
+    if (velocidad > 0) {
+      agente.orientacion = { rumbo: 0, reposo: 0 };
+      if (obj !== santa.raiz) agente.holgura = .6;
+    }
+    return { obj, mundo, cuerpo, piernas, agente, anteriorXZ: new T.Vector2(), marcha: 0 };
+  }
+  const pasoMensajero = registrarMovil(mensajero.raiz, .56, 3, 8, undefined, mensajero.piernas);
+  const pasoBlacky = registrarMovil(blacky, .67, 2, 2.8, "rotulo-alto", undefined, perro);
+  const movilSanta = registrarMovil(santa.raiz, .64, 1, 7);
+  const pasoClaus = registrarMovil(sraClaus, .49, 1, 1.7);
+  const moviles = [
+    pasoMensajero, pasoBlacky, movilSanta,
+    pasoClaus,
+    registrarMovil(chocolatero.raiz, .45, 0, 1.7, undefined, chocolatero.piernas),
+    ...andantes.map(({ d }) => registrarMovil(d.raiz, .44, 0, 1.65, undefined, d.piernas)),
+    ...pinguinos.map(({ g }) => registrarMovil(g, .245, 0, 1.15, "hielo")),
+    ...conejos.map(({ g }) => registrarMovil(g, .24, 0, 1.1)),
+    ...zorros.map(({ g }) => registrarMovil(g, .43, 0, 1.45)),
+    ...guardias.map(({ g }, i) => registrarMovil(g, .64 * g.scale.x, 1, 0, i ? "anden" : undefined)),
+    ...[jefeEstacion, ...traviesos, ayudante, carpintero, envolvedor, inspector]
+      .map(({ raiz }) => registrarMovil(raiz, .44, 1, 0)),
+  ];
+  let navegacionIniciada = false;
+  let colocacionReducida = "";
+  function resolverMoviles(dt: number, poseReducida: string) {
+    const presentar = !navegacionIniciada || Boolean(poseReducida && poseReducida !== colocacionReducida);
+    colocacionReducida = poseReducida;
+    for (const { obj, agente, mundo, cuerpo, anteriorXZ } of moviles) {
+      anteriorXZ.set(agente.x, agente.z);
+      obj.getWorldPosition(mundo);
+      agente.activo = obj.visible;
+      agente.destino.x = mundo.x;
+      agente.destino.z = mundo.z;
+      if (agente.orientacion) {
+        agente.orientacion.reposo = Math.PI / 2 - cuerpo.rotation.y;
+        if (presentar) agente.orientacion.rumbo = agente.orientacion.reposo;
+      }
+    }
+    navegacion.resolver(dt, presentar);
+    navegacionIniciada = true;
+    for (const movil of moviles) {
+      const { obj, agente, mundo, cuerpo, anteriorXZ, piernas } = movil;
+      if (!agente.activo) continue;
+      if (agente.orientacion) cuerpo.rotation.y = Math.PI / 2 - agente.orientacion.rumbo;
+      if (agente.orientacion && !presentar && dt > 0) {
+        const recorrido = Math.hypot(agente.x - anteriorXZ.x, agente.z - anteriorXZ.y);
+        const impulso = T.MathUtils.smoothstep(recorrido / dt, .04, .65);
+        movil.marcha = T.MathUtils.lerp(movil.marcha, impulso, 1 - Math.exp(-dt * 18));
+        piernas?.forEach(pierna => { pierna.rotation.x *= movil.marcha; });
+      }
+      if (obj.parent) obj.parent.worldToLocal(mundo.set(agente.x, mundo.y, agente.z));
+      obj.position.x = mundo.x;
+      obj.position.z = mundo.z;
+    }
+  }
   agruparBloques();
   const SALIDA = .22, CAMBIO = .68;
   let mensajeroMostrado: string | undefined;
@@ -2914,6 +3400,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // Usar resolución CSS al arrancar. Ajustar solo el lienzo 3D tras medir
   // fotogramas continuos, sin cambiar el tamaño ni la nitidez del formulario.
   let inicioMesa = 0;
+  let tiempoSimulacion = 0, tiempoEntrega = 0;
   let escala = 1, anterior = 0, muestras = 0, acumulado = 0, ultimoAjuste = 0;
   function ajustarCalidad(ahora: number) {
     const delta = ahora - anterior;
@@ -2953,12 +3440,15 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       return;
     }
     // Mantener la misma suavidad de cámara independientemente de los FPS.
-    const pasos60 = anterior ? T.MathUtils.clamp((ahora - anterior) * .06, 0, 12) : 1;
+    const delta = anterior ? Math.max(0, (ahora - anterior) / 1000) : 1 / 60;
+    const dt = Math.min(delta, 0.05);
+    const pasos60 = dt * 60;
     ajustarCalidad(ahora);
     const alternar = preferencia.matches;
-    const ambiente = alternar ? 0 : ahora / 1000;
-    const animarBlacky = !alternar && enInicio() && !torreEnfocada() && !aro.visible;
-    pasearBlacky(animarBlacky ? pasos60 / 60 : 0, alternar);
+    if (!alternar) tiempoSimulacion += dt;
+    const ambiente = alternar ? 0 : tiempoSimulacion;
+    const animarBlacky = !alternar && (enInicio() || enViaje) && !torreEnfocada() && !aro.visible;
+    pasearBlacky(animarBlacky ? dt : 0, alternar);
     if(view==="mesa" || (view==="inicio" && !enViaje)) entregada=false;
     if(mensajeroMostrado===undefined || alternar){mensajeroMostrado=messenger;inicioCambio=-1;}
     else if(messenger!==mensajeroMostrado && inicioCambio<0) inicioCambio=ahora;
@@ -2972,13 +3462,18 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const plegando = view === "mesa" && game?.dataset.plegando === "true";
     if (!plegando) inicioPliegue = 0;
     else if (!inicioPliegue) inicioPliegue = ahora;
-    const segundos = Math.max(0, (ahora - inicio) / 1000);
+    // La carta espera al mensajero si el camino se estrecha durante la entrega.
+    if (enViaje && !alternar) {
+      mensajeroEnPorche ||= Math.hypot(pasoMensajero.agente.x - destinoPorche.x, pasoMensajero.agente.z - destinoPorche.z) < .22;
+      tiempoEntrega = Math.min(tiempoEntrega + dt, mensajeroEnPorche ? duracion : 3.78);
+    }
+    const segundos = tiempoEntrega;
     const t = entregada || (alternar && enViaje) ? duracion : enViaje ? segundos : 0;
     const lectura=Number(game?.dataset.lectura ?? 0);
-    if(lectura && !ultimaLectura) inicioCaminata=ahora;
-    const reloj=alternar?6:(ahora-inicioCaminata)/1000;
-    if(lectura!==ultimaLectura){ultimaLectura=lectura;inicioLectura=ahora;}
-    const gesto=alternar?1:(ahora-inicioLectura)/1000;
+    if(lectura && !ultimaLectura) inicioCaminata=ambiente;
+    const reloj=alternar?6:ambiente-inicioCaminata;
+    if(lectura!==ultimaLectura){ultimaLectura=lectura;inicioLectura=ambiente;}
+    const gesto=alternar?1:ambiente-inicioLectura;
     const regreso=suavizar(t,4.55,7.65);
     // El mensajero levanta la mano mientras el sobre aún está en el panel.
     const toma = plegando ? suavizar(ahora - inicioPliegue, 1150, 1850) : enViaje || entregada ? 1 : 0;
@@ -3005,8 +3500,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     coposVentana.instanceMatrix.needsUpdate = true;
     luzFuego.intensity = fuego.animar(ambiente);
 
-    mensajero.raiz.position.x = T.MathUtils.lerp(inicioMensajeroX, 1.32, avance-regreso);
-    mensajero.raiz.position.z = 22.7 - (avance-regreso)*12;
+    const trayecto = avance - regreso;
+    rutaMensajero.getPoint(T.MathUtils.clamp(trayecto, 0, 1), puntoMensajero);
+    mensajero.raiz.position.x = puntoMensajero.x;
+    mensajero.raiz.position.z = puntoMensajero.z;
     mensajero.raiz.rotation.y = T.MathUtils.lerp(.17, Math.PI / 2, suavizar(t, .64, 1.25)) + avance * .43 - suavizar(t,4.25,4.8)*2.35 + regreso*.42;
     mensajero.raiz.rotation.x=Math.sin(entrega*Math.PI)*.27;
     mensajero.cuerpo.position.y = Math.abs(Math.sin(paso)) * .092 * andando;
@@ -3042,7 +3539,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     // Fogata: suena mientras Santa está sentado en el sillón frente a la chimenea.
     const sentado=lectura>0 && asientoFinal>.9;
     if(sentado!==fogataEncendida){fogataEncendida=sentado;sonar(sentado?"fogata-on":"fogata-off");}
-    santa.raiz.position.set(2.55-5*camino,.05+.09*Math.abs(pisadaSillon)-.09*asientoFinal,10.2-11.66*camino);
+    santa.raiz.position.set(
+      2.55 - 5 * T.MathUtils.smoothstep(camino, .29, .84),
+      .05 + .09 * Math.abs(pisadaSillon) - .09 * asientoFinal,
+      10.2 - 9.1 * Math.min(1, camino / .72) - 2.56 * T.MathUtils.smoothstep(camino, .78, 1),
+    );
     if(lectura){
       santa.raiz.rotation.y=-2.73*suavizar(reloj,0,.4)*(1-suavizar(reloj,3.05,3.85));
       santa.brazos.forEach((brazo,i)=>{brazo.rotation.x=pisadaSillon*(i?-.5:.5)
@@ -3114,7 +3615,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       santa.piernas.forEach((p,i)=>{posa.px[i]=p.rotation.x;});
       hayPose=true; inicioRetorno=-1;
     }else{
-      if(hayPose){hayPose=false;inicioRetorno=ahora;}
+      if(hayPose){hayPose=false;inicioRetorno=ambiente;}
       if(!enViaje && !entregada){
         // Saludo ocasional con la mano mientras descansa.
         const ciclo=ambiente%9, saludo=ciclo>6.4?Math.sin((ciclo-6.4)/2.6*Math.PI):0;
@@ -3123,7 +3624,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         santa.cabeza.rotation.y+=saludo*.15;
       }
       if(inicioRetorno>=0){
-        const r=alternar?1:suavizar((ahora-inicioRetorno)/1000,0,1.8);
+        const r=alternar?1:suavizar(ambiente-inicioRetorno,0,1.8);
         const L=T.MathUtils.lerp;
         santa.raiz.position.lerpVectors(posa.pos,santa.raiz.position.clone(),r);
         santa.raiz.rotation.y=L(posa.ry,santa.raiz.rotation.y,r);
@@ -3136,95 +3637,55 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         if(r>=1) inicioRetorno=-1;
       }
     }
-    // ---- Sra. Claus ----
+    // El tramo frente al puesto y el porche se recorre en ambos sentidos.
     {
-      const dt=Math.min(.1,Math.max(0,(ahora-ultimoClaus)/1000)); ultimoClaus=ahora;
-      const enFase=(ahora-desdeClaus)/1000;
-      const conTaza=visitasClaus%2===1;
-      const santaLibre=!enViaje && !entregada && !lectura && !cartaAbierta.visible && inicioRetorno<0;
-      const pasar=(f: typeof faseClaus)=>{faseClaus=f;desdeClaus=ahora;};
-      const DUR_CHARLA=conTaza?14:9;
-      if(alternar){faseClaus="puesto";recorridoClaus=0;tazaConSanta=false;}
-      else if(faseClaus==="puesto"){ if(enFase>16 && santaLibre) pasar("ida"); }
-      else if(faseClaus==="ida"){
-        recorridoClaus=Math.min(1,recorridoClaus+dt/5);
-        if(!santaLibre) pasar("vuelta"); else if(recorridoClaus>=1) pasar("charla");
-      }else if(faseClaus==="charla"){
-        if(conTaza && enFase>1 && enFase<DUR_CHARLA-1.2) tazaConSanta=true;
-        if(conTaza && enFase>=DUR_CHARLA-1.2) tazaConSanta=false;
-        if(!santaLibre) pasar(tazaConSanta?"devuelve":"vuelta");
-        else if(enFase>DUR_CHARLA) pasar("vuelta");
-      }else if(faseClaus==="devuelve"){
-        if(enFase>.6) tazaConSanta=false;
-        if(enFase>1.1) pasar("vuelta");
-      }else{
-        recorridoClaus=Math.max(0,recorridoClaus-dt/5);
-        if(recorridoClaus<=0){visitasClaus++;pasar("puesto");}
+      const cambiarClaus = (fase: typeof faseClaus) => {
+        faseClaus = fase;
+        cambioClaus = ambiente;
+      };
+      const santaLibre = !enViaje && !lectura && !entregada;
+      if (alternar) {
+        progresoClaus = 0;
+        cambiarClaus("puesto");
+      } else if (faseClaus === "puesto" && santaLibre && ambiente - cambioClaus >= (primeraVisitaClaus ? 6 : 11)) {
+        primeraVisitaClaus = false;
+        cambiarClaus("ida");
+      } else if (faseClaus === "visita" && (!santaLibre || ambiente - cambioClaus >= 3.2)) {
+        cambiarClaus("vuelta");
       }
-      const andaClaus=faseClaus==="ida" || faseClaus==="vuelta";
-      const enPuesto=faseClaus==="puesto";
-      sraClaus.position.lerpVectors(casaClaus,visitaClaus,recorridoClaus);
-      sraClaus.position.y=andaClaus?Math.abs(Math.sin(ambiente*9))*.05:0;
-      sraClaus.rotation.z=andaClaus?Math.sin(ambiente*9)*.05:0;
-      const haciaSanta=Math.atan2(2.55-sraClaus.position.x,10.2-sraClaus.position.z);
-      const objetivo=enPuesto?-.5+Math.sin(ambiente*.4)*.12
-        :faseClaus==="ida"?Math.atan2(visitaClaus.x-casaClaus.x,visitaClaus.z-casaClaus.z)
-        :faseClaus==="vuelta"?Math.atan2(casaClaus.x-visitaClaus.x,casaClaus.z-visitaClaus.z):haciaSanta;
-      let dif=objetivo-giroClaus; dif=Math.atan2(Math.sin(dif),Math.cos(dif));
-      giroClaus+=dif*Math.min(1,dt*6);
-      sraClaus.rotation.y=giroClaus;
-      bandeja.visible=enPuesto;
-      bandeja.position.y=1.2+Math.sin(ambiente*1.6)*.025;
-      const tazaEnMano=conTaza && !enPuesto && !tazaConSanta;
-      tazaClaus.g.visible=tazaEnMano;
-      tazaSanta.g.visible=tazaConSanta;
-      // Brazo que entrega o recibe la taza
-      const alcance=faseClaus==="devuelve"?Math.sin(Math.min(1,enFase/1.1)*Math.PI)
-        :faseClaus==="charla" && conTaza?Math.sin(suavizar(enFase,.3,1.6)*Math.PI)+Math.sin(suavizar(enFase,DUR_CHARLA-1.9,DUR_CHARLA-.6)*Math.PI):0;
-      const [bIzq,bDer]=brazosClaus;
-      if(enPuesto){
-        brazosClaus.forEach((b)=>{b.rotation.x=-1.25+Math.sin(ambiente*1.6)*.03;b.rotation.z=0;});
-        cabezaClaus.rotation.set(0,Math.sin(ambiente*.7)*.3,0);
-      }else if(andaClaus){
-        bIzq.rotation.x=Math.sin(ambiente*9)*.45; bIzq.rotation.z=0;
-        bDer.rotation.x=tazaEnMano?-1.05:-Math.sin(ambiente*9)*.45; bDer.rotation.z=0;
-        cabezaClaus.rotation.set(0,0,0);
-      }else{
-        // Conversa: gesticula con una mano y asiente
-        bIzq.rotation.x=-.35-Math.max(0,Math.sin(ambiente*2.3))*.55; bIzq.rotation.z=Math.sin(ambiente*1.7)*.2;
-        bDer.rotation.x=(tazaEnMano?-1.05:-.25+Math.sin(ambiente*1.9)*.2)-alcance*.45; bDer.rotation.z=0;
-        cabezaClaus.rotation.set(Math.sin(ambiente*3.1)*.09,0,Math.sin(ambiente*1.3)*.06);
-      }
-      tazaClaus.g.rotation.x=-bDer.rotation.x;
-      // Santa se gira hacia ella mientras conversan, sorbe el chocolate y se lo devuelve
-      const cerca=(faseClaus==="charla" || faseClaus==="devuelve" || (faseClaus==="ida" && recorridoClaus>.85));
-      mirarSanta+=((cerca?1:0)-mirarSanta)*Math.min(1,dt*4);
-      if(mirarSanta>.001 && !cartaAbierta.visible && !lectura && t<2.5){
-        const haciaClaus=Math.atan2(sraClaus.position.x-santa.raiz.position.x,sraClaus.position.z-santa.raiz.position.z);
-        santa.raiz.rotation.y=T.MathUtils.lerp(santa.raiz.rotation.y,haciaClaus,mirarSanta);
-        if(faseClaus==="charla" && santaLibre){
-          const sorbo=tazaConSanta?Math.max(0,Math.sin((enFase-1.5)*1.4))**4:0;
-          santa.cabeza.rotation.x=Math.sin(ambiente*2.2)*.08-sorbo*.2;
-          santa.brazos[0].rotation.x=-.25-Math.max(0,Math.sin(ambiente*1.7+1))*.5;
-          santa.brazos[1].rotation.x=tazaConSanta?-1-sorbo*1.05-alcance*.35:-.14-alcance*1.2;
-          santa.brazos[1].rotation.z=.15;
-          // Una risa cálida a mitad de la charla
-          const risaC=enFase>4 && enFase<5.6?Math.abs(Math.sin((enFase-4)*10))*.04:0;
-          santa.cuerpo.position.y+=risaC;
-        }else if(faseClaus==="devuelve"){
-          santa.brazos[1].rotation.x=-1-alcance*.4;
-          santa.brazos[1].rotation.z=.15;
+
+      rutaClaus.getPoint(progresoClaus, puntoClaus);
+      const alcanzado = Math.hypot(pasoClaus.agente.x - puntoClaus.x, pasoClaus.agente.z - puntoClaus.z);
+      if (alcanzado < .34 && (faseClaus === "ida" || faseClaus === "vuelta")) {
+        const sentido = faseClaus === "ida" ? 1 : -1;
+        progresoClaus = T.MathUtils.clamp(progresoClaus + sentido * dt / duracionRutaClaus, 0, 1);
+        if (alcanzado < .11 && progresoClaus === (sentido > 0 ? 1 : 0)) {
+          cambiarClaus(sentido > 0 ? "visita" : "puesto");
         }
+        rutaClaus.getPoint(progresoClaus, puntoClaus);
       }
-      tazaSanta.g.rotation.x=-santa.brazos[1].rotation.x;
-      for(const {g,humo} of [tazaClaus,tazaSanta]){
-        if(!g.visible) continue;
-        humo.forEach((m)=>{
-          const q=(ambiente*.5+(m.userData.fase as number))%1;
-          m.position.set(Math.sin(q*7)*.04,.25+q*.5,0);
-          m.scale.setScalar(Math.max(.001,(.04+q*.08)*Math.sin(q*Math.PI)));
-        });
-      }
+      sraClaus.position.set(puntoClaus.x, .018 * pasoClaus.marcha * Math.abs(Math.sin(ambiente * 8)), puntoClaus.z);
+      sraClaus.rotation.z = pasoClaus.marcha * Math.sin(ambiente * 8) * .023;
+
+      const ciclo = (ambiente - cambioClaus) % 9;
+      const enPuesto = faseClaus === "puesto";
+      const viajando = faseClaus === "ida" || faseClaus === "vuelta";
+      const servir = enPuesto ? suavizar(ciclo, .6, 1.4) * (1 - suavizar(ciclo, 3.6, 4.3)) : 0;
+      const saludo = viajando ? 0 : suavizar(ciclo, .35, .85) * (1 - suavizar(ciclo, 2.1, 2.8));
+      const [bIzq, bDer] = brazosClaus;
+      bIzq.rotation.x = (enPuesto ? -1.22 : -.42) - saludo * .9;
+      bIzq.rotation.z = saludo * (.52 + .14 * Math.sin(ambiente * 10));
+      bDer.rotation.x = -1.22 - servir * .31;
+      cabezaClaus.rotation.set(-.12 * servir, Math.sin(ambiente * .7) * .16, saludo * .08);
+      bandeja.visible = enPuesto;
+      bandeja.position.y = 1.2 + .018 * Math.sin(ambiente * 1.6);
+      tazaClaus.g.visible = !enPuesto || (ciclo > 1.35 && ciclo < 4);
+      tazaClaus.g.rotation.x = -bDer.rotation.x;
+      tazaClaus.humo.forEach((m, i) => {
+        const q = (ambiente * .65 + i / tazaClaus.humo.length) % 1;
+        m.position.set(Math.sin(q * 7) * .04, .25 + q * .5, 0);
+        m.scale.setScalar(Math.max(.001, (.04 + q * .08) * Math.sin(q * Math.PI)));
+      });
     }
     sobre.visible=!plegando && !cartaAbierta.visible;
     const golpe=ambiente*3.1;
@@ -3263,6 +3724,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       p.material.opacity = .52 * Math.min(1, k * 9) * (1 - k);
     });
     animarMundo(ambiente);
+    movilSanta.agente.permitir = camino > .87 || inicioRetorno >= 0 ? "sillon" : undefined;
+    pasoMensajero.agente.prioridad = enViaje ? 3 : 1;
+    pasoBlacky.agente.velocidad = animarBlacky ? 2.8 : 0;
+    pasoMensajero.agente.pasoReservado = enViaje;
+    resolverMoviles(dt, alternar ? `${view}/${lectura}/${enViaje}/${enOrigen}` : "");
     chispasEntrega.visible = !aconsejar && enViaje && entrega >= 1 && !alternar;
     if (chispasEntrega.visible) {
       const centro = cartaAbierta.getWorldPosition(new T.Vector3());
@@ -3470,7 +3936,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
 
   function programar() {
-    if (!frame && renderer.domElement.isConnected) frame = requestAnimationFrame(dibujar);
+    if (!frame && !document.hidden && renderer.domElement.isConnected) frame = requestAnimationFrame(dibujar);
   }
 
   function ajustar() {
@@ -3487,7 +3953,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
 
   function alOcultar() {
-    if (document.hidden) omitirEntrega();
+    anterior = 0;
+    if (document.hidden) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    } else programar();
   }
 
   function alPerderContexto() {
@@ -3523,7 +3993,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     finalizar() { omitirEntrega(); entregada = true; programar(); },
     entregar() {
       if (document.hidden || !renderer.domElement.isConnected) return Promise.resolve();
-      inicio = performance.now();
+      mensajeroEnPorche = false;
+      tiempoEntrega = 0;
       entregada = false;
       enViaje = true;
       zancadas = 0;
