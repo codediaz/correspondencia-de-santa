@@ -656,12 +656,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const matEstrella = new T.MeshBasicMaterial({ color: crema, fog: false });
   extras.push(matEstrella);
   const cieloNocturno = grupo(escena, 0, 0, 0);
+  const estrellasFijas = grupo(cieloNocturno, 0, 0, 0);
   for (let i = 0; i < 110; i++) {
     const e = new T.Mesh(cubo, matEstrella);
     const lado = i % 6 === 0 ? .2 : .12;
     e.scale.setScalar(lado);
     e.position.set(Math.sin(i * 63) * 55, 7 + (i * 19 % 23), -34 - (i % 5));
-    cieloNocturno.add(e);
+    estrellasFijas.add(e);
   }
 
   // Tres siluetas de montañas bajas e irregulares, muy al fondo, fundidas con la niebla
@@ -2998,9 +2999,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // Aurora boreal: cortinas de luz ondulantes con degradado y mezcla aditiva
   const geoAurora = new T.PlaneGeometry(80, 10, 160, 1);
   extras.push(geoAurora);
+  const auroras = grupo(cieloNocturno, 0, 0, 0);
   const cortinas = ([["#2dffa0", 0, 0, 13], ["#2fd9e0", 2.1, -2, 14.2], ["#a68bff", 4.3, -4, 15.6]] as const).map(([color, fase, dz, y]) => {
     const m = new T.ShaderMaterial({
-      uniforms: { uTiempo: { value: 0 }, uFase: { value: fase }, uColor: { value: new T.Color(color) } },
+      uniforms: { uTiempo: { value: 0 }, uFase: { value: fase }, uColor: { value: new T.Color(color) }, uVisibilidad: { value: 1 } },
       vertexShader: `
         uniform float uTiempo; uniform float uFase; varying vec2 vUv;
         #include <common>
@@ -3014,7 +3016,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
           #include <logdepthbuf_vertex>
         }`,
       fragmentShader: `
-        uniform float uTiempo; uniform float uFase; uniform vec3 uColor; varying vec2 vUv;
+        uniform float uTiempo; uniform float uFase; uniform vec3 uColor; uniform float uVisibilidad; varying vec2 vUv;
         #include <logdepthbuf_pars_fragment>
         void main() {
           #include <logdepthbuf_fragment>
@@ -3023,7 +3025,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
           float bordes = smoothstep(0., .12, vUv.x) * (1. - smoothstep(.88, 1., vUv.x));
           float pulso = .75 + .25 * sin(uTiempo * .5 + uFase + vUv.x * 6.);
           vec3 c = mix(uColor, vec3(.85, 1., .95), (1. - vUv.y) * .25);
-          gl_FragColor = vec4(c, vertical * rayos * bordes * pulso * .55);
+          gl_FragColor = vec4(c, vertical * rayos * bordes * pulso * .55 * uVisibilidad);
           #include <colorspace_fragment>
         }`,
       transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
@@ -3031,7 +3033,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     extras.push(m);
     const cortina = new T.Mesh(geoAurora, m);
     cortina.position.set(-4, y, -28 + dz);
-    cieloNocturno.add(cortina);
+    auroras.add(cortina);
     return m;
   });
 
@@ -3226,7 +3228,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     // Una estrella fugaz cada 5–8 s (intervalo base 6.5 s con desfase pseudoaleatorio de ±1.5 s)
     const vuelta = Math.floor(a / 6.5), desfase = (vuelta * 0.618 % 1) * 1.5;
     const vida = a - vuelta * 6.5 - desfase, duracionFugaz = 1.3;
-    fugaz.visible = a > 0 && vida >= 0 && vida < duracionFugaz;
+    fugaz.visible = franja === "noche" && a > 0 && vida >= 0 && vida < duracionFugaz;
     if (fugaz.visible) {
       const f = vida / duracionFugaz, brillo = Math.sin(f * Math.PI);
       fugaz.position.set(-30 + (vuelta * 37 % 34), 17.5 + (vuelta * 13 % 3), -38).addScaledVector(direccionFugaz, f * 22);
@@ -4164,30 +4166,50 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   extras.push(boveda.malla.geometry, boveda.malla.material);
   const vidrioApagado = new T.Color("#5c7196"), blanco = new T.Color(0xffffff), tinte = new T.Color();
   let franja: Franja | undefined;
+  let minutoSolar = -1;
   let nocheBlacky = false;
   function ambientar() {
     encenderTorre();
-    const hora = horaAldea();
+    const ahora = ahoraLocal();
+    const hora = horaAldea(window.location.search, ahora);
     nocheBlacky = duermeBlacky(hora);
     const actual = franjaDeHora(hora);
-    if (actual === franja) return;
+    const tarde = actual === "atardecer";
+    const minuto = tarde ? (hora - 17) * 60 + ahora.getMinutes() : -1;
+    if (actual === franja && minuto === minutoSolar) return;
+    const cambio = actual !== franja;
+    minutoSolar = minuto;
     franja = actual;
     const ambiente = ambientes[franja];
     fondo.set(ambiente.horizonte);
     niebla.color.set(ambiente.horizonte);
     boveda.pintar(ambiente);
-    cieloNocturno.visible = franja === "noche";
+    // El fondo montañoso queda entre 60 y 70 unidades detrás de la aldea.
+    niebla.near = tarde ? 29 : 38;
+    niebla.far = tarde ? 122 : 115;
+    matReflejo.color.set(tarde ? "#ffb697" : "#ffffff");
+    matReflejo.opacity = tarde ? .32 : .16;
+    matSuelo.color.set(tarde ? "#f4dfdf" : "#d9e5f5");
+    matMonticulo.emissive.set(tarde ? "#503647" : "#2b3a52");
+
+    // Solo las primeras estrellas al empezar la tarde. Las cortinas llegan después.
+    cieloNocturno.visible = tarde || actual === "noche";
+    const visibles = tarde ? 8 + Math.round(42 * suavizar(minuto, 8, 118)) : 110;
+    estrellasFijas.children.forEach((e, i) => { e.visible = i < visibles; });
+    const aurora = tarde ? .18 * suavizar(minuto, 55, 120) : 1;
+    auroras.visible = aurora > 0;
+    cortinas.forEach(m => { m.uniforms.uVisibilidad.value = aurora; });
     luzCielo.color.set(ambiente.cielo);
     luzCielo.groundColor.set(ambiente.suelo);
     luzCielo.intensity = ambiente.difusa;
     luz.color.set(ambiente.sol);
     luz.intensity = ambiente.intensidad;
     luz.position.set(...ambiente.posicion);
-    luz.shadow.needsUpdate = true;
+    if (cambio) luz.shadow.needsUpdate = true;
     luzVentana.intensity = ambiente.contraluz;
     luzContorno.intensity = ambiente.contorno;
     matSuelo.emissive.set(ambiente.brilloNieve);
-    nivelFaroles = ambiente.faroles;
+    nivelFaroles = tarde ? T.MathUtils.lerp(ambiente.faroles, 1, suavizar(minuto, 0, 110)) : ambiente.faroles;
     lucesExteriores.forEach(({ luz: l, base }) => { l.intensity = base * nivelFaroles; });
     tinte.copy(vidrioApagado).lerp(blanco, nivelFaroles);
     vidrios.forEach(({ material, encendido }) => material.color.copy(encendido).multiply(tinte));
