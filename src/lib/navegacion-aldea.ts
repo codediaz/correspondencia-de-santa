@@ -17,6 +17,8 @@ export type AgenteAldea = PuntoXZ & {
   recalcular: number;
   pausaRodeo: number;
   pasoReservado?: boolean;
+  /** A quien va a ver: se para a su lado sin esquivarlo. La colisión entre ambos sigue activa. */
+  interlocutor?: AgenteAldea;
   velocidadActual: number;
   encuentro?: AgenteAldea;
   refugio?: PuntoXZ;
@@ -140,6 +142,10 @@ export class NavegacionAldea {
   private seAtraviesan(a: Perfil, b: AgenteAldea) {
     if ((a.softPassTimer ?? 0) > 0 || b.softPassTimer > 0) return true;
     return Boolean((a.pasoReservado && b.prioridad < PRIORIDAD_PRINCIPAL) || (b.pasoReservado && (a.prioridad ?? 0) < PRIORIDAD_PRINCIPAL));
+  }
+
+  private seReunen(a: AgenteAldea, b: AgenteAldea) {
+    return a.interlocutor === b || b.interlocutor === a;
   }
 
   private solapado(a: AgenteAldea) {
@@ -362,7 +368,7 @@ export class NavegacionAldea {
       }
       if (!a.cruce && a.intento !== undefined) {
         const contrario = activos.find(b => {
-          if (b === a || b.cruce || b.intento === undefined || this.seAtraviesan(a, b)) return false;
+          if (b === a || b.cruce || b.intento === undefined || this.seReunen(a, b) || this.seAtraviesan(a, b)) return false;
           const alcance = a.radio + b.radio;
           return distancia(a, b) < alcance + 1.3
             && Math.cos(b.intento - rumbo) < -.5
@@ -375,7 +381,7 @@ export class NavegacionAldea {
       const fx = Math.cos(rumbo), fz = Math.sin(rumbo);
       const miradaX = Math.cos(mirada), miradaZ = Math.sin(mirada);
       const frente = activos.find(b => {
-        if (a === b || a.cruce?.con === b || a.softPassTimer > 0) return false;
+        if (a === b || a.cruce?.con === b || a.softPassTimer > 0 || this.seReunen(a, b)) return false;
         const x = b.x - a.x, z = b.z - a.z, d = Math.hypot(x, z);
         if (b.pasoReservado && a.prioridad < PRIORIDAD_PRINCIPAL && b.orientacion && b.velocidadActual > .05) {
           const cos = Math.cos(b.orientacion.rumbo), sin = Math.sin(b.orientacion.rumbo);

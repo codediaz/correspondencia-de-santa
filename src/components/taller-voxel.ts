@@ -4460,7 +4460,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     if (enViaje && !alternar) {
       mensajeroEnPorche ||= Math.hypot(pasoMensajero.agente.x - destinoPorche.x, pasoMensajero.agente.z - destinoPorche.z) < .22
         && Math.hypot(movilSanta.agente.x - 2.55, movilSanta.agente.z - 10.2) < .32;
-      tiempoEntrega = Math.min(tiempoEntrega + dt, mensajeroEnPorche ? duracion : 3.78);
+      // Al irse, el recorrido lo espera si se retrasa: así no corta camino ni vuelve sobre sus pasos.
+      const { x, z, destino } = pasoMensajero.agente;
+      const ritmo = tiempoEntrega > 4.55 ? 1 - .85 * suavizar(Math.hypot(x - destino.x, z - destino.z), .5, 1.3) : 1;
+      tiempoEntrega = Math.min(tiempoEntrega + dt * ritmo, mensajeroEnPorche ? duracion : 3.78);
     }
     const segundos = tiempoEntrega;
     const t = entregada || (alternar && enViaje) ? duracion : enViaje ? segundos : 0;
@@ -4883,6 +4886,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     pasoBlacky.agente.velocidad = animarBlacky ? 2.8 : 0;
     pasoBlacky.agente.permitir = faseSiesta === "paseo" ? undefined : "cama-blacky";
     pasoMensajero.agente.pasoReservado = enViaje;
+    pasoMensajero.agente.interlocutor = enViaje ? movilSanta.agente : undefined;
     // El tope evita que recupere un retraso corriendo; quieto en el porche conserva su margen para apartarse.
     // Sentado no se mueve: nadie lo aparta del sillón al pasar cerca.
     movilSanta.agente.velocidad = sentadoCafeSanta >= 1 ? 0 : progresoCafeSanta > 0 ? 3.7 : 7;
@@ -4899,6 +4903,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       const diferencia = Math.PI / 2 - yaw - orientacion.rumbo;
       orientacion.rumbo += T.MathUtils.clamp(Math.atan2(Math.sin(diferencia), Math.cos(diferencia)) * (1 - Math.exp(-dt * 13 * peso)), -tope * dt, tope * dt);
       cuerpo.rotation.y = Math.PI / 2 - orientacion.rumbo;
+    }
+    if (enViaje && mensajeroEnPorche && t < 4.6) {
+      // Entrega la carta de frente a Santa.
+      const { x, z } = pasoMensajero.agente;
+      orientarPose(pasoMensajero.agente, mensajero.raiz, Math.atan2(movilSanta.agente.x - x, movilSanta.agente.z - z), .7, 5);
     }
     orientarPose(pasoBlacky.agente, perro, 1.12, faseSiesta === "cama" ? 1 : 0);
     orientarPose(pasoClaus.agente, sraClaus, giroCafeClaus, faseClaus === "giro" || faseClaus === "visita" ? 1 : sentadoCafeClaus, 3.6);

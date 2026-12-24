@@ -255,3 +255,26 @@ test("el desatasco no abre los muros a quien está encerrado", () => {
     assert.ok(a.x < 1 - .44);
   }
 });
+
+test("quien va a ver a alguien se para a su lado y se marcha sin volver", () => {
+  const nav = new NavegacionAldea();
+  const santa = nav.agente({ x: 2.55, z: 10.2 }, .64, 31, 7);
+  const mensajero = nav.agente({ x: 1.2, z: 14 }, .56, 50, 8);
+  mensajero.orientacion = { rumbo: -Math.PI / 2, reposo: 0 };
+  mensajero.interlocutor = santa;
+  mensajero.destino = { x: 1.32, z: 10.7 };
+  for (let i = 0; i < 180; i++) nav.resolver(1 / 60);
+  for (let i = 0; i < 60; i++) {
+    nav.resolver(1 / 60);
+    assert.ok(Math.hypot(mensajero.x - 1.32, mensajero.z - 10.7) < .05);
+  }
+  mensajero.destino = { x: 1.2, z: 16 };
+  let anterior = mensajero.z;
+  for (let i = 0; i < 240; i++) {
+    nav.resolver(1 / 60);
+    assert.ok(mensajero.z >= anterior - .01);
+    assert.ok(Math.hypot(mensajero.x - santa.x, mensajero.z - santa.z) >= 1.2);
+    anterior = mensajero.z;
+  }
+  assert.ok(mensajero.z > 15.9);
+});
