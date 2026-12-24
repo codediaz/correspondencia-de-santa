@@ -7,7 +7,7 @@ type Seccion = [number, number, number, number, string?, number?];
 export function crearBlacky(perro: T.Group, extras: (T.Material | T.BufferGeometry | T.Texture)[]) {
   const pelo = "#202126", sombra = "#15161a";
   const piel = new T.MeshPhongMaterial({
-    vertexColors: true, specular: 0x141418, shininess: 19, emissive: 0x08080a,
+    vertexColors: true, specular: 0x3a4a66, shininess: 14, emissive: 0x0a0b10,
   });
   extras.push(piel);
 
