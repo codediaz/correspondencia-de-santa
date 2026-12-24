@@ -5,6 +5,7 @@ import { punto, texturaHalo, tierraVoxel } from "./tierra-voxel";
 import { paises, type Luz } from "@/lib/origen";
 import { santaHorizonte, nieblaPolar } from "./santa-horizonte";
 import { ajustarRenderVoxel, liberarMallas } from "./materiales-voxel";
+import { topesFijos } from "@/lib/calidad-render";
 
 const rad = Math.PI / 180;
 
@@ -170,7 +171,7 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
   let alturaGlobo = 0, alturaSanta = 0;
   function ajustar() {
     const w = canvas.clientWidth, h = Math.max(1, canvas.clientHeight), ratio = w / h;
-    ajustarRenderVoxel(renderer, canvas, Math.min(devicePixelRatio, 2));
+    ajustarRenderVoxel(renderer, canvas, Math.min(devicePixelRatio, 2), topesFijos);
     cam.left = -5 * ratio; cam.right = 5 * ratio;
     const vertical = ratio <= 1.15;
     const cima = vertical ? 1.4 : -.18;

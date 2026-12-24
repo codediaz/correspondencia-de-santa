@@ -1,3 +1,4 @@
+import { CalidadRender } from "@/lib/calidad-render";
 import { NavegacionAldea } from "@/lib/navegacion-aldea";
 import mapaTierra from "@/lib/tierra.json";
 import { crearBlacky } from "./blacky";
@@ -8,7 +9,7 @@ import { pantallaMovil, tabletVertical } from "@/lib/pantalla";
 import * as T from "three";
 import { ambientes, bovedaPolar } from "./cielo-polar";
 import { ahoraLocal, duermeBlacky, franjaDeHora, horaAldea, inicioTorre, segundosTorre, lucesDeAdviento, LUCES_POR_NIVEL, type Franja } from "@/lib/hora-polar";
-import { ajustarRenderVoxel, crearFlama, crearRenderVoxel, superficiesVoxel, texturaPixel } from "./materiales-voxel";
+import { ajustarRenderVoxel, escalaMaximaDe, crearFlama, crearRenderVoxel, superficiesVoxel, texturaPixel } from "./materiales-voxel";
 
 const crema = "#ffe5b6";
 const oro = "#ffbd59";
@@ -5761,25 +5762,14 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // Usar resolución CSS al arrancar. Ajustar solo el lienzo 3D tras medir
   // fotogramas continuos, sin cambiar el tamaño ni la nitidez del formulario.
   let tiempoSimulacion = 0, tiempoEntrega = 0;
-  let escala = 1, anterior = 0, muestras = 0, acumulado = 0, ultimoAjuste = 0;
+  const calidad = new CalidadRender();
+  let anterior = 0;
   function ajustarCalidad(ahora: number) {
     const delta = ahora - anterior;
     const primera = !anterior;
     anterior = ahora;
-    if (preferencia.matches || !visible || document.hidden || primera || delta <= 0 ||
-        delta > 1000 || ahora - ultimoAjuste < 1200) return;
-    acumulado += delta;
-    muestras++;
-    if (muestras < 15 || (muestras < 120 && acumulado / muestras <= 21)) return;
-    const media = acumulado / muestras;
-    muestras = acumulado = 0;
-    const siguiente = media > 21 ? Math.max(.7, escala - .15)
-      : media < 17.3 ? Math.min(2, Math.max(1, window.devicePixelRatio || 1), escala + .1) : escala;
-    if (siguiente !== escala) {
-      ultimoAjuste = ahora;
-      escala = siguiente;
-      ajustarRenderVoxel(renderer, host, escala);
-    }
+    if (preferencia.matches || !visible || document.hidden || primera) return;
+    if (calidad.medir(delta, ahora, () => escalaMaximaDe(host))) ajustarRenderVoxel(renderer, host, calidad.escala);
   }
 
   // Acercamiento mientras Santa y la Sra. Claus toman chocolate: 0 es la portada y 1, la sala.
@@ -6613,7 +6603,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
 
   function ajustar() {
-    ajustarRenderVoxel(renderer, host, escala);
+    ajustarRenderVoxel(renderer, host, calidad.escala);
     programar();
   }
 

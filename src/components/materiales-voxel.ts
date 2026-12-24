@@ -1,4 +1,5 @@
 import * as T from "three";
+import { escalaMaxima, topesNitidos } from "@/lib/calidad-render";
 
 export function crearRenderVoxel(alpha = false, logarithmicDepthBuffer = false) {
   const renderer = new T.WebGLRenderer({ antialias: true, logarithmicDepthBuffer, alpha, powerPreference: "high-performance" });
@@ -7,11 +8,17 @@ export function crearRenderVoxel(alpha = false, logarithmicDepthBuffer = false) 
   return renderer;
 }
 
-export function ajustarRenderVoxel(renderer: T.WebGLRenderer, host: HTMLElement, escala?: number) {
+const esTactil = () => window.matchMedia("(pointer: coarse)").matches;
+
+/** Mayor escala que admiten la pantalla y los topes para el tamaño actual del lienzo. */
+export function escalaMaximaDe(host: HTMLElement, topes = topesNitidos) {
+  return Math.min(Math.max(1, window.devicePixelRatio || 1),
+    escalaMaxima(Math.max(1, host.clientWidth), Math.max(1, host.clientHeight), topes(esTactil())));
+}
+
+export function ajustarRenderVoxel(renderer: T.WebGLRenderer, host: HTMLElement, escala?: number, topes = topesNitidos) {
   const ancho = Math.max(1, host.clientWidth), alto = Math.max(1, host.clientHeight);
-  const movil = window.matchMedia("(pointer: coarse)").matches;
-  const ratio = Math.min(escala ?? (window.devicePixelRatio || 1), movil ? 1.5 : 2,
-    Math.sqrt((movil ? 1200000 : 1800000) / (ancho * alto)));
+  const ratio = Math.min(escala ?? (window.devicePixelRatio || 1), escalaMaxima(ancho, alto, topes(esTactil())));
   if (renderer.domElement.width === Math.floor(ancho * ratio) &&
       renderer.domElement.height === Math.floor(alto * ratio)) return;
   renderer.setDrawingBufferSize(ancho, alto, ratio);
