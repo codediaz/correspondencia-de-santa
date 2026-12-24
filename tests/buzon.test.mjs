@@ -661,3 +661,11 @@ test("el buzón no se vuelve a enviar si no cambió", async () => {
   assert.notEqual(nueva.headers.get("etag"), etag);
   assert.ok((await nueva.json()).cartas.length);
 });
+
+test("el bloqueo llega en el cuarto intento, no al enviar la tercera carta", () => {
+  const { limitar } = load("../src/lib/seguridad.ts");
+  const ip = "198.51.100.77", inicio = Date.now();
+  for (const restantes of [2, 1, 0]) assert.deepEqual(limitar(ip, inicio), { permitido: true, restantes, espera: 0 });
+  assert.deepEqual(limitar(ip, inicio + 60_000), { permitido: false, restantes: 0, espera: 240 });
+  assert.equal(limitar(ip, inicio + 300_000).permitido, true);
+});

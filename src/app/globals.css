@@ -668,8 +668,6 @@ html {background:#162238}
   100% {background-position:-30% 0,0 0}
 }
 @media (prefers-reduced-motion:reduce) {.game-title small,.game-title h1 {animation:none}}
-/* Velo nocturno suave: apaga las luces del camino justo detrás de las letras */
-.game-title {background:radial-gradient(ellipse 32rem 46% at 50% 50%,#0f172a94,#0f172a5c 55%,transparent),linear-gradient(transparent,#18141bea 85%)}
 
 /* ---- Cuenta regresiva: placa de madera con marco de latón ---------------------- */
 .rotulo-polo {flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:.5rem}
@@ -700,11 +698,15 @@ html {background:#162238}
 }
 
 /* ---- Cielo claro: velo oscuro detrás de los rótulos y botones más opacos ------- */
+/* --velo va de 0 (noche) a 1 (cielo claro) al ritmo del cielo: 8 s, como FUNDIDO_MS en taller-voxel.ts. */
+@property --velo {syntax:"<number>";inherits:true;initial-value:0}
+.polar-game[data-fundido] {transition:--velo 8s ease-in-out}
+.game-hud {background:linear-gradient(rgb(17 26 46/calc(.73 + .15*var(--velo))),rgb(17 26 46/calc(.33 + .22*var(--velo))) 55%,transparent)}
+.game-title {background:radial-gradient(ellipse 34rem 60% at 50% 55%,rgb(15 23 42/calc(.58 + .2*var(--velo))),rgb(15 23 42/calc(.36 + .14*var(--velo))) 55%,transparent),linear-gradient(transparent,#18141bea 85%)}
 .polar-game:is([data-franja=dia],[data-franja=amanecer],[data-franja=atardecer]) {
-  .game-hud {background:linear-gradient(#111a2ee0,#111a2e8c 55%,transparent)}
+  --velo:1;
   .game-hud strong {text-shadow:0 1px 3px #0c1322,0 0 10px #0c1322}
   .game-hud button:not(.cuenta-regresiva) {background:#251f23f2}
-  .game-title {background:radial-gradient(ellipse 34rem 62% at 50% 58%,#0f172ac7,#0f172a80 55%,transparent),linear-gradient(transparent,#141a2bf0 88%)}
   .game-title :is(small,h1) {filter:drop-shadow(0 1px 2px #0c1322) drop-shadow(0 2px 10px #0c1322e6)}
 }
 
@@ -1203,7 +1205,7 @@ body:has(.polar-guide) .cookie-attention {display:none}
 .paso-papel small,.paso-papel button {font:700 .78rem system-ui;color:#87412b}
 .paso-papel > button {float:right}
 .paso-papel h3 {font:700 clamp(1rem,2.6vw,1.4rem)/1.12 Georgia;color:#822228;margin-top:.28rem}
-.nota-mapa {font: .85rem/1.4 system-ui;overflow-wrap:anywhere}
+.nota-mapa {font:italic .76rem/1.4 Georgia,serif;color:#6b543c;overflow-wrap:anywhere}
 /* Píldora de papel con filo dorado */
 /* Paso 2: la opción automática va junto al título, antes de los campos */
 [data-etapa="2"] .titulo-paso {clear:right;display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.28rem}

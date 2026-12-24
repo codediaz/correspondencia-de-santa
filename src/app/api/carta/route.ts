@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
       429, { espera: limite.espera }, { "Retry-After": String(limite.espera) },
     );
   }
-  const cupo = { restantes: limite.restantes, espera: limite.espera };
+  const cupo = { restantes: limite.restantes };
 
   // 4. Honeypot: si un bot rellenó el campo oculto, simulamos éxito sin llamar a Gemini ni guardar nada
   if (sitio_web) {

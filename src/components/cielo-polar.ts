@@ -82,16 +82,16 @@ export function bovedaPolar() {
   };
   return {
     malla,
-    pintar({ horizonte, boveda }: Ambiente) {
-      malla.visible = !!boveda;
-      if (!boveda) return;
+    pintar(visible: boolean, cielo: { horizonte: T.Color; medio: T.Color; alto: T.Color; halo: T.Color; fuerza: number; altura: number }) {
+      malla.visible = visible;
+      if (!visible) return;
       const u = material.uniforms;
-      u.uHorizonte.value.set(horizonte);
-      u.uMedio.value.set(boveda.medio);
-      u.uAlto.value.set(boveda.alto);
-      u.uHalo.value.set(boveda.halo);
-      u.uFuerza.value = boveda.fuerza;
-      u.uAltura.value = boveda.altura ?? .3;
+      u.uHorizonte.value.copy(cielo.horizonte);
+      u.uMedio.value.copy(cielo.medio);
+      u.uAlto.value.copy(cielo.alto);
+      u.uHalo.value.copy(cielo.halo);
+      u.uFuerza.value = cielo.fuerza;
+      u.uAltura.value = cielo.altura;
     },
   };
 }

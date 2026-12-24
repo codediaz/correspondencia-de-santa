@@ -125,7 +125,7 @@ const segundosHasta = (t: number, ahora: number) => Math.max(1, Math.ceil((t + V
 
 /**
  * Registra un envío de la IP. Si ya agotó el cupo devuelve { permitido: false, espera };
- * si no, lo cuenta y devuelve cuántos quedan y, si era el último, cuánto falta para el siguiente.
+ * si no, lo cuenta y devuelve cuántos quedan. El bloqueo empieza en el intento siguiente al último permitido.
  */
 export function limitar(ip: string, ahora = Date.now()): { permitido: boolean; restantes: number; espera: number } {
   const recientes = (envios.get(ip) ?? []).filter((t) => ahora - t < VENTANA_MS);
@@ -137,8 +137,7 @@ export function limitar(ip: string, ahora = Date.now()): { permitido: boolean; r
   envios.set(ip, recientes);
   // Limpieza ocasional para que el mapa no crezca sin fin.
   if (envios.size > 5000) for (const [k, v] of envios) if (v.every((t) => ahora - t >= VENTANA_MS)) envios.delete(k);
-  const restantes = MAX_ENVIOS - recientes.length;
-  return { permitido: true, restantes, espera: restantes === 0 ? segundosHasta(recientes[0], ahora) : 0 };
+  return { permitido: true, restantes: MAX_ENVIOS - recientes.length, espera: 0 };
 }
 
 /** IP del cliente. En Cloud Run el balanceador añade la IP real al final de X-Forwarded-For. */

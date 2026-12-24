@@ -627,7 +627,7 @@ export default function Home() {
   }, [enviando, vista]);
   const [error, setError] = useState<string | null>(null);
 
-  // Bloqueo anti-abuso: tras 3 cartas en 5 minutos el servidor indica la espera y el formulario queda
+  // Bloqueo anti-abuso: en el cuarto intento en 5 minutos el servidor responde 429 con la espera y el formulario queda
   // deshabilitado (ni escribir ni enviar) con una cuenta regresiva. Se recuerda al recargar la página.
   const [bloqueoHasta, setBloqueoHasta] = useState(0);
   const [ahora, setAhora] = useState(0);
@@ -761,7 +761,7 @@ export default function Home() {
     aplicarSugerencia(SUGERENCIAS_RAPIDAS[(actual + 1) % SUGERENCIAS_RAPIDAS.length]);
   }
 
-  const avisoPublico = <p className="nota-mapa">{locale === "es" ? "Buzón público: durante 30 días cualquiera podrá ver tu nombre, ciudad, carta y la respuesta de Santa. Usa un apodo y no escribas apellidos, dirección ni teléfono." : "Public mailbox: for 30 days anyone can see your name, city, letter and Santa’s reply. Use a nickname and leave out last names, addresses and phone numbers."}</p>;
+  const avisoPublico = <p className="nota-mapa">{locale === "es" ? "Buzón público: nombre, ciudad, carta y respuesta se ven 30 días. Usa un apodo y evita datos personales." : "Public mailbox: name, city, letter and reply are visible for 30 days. Use a nickname and skip personal details."}</p>;
 
   async function manejarEnvio(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -892,7 +892,6 @@ export default function Home() {
           const evento = JSON.parse(linea);
           if (evento.inicio || evento.carta) {
             registro = evento.inicio ?? evento.carta;
-            if (evento.espera > 0) bloquearFormulario(evento.espera);
           }
           if (evento.respuesta || evento.local) registro = { ...registro, respuesta: evento.respuesta ?? evento.local };
           if (evento.fin) luz = evento.luz;

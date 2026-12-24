@@ -4754,6 +4754,87 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   let franja: Franja | undefined;
   let minutoSolar = -1;
   let nocheBlacky = false;
+  /** Lo que cambia con la hora: solo cielo y luces, nunca los personajes. El orden es el de `pintarCielo`. */
+  type Cielo = { colores: T.Color[]; numeros: number[]; ambiente: (typeof ambientes)[Franja] };
+  const FUNDIDO_MS = 8000;
+  let fundido: { desde: Cielo; hasta: Cielo; inicio: number; relevo: boolean } | undefined;
+  let cielo: Cielo | undefined;
+  function cieloDe(actual: Franja, minuto: number): Cielo {
+    const ambiente = ambientes[actual], tarde = actual === "atardecer", h = ambiente.horizonte;
+    // La noche no tiene bóveda: en el fundido se pinta lisa, del color del horizonte.
+    const boveda = ambiente.boveda ?? { medio: h, alto: h, halo: h, fuerza: 0 };
+    return {
+      ambiente,
+      colores: [
+        h, boveda.medio, boveda.alto, boveda.halo, ambiente.cielo, ambiente.suelo, ambiente.brilloNieve,
+        tarde ? "#ffb697" : "#ffffff", tarde ? "#f4dfdf" : "#d9e5f5", tarde ? "#503647" : "#2b3a52",
+      ].map(color => new T.Color(color)),
+      numeros: [
+        // El fondo montañoso queda entre 60 y 70 unidades detrás de la aldea.
+        tarde ? 29 : 38, tarde ? 122 : 115, tarde ? .32 : .16,
+        // Solo las primeras estrellas al empezar la tarde. Las cortinas llegan después.
+        tarde ? 8 + Math.round(42 * suavizar(minuto, 8, 118)) : actual === "noche" ? 110 : 0,
+        tarde ? .18 * suavizar(minuto, 55, 120) : actual === "noche" ? 1 : 0,
+        ambiente.difusa, ambiente.contraluz, ambiente.contorno,
+        tarde ? T.MathUtils.lerp(ambiente.faroles, 1, suavizar(minuto, 0, 110)) : ambiente.faroles,
+        boveda.fuerza, boveda.altura ?? .3,
+      ],
+    };
+  }
+  function pintarCielo({ colores, numeros }: Cielo, conBoveda: boolean) {
+    const [horizonte, medio, alto, halo, difusa, suelo, brilloNieve, reflejo, nieve, monticulo] = colores;
+    const [cerca, lejos, opacidadReflejo, estrellas, aurora, intensidad, contraluz, contorno, faroles, fuerza, altura] = numeros;
+    fondo.copy(horizonte);
+    niebla.color.copy(horizonte);
+    niebla.near = cerca;
+    niebla.far = lejos;
+    boveda.pintar(conBoveda, { horizonte, medio, alto, halo, fuerza, altura });
+    matReflejo.color.copy(reflejo);
+    matReflejo.opacity = opacidadReflejo;
+    matSuelo.color.copy(nieve);
+    matSuelo.emissive.copy(brilloNieve);
+    matMonticulo.emissive.copy(monticulo);
+    cieloNocturno.visible = estrellas > 0;
+    estrellasFijas.children.forEach((e, i) => { e.visible = i < estrellas; });
+    auroras.visible = aurora > 0;
+    cortinas.forEach(m => { m.uniforms.uVisibilidad.value = aurora; });
+    luzCielo.color.copy(difusa);
+    luzCielo.groundColor.copy(suelo);
+    luzCielo.intensity = intensidad;
+    luzVentana.intensity = contraluz;
+    luzContorno.intensity = contorno;
+    nivelFaroles = faroles;
+    lucesExteriores.forEach(({ luz: l, base }) => { l.intensity = base * nivelFaroles; });
+    tinte.copy(vidrioApagado).lerp(blanco, nivelFaroles);
+    vidrios.forEach(({ material, encendido }) => material.color.copy(encendido).multiply(tinte));
+    matLuz.opacity = nivelFaroles;
+    matBrilloFarol.opacity = .28 * nivelFaroles;
+    matBrilloCamino.opacity = .12 * nivelFaroles;
+  }
+  function ponerSol(ambiente: Cielo["ambiente"]) {
+    luz.color.set(ambiente.sol);
+    luz.position.set(...ambiente.posicion);
+    encuadrarSombra();
+  }
+  /** Un paso del fundido por cuadro. El sol se apaga, cambia de sitio sin que se vea saltar la sombra y vuelve. */
+  function avanzarFundido() {
+    if (!fundido) return;
+    const { desde, hasta, inicio } = fundido;
+    const k = Math.min(1, (performance.now() - inicio) / FUNDIDO_MS), s = suavizar(k, 0, 1);
+    if (k >= .5 && !fundido.relevo) { fundido.relevo = true; ponerSol(hasta.ambiente); }
+    luz.intensity = k < .5 ? desde.ambiente.intensidad * (1 - suavizar(k, 0, .5)) : hasta.ambiente.intensidad * suavizar(k, .5, 1);
+    if (k < 1) {
+      pintarCielo({
+        ambiente: hasta.ambiente,
+        colores: desde.colores.map((color, i) => color.clone().lerp(hasta.colores[i], s)),
+        numeros: desde.numeros.map((n, i) => T.MathUtils.lerp(n, hasta.numeros[i], s)),
+      }, true);
+      return;
+    }
+    fundido = undefined;
+    pintarCielo(hasta, !!hasta.ambiente.boveda);
+    delete game?.dataset.fundido;
+  }
   function ambientar() {
     encenderTorre();
     const ahora = ahoraLocal();
@@ -4763,45 +4844,19 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const tarde = actual === "atardecer";
     const minuto = tarde ? (hora - 17) * 60 + (inicioReloj === undefined ? ahora.getMinutes() : Math.floor(inicioReloj / 60) % 60) : -1;
     if (actual === franja && minuto === minutoSolar) return;
-    const cambio = actual !== franja;
+    const cambio = actual !== franja, anterior = cielo;
     minutoSolar = minuto;
     franja = actual;
-    const ambiente = ambientes[franja];
-    fondo.set(ambiente.horizonte);
-    niebla.color.set(ambiente.horizonte);
-    boveda.pintar(ambiente);
-    // El fondo montañoso queda entre 60 y 70 unidades detrás de la aldea.
-    niebla.near = tarde ? 29 : 38;
-    niebla.far = tarde ? 122 : 115;
-    matReflejo.color.set(tarde ? "#ffb697" : "#ffffff");
-    matReflejo.opacity = tarde ? .32 : .16;
-    matSuelo.color.set(tarde ? "#f4dfdf" : "#d9e5f5");
-    matMonticulo.emissive.set(tarde ? "#503647" : "#2b3a52");
-
-    // Solo las primeras estrellas al empezar la tarde. Las cortinas llegan después.
-    cieloNocturno.visible = tarde || actual === "noche";
-    const visibles = tarde ? 8 + Math.round(42 * suavizar(minuto, 8, 118)) : 110;
-    estrellasFijas.children.forEach((e, i) => { e.visible = i < visibles; });
-    const aurora = tarde ? .18 * suavizar(minuto, 55, 120) : 1;
-    auroras.visible = aurora > 0;
-    cortinas.forEach(m => { m.uniforms.uVisibilidad.value = aurora; });
-    luzCielo.color.set(ambiente.cielo);
-    luzCielo.groundColor.set(ambiente.suelo);
-    luzCielo.intensity = ambiente.difusa;
-    luz.color.set(ambiente.sol);
-    luz.intensity = ambiente.intensidad;
-    luz.position.set(...ambiente.posicion);
-    if (cambio) encuadrarSombra();
-    luzVentana.intensity = ambiente.contraluz;
-    luzContorno.intensity = ambiente.contorno;
-    matSuelo.emissive.set(ambiente.brilloNieve);
-    nivelFaroles = tarde ? T.MathUtils.lerp(ambiente.faroles, 1, suavizar(minuto, 0, 110)) : ambiente.faroles;
-    lucesExteriores.forEach(({ luz: l, base }) => { l.intensity = base * nivelFaroles; });
-    tinte.copy(vidrioApagado).lerp(blanco, nivelFaroles);
-    vidrios.forEach(({ material, encendido }) => material.color.copy(encendido).multiply(tinte));
-    matLuz.opacity = nivelFaroles;
-    matBrilloFarol.opacity = .28 * nivelFaroles;
-    matBrilloCamino.opacity = .12 * nivelFaroles;
+    cielo = cieloDe(actual, minuto);
+    if (cambio && anterior) {
+      fundido = { desde: anterior, hasta: cielo, inicio: performance.now(), relevo: false };
+      if (game) game.dataset.fundido = "";
+    } else if (fundido) {
+      fundido.hasta = cielo;
+    } else {
+      pintarCielo(cielo, !!cielo.ambiente.boveda);
+      if (cambio) { luz.intensity = cielo.ambiente.intensidad; ponerSol(cielo.ambiente); }
+    }
     // La hoja de estilos refuerza el contraste de los rótulos cuando el cielo es claro.
     if (game) game.dataset.franja = franja;
     programar();
@@ -5770,6 +5825,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const dt = Math.min(delta, 0.05);
     const pasos60 = dt * 60;
     ajustarCalidad(ahora);
+    avanzarFundido();
     const alternar = preferencia.matches;
     if (!alternar) tiempoSimulacion += dt;
     const ambiente = alternar ? 0 : tiempoSimulacion;
@@ -6531,7 +6587,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     // Los paneles móviles son opacos. Sus cambios de estado despiertan el
     // render mediante el observador al cerrar, girar el móvil o plegar.
     const tapado = movil.matches && (view === "buzon" || (view === "mesa" && !plegando));
-    if (!tapado && ((visible && !preferencia.matches) || enViaje)) programar();
+    if (!tapado && ((visible && (!preferencia.matches || fundido)) || enViaje)) programar();
   }
 
   // Los programas de la tarjeta gráfica se compilan a la vez y sin bloquear la página. Dibujar antes
@@ -6599,7 +6655,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   ajustar();
   ambientar();
   prepararProgramas();
-  const relojAmbiente = setInterval(ambientar, 15000);
+  const relojAmbiente = setInterval(ambientar, 1000);
   // Con movimiento reducido la escena no se anima, pero el reloj debe seguir en hora.
   const tictac = setInterval(() => { if (preferencia.matches && visible) programar(); }, 1000);
   const alMedianoche = (e: Event) => { repicar((e as CustomEvent<Repique>).detail); encenderTorre(); programar(); };
@@ -6634,6 +6690,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       clearInterval(tictac);
       window.removeEventListener("medianoche-aldea", alMedianoche);
       delete game?.dataset.franja;
+      delete game?.dataset.fundido;
       cambios.disconnect();
       medidas.disconnect();
       vista.disconnect();
