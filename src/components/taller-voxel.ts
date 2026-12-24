@@ -893,8 +893,30 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     navegacion.circulo(estanque.position.x + Math.cos(a) * 2.25, estanque.position.z + Math.sin(a) * 1.75, .36);
     bloque(estanque, Math.cos(a) * 2.25, .08, Math.sin(a) * 1.75, .55, .16 + (i % 3) * .04, .42, "#f4f9ff").rotation.y = -a;
   }
+  // Agujero de pesca, con su borde de nieve.
+  const agujero = new T.Vector3(1.5, .06, .05);
+  navegacion.circulo(estanque.position.x + agujero.x, estanque.position.z + agujero.z, .2);
+  for (const [dx, dz, w, d] of [[0, .22, .54, .1], [0, -.22, .54, .1], [.22, 0, .1, .36], [-.22, 0, .1, .36]]) bloque(estanque, agujero.x + dx, .08, agujero.z + dz, w, .07, d, "#f4f9ff");
+  bloque(estanque, agujero.x, .055, agujero.z, .36, .02, .36, "#173a5c");
+  const pez = grupo(estanque, agujero.x, 0, agujero.z);
+  bloque(pez, 0, 0, 0, .1, .13, .26, "#ff8a3c");
+  bloque(pez, 0, 0, -.17, .04, .17, .1, "#ffb066");
+  pez.visible = false;
+  /**
+   * Un paseo por el hielo: [segundo en que termina, qué hace, x, z]. Hay dos papeles y al acabar se los cambian:
+   * uno pesca mientras el otro patina y lo anima; luego se desliza de panza y bailan juntos.
+   */
+  type Tramo = [fin: number, accion: "anda" | "desliza" | "pesca" | "aletea" | "baila", x: number, z: number];
+  const CICLO_PINGUINOS = 30, PICA = 8.4;
+  const papelesPinguino: Tramo[][] = [
+    [[2.6, "anda", .75, -.8], [4, "anda", .97, .05], [11, "pesca", .97, .05], [13, "anda", .9, .8], [15.3, "desliza", -.65, .75],
+      [17, "aletea", -.65, .75], [20, "anda", -.3, .55], [25, "baila", -.3, .55], [27, "anda", -.65, .75], [30, "aletea", -.65, .75]],
+    [[2.3, "desliza", .9, .8], [4.2, "aletea", .9, .8], [6.5, "desliza", -.65, .75], [8, "anda", .15, .22], [17, "aletea", .15, .22],
+      [20, "anda", .5, .55], [25, "baila", .5, .55], [26, "anda", .75, .3], [27.3, "anda", .75, -.8], [29.6, "desliza", -1.1, -.88], [30, "aletea", -1.1, -.88]],
+  ];
   const pinguinos = [0, 1].map((k) => {
-    const g = grupo(estanque, 0, .05, k ? .57 : -.9);
+    const [, , x0, z0] = papelesPinguino[1 - k].at(-1)!;
+    const g = grupo(estanque, x0, .05, z0);
     g.scale.setScalar(1.15);
     const cuerpo = grupo(g, 0, 0, 0);
     bloque(cuerpo, 0, .32, 0, .36, .5, .3, "#24262e");
@@ -905,10 +927,14 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(cuerpo, .1, .44, .17, .1, .2, .06, k ? "#239c99" : "#d52d3f");
     for (const lado of [-1, 1]) {
       bloque(cuerpo, lado * .08, .7, .13, .045, .045, .02, "#ffffff");
-      bloque(cuerpo, lado * .2, .34, 0, .06, .3, .18, "#1c1d24").rotation.z = lado * .35;
       bloque(cuerpo, lado * .09, .04, .06, .1, .05, .16, "#f39a2a");
     }
-    return { g, cuerpo, fase: k * 2.4 };
+    const alas = [-1, 1].map((lado) => {
+      const ala = grupo(cuerpo, lado * .17, .48, 0);
+      bloque(ala, lado * .03, -.14, 0, .06, .3, .18, "#1c1d24");
+      return ala;
+    });
+    return { g, cuerpo, alas, mira: undefined as number | undefined };
   });
 
   // ---- Conejos blancos saltando junto a los pinos ----
@@ -1618,29 +1644,21 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   charcoLuz(frenteIglu.x, frenteIglu.z, 1.8);
   claros.push([15.6, -9.6, 3.2]);
 
-  // Guerra de bolas de nieve de orilla a orilla del estanque helado (a la izquierda), con su muñeco de nieve
-  const traviesos = [personaje(-12.8, 14, false, "#c9323b"), personaje(-4.1, 14.8, false, "#2f7a5a")];
+  // Guerra de bolas de nieve de orilla a orilla del estanque helado: corren entre estos puestos y lanzan por turnos
+  const puestosNieve = [
+    [[-12.6, 14.7], [-12.4, 16.6], [-12.8, 15.5], [-12.2, 17.2]],
+    [[-4.1, 14.8], [-4.9, 15.6], [-4.3, 13.9], [-5, 14.6]],
+  ];
+  const traviesos = [personaje(-12.6, 14.7, false, "#c9323b"), personaje(-4.1, 14.8, false, "#2f7a5a")];
   traviesos.forEach((d) => d.raiz.scale.setScalar(.66));
-  traviesos[0].raiz.rotation.y = Math.atan2(-4.1 + 12.8, 14.8 - 14);
-  traviesos[1].raiz.rotation.y = Math.atan2(-12.8 + 4.1, 14 - 14.8);
-  {
-    const m = grupo(fuera, -11.8, 0, 16.5);
-    m.rotation.y = .6;
-    bloque(m, 0, .45, 0, .9, .9, .9, "#f4f9ff");
-    bloque(m, 0, 1.15, 0, .66, .6, .66, "#f4f9ff");
-    bloque(m, 0, 1.7, 0, .48, .48, .48, "#f4f9ff");
-    bloque(m, 0, 1.7, .3, .08, .08, .26, "#ff8a3c");
-    for (const l of [-1, 1]) bloque(m, l * .1, 1.82, .245, .06, .06, .02, "#1d1b1f");
-    bloque(m, 0, 1.38, 0, .7, .1, .7, rojo);
-    bloque(m, .2, 1.22, .3, .12, .3, .06, rojo);
-    bloque(m, 0, 2, 0, .42, .08, .42, "#2b2a2e");
-    bloque(m, 0, 2.18, 0, .3, .3, .3, "#2b2a2e");
-  }
-  navegacion.circulo(-11.8, 16.5, .63);
-  for (const [x, z] of [[-13.6, 14.6], [-13.2, 16.2], [-12.4, 15.6]]) {
+  traviesos[0].raiz.rotation.y = Math.atan2(-4.1 + 12.6, 14.8 - 14.7);
+  traviesos[1].raiz.rotation.y = Math.atan2(-12.6 + 4.1, 14.7 - 14.8);
+  for (const [x, z] of [[-13.9, 14.6], [-13.7, 16.2], [-13.9, 15.4]]) {
     huella(fuera, x, z, .5, .5);
     bloque(fuera, x, .12, z, .5, .24, .5, "#f4f9ff");
   }
+  const salpicadura = Array.from({ length: 6 }, () => bloqueMovil(escena, 0, -10, 0, .1, .1, .1, "#ffffff"));
+  let turnoBola = -1;
   const bolaNieve = bloqueMovil(escena, 0, -10, 0, .2, .2, .2, "#ffffff");
   const desdeBola = new T.Vector3(), hastaBola = new T.Vector3();
   claros.push([-12.4, 15, 2.6]);
@@ -3000,17 +3018,55 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
     destellosTrineo.forEach((d, i) => d.scale.setScalar(.12 * Math.max(0, Math.sin(a * 1.8 + i * 2.1))));
 
-    // Pingüinos: caminan y se lanzan de panza sobre el hielo
-    pinguinos.forEach(({ g, cuerpo, fase }, i) => {
-      const u = a * .55 + fase, v = Math.cos(u);
-      rutasPinguinos[i].getPoint((Math.sin(u) + 1) / 2, puntoPinguino);
-      g.position.x = puntoPinguino.x - estanque.position.x;
-      g.position.z = puntoPinguino.z - estanque.position.z;
-      g.rotation.y = Math.tanh(v * 3) * 1.05;
-      const desliz = suavizar(Math.abs(v), .45, 1);
-      cuerpo.rotation.x = desliz * .48;
-      cuerpo.position.y = desliz * .1;
-      cuerpo.rotation.z = Math.sin(a * 8 + fase) * .08 * (1 - desliz);
+    // Pingüinos: pescan, patinan de panza, se animan y bailan
+    pez.visible = false;
+    pinguinos.forEach((p, i) => {
+      const { g, cuerpo, alas } = p, vuelta = Math.floor(a / CICLO_PINGUINOS), t = a % CICLO_PINGUINOS;
+      const papel = (i + vuelta) % 2, guion = papelesPinguino[papel];
+      const n = guion.findIndex(([fin]) => t < fin), [fin, accion, x, z] = guion[n];
+      const previo = n ? guion[n - 1] : papelesPinguino[1 - papel].at(-1)!, desde = n ? previo[0] : 0;
+      const q = (t - desde) / (fin - desde), avance = suavizar(q, 0, 1), pleno = Math.sin(Math.PI * q);
+      g.position.set(T.MathUtils.lerp(previo[2], x, avance), .05, T.MathUtils.lerp(previo[3], z, avance));
+      p.mira = accion === "pesca" ? Math.PI / 2 : accion === "baila" ? (papel ? -.75 : .75) : accion === "aletea" ? (papel && t > 8 && t < 11 ? 1.4 : .15) : undefined;
+      let inclinar = 0, alto = 0, ladear = 0, giro = 0, ala = .35;
+      if (accion === "anda") {
+        ladear = Math.sin(a * 11) * .15 * Math.min(1, pleno * 3);
+        alto = Math.abs(Math.sin(a * 11)) * .035;
+      } else if (accion === "desliza") {
+        const panza = suavizar(q, .06, .22) * (1 - suavizar(q, .8, .97));
+        inclinar = 1.4 * panza;
+        alto = .17 * panza + .16 * Math.sin(Math.PI * suavizar(q, 0, .24));
+        ala = .35 + .9 * panza;
+        giro = Math.PI * 2 * suavizar(q, .35, .75) * (papel ? 1 : 0);
+      } else if (accion === "pesca") {
+        // Espera asomado al agujero, da un respingo cuando pica y celebra la captura.
+        const espera = 1 - suavizar(t, PICA - .25, PICA + .15), fiesta = suavizar(t, PICA + .9, PICA + 1.1) * (1 - suavizar(t, 10.5, 11));
+        inclinar = .34 * espera * suavizar(q, 0, .12) + .05 * Math.sin(a * 2.2) * espera - .2 * Math.sin(Math.PI * suavizar(t, PICA, PICA + .9));
+        alto = fiesta * Math.abs(Math.sin(a * 9)) * .17;
+        ala = .35 + fiesta * (.9 + .5 * Math.sin(a * 18));
+        const vuelo = (t - PICA) / .8;
+        if (vuelo > 0 && vuelo < 1) {
+          pez.visible = true;
+          pez.position.set(T.MathUtils.lerp(agujero.x, x + .2, vuelo), .05 + .72 * vuelo + Math.sin(vuelo * Math.PI) * .75, T.MathUtils.lerp(agujero.z, z, vuelo));
+          pez.rotation.set(vuelo * 7, -Math.PI / 2, 0);
+          pez.scale.setScalar(1 - suavizar(vuelo, .85, 1) * .9);
+        }
+      } else if (accion === "aletea") {
+        const saltos = Math.max(0, Math.sin(a * 2.4 + i)) * Math.min(1, pleno * 4);
+        alto = saltos * Math.abs(Math.sin(a * 9 + i)) * .13;
+        ala = .35 + saltos * (.75 + .5 * Math.sin(a * 17));
+        ladear = Math.sin(a * 1.7 + i) * .05;
+      } else {
+        // Baile a compás: vaivén opuesto, saltito y una vuelta completa cada uno.
+        const compas = a * 5.2, ganas = Math.min(1, pleno * 4);
+        ladear = Math.sin(compas + papel * Math.PI) * .22 * ganas;
+        alto = Math.abs(Math.sin(compas)) * .1 * ganas;
+        ala = .35 + (.7 + .4 * Math.sin(compas * 2)) * ganas;
+        giro = Math.PI * 2 * suavizar(q, papel ? .55 : .25, papel ? .8 : .5);
+      }
+      cuerpo.rotation.set(inclinar, giro, ladear);
+      cuerpo.position.y = alto;
+      alas.forEach((parte, k) => { parte.rotation.z = (k ? 1 : -1) * ala; });
     });
     // Conejos saltando en pequeños círculos
     conejos.forEach(({ g, c, x, z, fase }) => {
@@ -3079,19 +3135,62 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         m.rotation.set(salto * 5, salto * 3, 0);
       });
     }
-    // Bolas de nieve: los dos elfos se las lanzan por turnos
+    // Bolas de nieve: corren a otro puesto, uno recoge nieve y lanza, y el otro la recibe, la esquiva o se agacha
     {
-      const ciclo = 2.6, vuelta = Math.floor(a / ciclo), f = (a % ciclo) / ciclo;
-      const lanza = traviesos[vuelta % 2], recibe = traviesos[(vuelta + 1) % 2];
-      const vuelo = T.MathUtils.clamp((f - .25) / .45, 0, 1);
-      traviesos.forEach((d) => { d.brazos[1].rotation.x = -.2; d.raiz.position.y = .05; });
-      lanza.brazos[1].rotation.x = f < .25 ? -f / .25 * 2.6 : -2.6 + vuelo * 2.2;
-      recibe.raiz.position.y = .05 + (vuelo > .85 ? Math.sin((vuelo - .85) / .15 * Math.PI) * .15 : 0);
-      lanza.mano.getWorldPosition(desdeBola);
-      recibe.cabeza.getWorldPosition(hastaBola);
-      bolaNieve.visible = a > 0 && vuelo > 0 && vuelo < 1;
+      const ciclo = 3.4, vuelta = Math.floor(a / ciclo), f = (a % ciclo) / ciclo;
+      const tirador = vuelta % 2, desenlace = (["acierta", "esquiva", "agacha", "acierta", "esquiva"] as const)[vuelta % 5];
+      const vuelo = T.MathUtils.clamp((f - .56) / .24, 0, 1), impacto = T.MathUtils.clamp((f - .8) / .18, 0, 1);
+      traviesos.forEach(({ raiz, cuerpo, cabeza, piernas, brazos }, i) => {
+        const tira = i === tirador;
+        // Quien esquiva sale corriendo hacia su siguiente puesto en cuanto ve venir la bola.
+        const puesto = vuelta + (!tira && desenlace === "esquiva" && f > .6 ? 1 : 0);
+        const [x, z] = puestosNieve[i][puesto % puestosNieve[i].length];
+        raiz.position.set(x, .05, z);
+        const paso = Math.sin(a * 12 + i) * .75;
+        piernas.forEach((pierna, k) => { pierna.rotation.x = k ? -paso : paso; });
+        cuerpo.rotation.x = 0;
+        cabeza.rotation.x = 0;
+        brazos.forEach((brazo) => { brazo.rotation.x = -.2; brazo.rotation.z = 0; });
+        if (tira) {
+          const recoge = Math.sin(Math.PI * T.MathUtils.clamp((f - .34) / .14, 0, 1));
+          const carga = suavizar(f, .45, .54), suelta = suavizar(f, .55, .62);
+          cuerpo.rotation.x = .75 * recoge - .16 * carga * (1 - suelta) + .22 * Math.sin(Math.PI * suavizar(f, .55, .72));
+          brazos[1].rotation.x = -.2 - .7 * recoge - 2.5 * carga + 2.2 * suelta;
+          if (desenlace === "acierta" && impacto > 0) {
+            // Celebra el blanco con los brazos en alto.
+            const fiesta = Math.sin(Math.PI * impacto);
+            brazos.forEach((brazo) => { brazo.rotation.x = -.5 - 2.2 * fiesta; });
+            raiz.position.y += Math.abs(Math.sin(impacto * Math.PI * 2)) * .2;
+          }
+        } else if (desenlace === "acierta") {
+          cuerpo.rotation.x = -.38 * Math.sin(Math.PI * impacto);
+          brazos.forEach((brazo, k) => { brazo.rotation.z = (k ? .9 : -.9) * Math.sin(Math.PI * impacto); });
+          cabeza.rotation.x = -.3 * Math.sin(Math.PI * impacto);
+        } else if (desenlace === "agacha") {
+          const abajo = suavizar(f, .64, .72) * (1 - suavizar(f, .84, .94));
+          cuerpo.rotation.x = 1.05 * abajo;
+          brazos.forEach((brazo) => { brazo.rotation.x = -.2 - 1.9 * abajo; });
+        }
+      });
+      if (f >= .56 && turnoBola !== vuelta) {
+        // Puntería fijada al soltarla: si el otro se aparta, la bola sigue y cae detrás.
+        turnoBola = vuelta;
+        traviesos[tirador].mano.getWorldPosition(desdeBola);
+        traviesos[1 - tirador].cabeza.getWorldPosition(hastaBola);
+        if (desenlace !== "acierta") {
+          hastaBola.x += Math.sign(hastaBola.x - desdeBola.x) * 1.3;
+          hastaBola.y = .1;
+        }
+      }
+      bolaNieve.visible = turnoBola === vuelta && vuelo > 0 && vuelo < 1;
       bolaNieve.position.lerpVectors(desdeBola, hastaBola, vuelo);
-      bolaNieve.position.y += Math.sin(vuelo * Math.PI) * 1.3 - vuelo * .25;
+      bolaNieve.position.y += Math.sin(vuelo * Math.PI) * 1.3;
+      salpicadura.forEach((copo, k) => {
+        copo.visible = turnoBola === vuelta && impacto > 0 && impacto < 1;
+        const angulo = k / salpicadura.length * Math.PI * 2;
+        copo.position.set(hastaBola.x + Math.cos(angulo) * .5 * impacto, Math.max(.05, hastaBola.y + .75 * impacto - 1.6 * impacto * impacto), hastaBola.z + Math.sin(angulo) * .5 * impacto);
+        copo.scale.setScalar(.13 * (1 - impacto * .8));
+      });
     }
     // Los juguetes viajan sin pausa del Taller al empaque. Todo sale de una única distancia recorrida.
     const recorrido = a * VELOCIDAD_CINTA;
@@ -4158,10 +4257,6 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     turno.ruta = comprobarLineas(turno.ruta);
     if (turno.vuelta) turno.vuelta = comprobarLineas(turno.vuelta);
   }
-  const rutasPinguinos = pinguinos.map(({ g }) => rutaComprobada(
-    [-.8, .8].map(x => aMundo(estanque, x, g.position.y, g.position.z)), .245, "hielo", .3,
-  ));
-  const puntoPinguino = new T.Vector3();
   const destinoPorche = new T.Vector3(1.32, .05, 10.7);
   const rutaMensajero = rutaComprobada([
     new T.Vector3(inicioMensajeroX, .05, 22.7), new T.Vector3(1.2, .05, 13.4), destinoPorche,
@@ -4228,11 +4323,16 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return { obj, mundo, cuerpo, piernas, agente, anteriorXZ: new T.Vector2(), marcha: 0 };
   }
   // Prioridad única por personaje: al cruzarse, solo se aparta el número menor.
-  const PRIORIDAD = { mensajeroActivo: 50, blacky: 40, santa: 31, claus: 30, mensajeroEnReposo: 29, quietos: 20, duendes: 15, zorros: 6, conejos: 4, pinguinos: 2 };
+  const PRIORIDAD = { mensajeroActivo: 50, blacky: 40, santa: 31, claus: 30, mensajeroEnReposo: 29, quietos: 20, duendes: 15, traviesos: 8, zorros: 6, conejos: 4, pinguinos: 2 };
   const pasoMensajero = registrarMovil(mensajero.raiz, .56, PRIORIDAD.mensajeroEnReposo, 8, undefined, mensajero.piernas);
   const pasoBlacky = registrarMovil(blacky, .67, PRIORIDAD.blacky, 2.8, "rotulo-alto", undefined, perro);
   const movilSanta = registrarMovil(santa.raiz, .64, PRIORIDAD.santa, 7);
   const pasoClaus = registrarMovil(sraClaus, .49, PRIORIDAD.claus, 1.7);
+  const pasosTraviesos = traviesos.map((d, i) => registrarMovil(d.raiz, .36, PRIORIDAD.traviesos - i, 2.3, undefined, d.piernas));
+  for (const { agente } of pasosTraviesos) agente.holgura = .42;
+  const pasosPinguinos = pinguinos.map(({ g }, i) => registrarMovil(g, .245, PRIORIDAD.pinguinos - i, 2.2, "hielo"));
+  // Juegan juntos: se acercan sin esquivarse.
+  pasosPinguinos[0].agente.interlocutor = pasosPinguinos[1].agente;
   const moviles = [
     pasoMensajero, pasoBlacky, movilSanta,
     pasoClaus,
@@ -4240,10 +4340,11 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     registrarMovil(chocolatero.raiz, .45, PRIORIDAD.duendes - andantes.length, 1.7, undefined, chocolatero.piernas),
     ...zorros.map(({ g }, i) => registrarMovil(g, .43, PRIORIDAD.zorros - i, 1.45)),
     ...conejos.map(({ g }, i) => registrarMovil(g, .24, PRIORIDAD.conejos - i, 1.1)),
-    ...pinguinos.map(({ g }, i) => registrarMovil(g, .245, PRIORIDAD.pinguinos - i, 1.15, "hielo")),
+    ...pasosPinguinos,
+    ...pasosTraviesos,
     ...guardias.map(({ g }, i) => registrarMovil(g, .64 * g.scale.x, PRIORIDAD.quietos + i, 0, i ? "anden" : undefined)),
     registrarMovil(ayudante.raiz, .44, PRIORIDAD.quietos + 2, 0, "silla-streamer"),
-    ...[jefeEstacion, ...traviesos, empaquetador, envolvedor, archivista]
+    ...[jefeEstacion, empaquetador, envolvedor, archivista]
       .map(({ raiz }, i) => registrarMovil(raiz, .44, PRIORIDAD.quietos + 3 + i, 0)),
   ];
   let navegacionIniciada = false;
@@ -4904,6 +5005,16 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       orientacion.rumbo += T.MathUtils.clamp(Math.atan2(Math.sin(diferencia), Math.cos(diferencia)) * (1 - Math.exp(-dt * 13 * peso)), -tope * dt, tope * dt);
       cuerpo.rotation.y = Math.PI / 2 - orientacion.rumbo;
     }
+    // Los duendes de la nieve se encaran al detenerse y los pingüinos miran a lo que hacen.
+    const llegado = ({ x, z, destino }: typeof movilSanta.agente) => Math.hypot(x - destino.x, z - destino.z) < .16;
+    pasosTraviesos.forEach(({ agente }, i) => {
+      const rival = pasosTraviesos[1 - i].agente;
+      if (llegado(agente)) orientarPose(agente, traviesos[i].raiz, Math.atan2(rival.x - agente.x, rival.z - agente.z), .8, 7);
+    });
+    pasosPinguinos.forEach(({ agente }, i) => {
+      const { g, mira } = pinguinos[i];
+      if (mira !== undefined && llegado(agente)) orientarPose(agente, g, mira, .5, 5);
+    });
     if (enViaje && mensajeroEnPorche && t < 4.6) {
       // Entrega la carta de frente a Santa.
       const { x, z } = pasoMensajero.agente;
