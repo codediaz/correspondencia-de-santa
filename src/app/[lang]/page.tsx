@@ -8,7 +8,8 @@ import { movilHorizontal, pantallaMovil } from "@/lib/pantalla";
 import { useLanguage } from "@/components/language";
 import dynamic from "next/dynamic";
 import { paises, coordenadas, normalizar, type Luz } from "@/lib/origen";
-import { useCallback, useMemo, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
+import { useAvisoDespejado } from "@/components/aviso-cookies";
 import { TallerPolar, type TallerPolarHandle } from "@/components/taller-polar";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Bandera } from "@/components/bandera";
@@ -261,18 +262,25 @@ export default function Home() {
     },demora);
     return ()=>clearTimeout(espera);
   },[telon,navidad,nocheLista,fotoMs]);
-  // Primera visita: se abre la guía sola.
-  useEffect(() => {
+  // Primera visita: la guía se abre sola cuando el aviso de cookies deja libre la pantalla.
+  // Si para entonces ya se está haciendo otra cosa, no interrumpe y queda para la próxima visita.
+  const cookiesDespejadas = useAvisoDespejado();
+  const abrirGuiaInicial = useEffectEvent(() => {
+    if (vista !== "inicio" || paso >= 0 || torre || telon || navidad) return;
     try {
-      if (!esNavidad() && !relojRetenido() && !localStorage.getItem("guia-polar-v2")) {
-        const frame = requestAnimationFrame(() => {
-          setPaso(0);
-          try { localStorage.setItem("guia-polar-v2","1"); } catch {}
-        });
-        return () => cancelAnimationFrame(frame);
-      }
+      if (!esNavidad() && !relojRetenido() && !localStorage.getItem("guia-polar-v2")) setPaso(0);
     } catch {}
-  }, []);
+  });
+  useEffect(() => {
+    if (!cookiesDespejadas) return;
+    const frame = requestAnimationFrame(() => abrirGuiaInicial());
+    return () => cancelAnimationFrame(frame);
+  }, [cookiesDespejadas]);
+  // Abierta sola o con el botón «?», ya no vuelve a salir por su cuenta.
+  const guiaAbierta = paso >= 0;
+  useEffect(() => {
+    if (guiaAbierta) try { localStorage.setItem("guia-polar-v2","1"); } catch {}
+  }, [guiaAbierta]);
   // Los navegadores no dejan sonar audio sin un gesto: mientras siga retenido, cada toque, clic o tecla lo reintenta.
   useEffect(() => {
     if (!sonido || corriendo || !motor) return;

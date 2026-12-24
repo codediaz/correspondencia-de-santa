@@ -1,9 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLanguage } from "@/components/language";
 
 const KEY = "aviso-cookies-v1";
+
+// La guía espera a que el aviso deje de tapar la pantalla: aceptado (ahora o antes) o plegado en la galleta.
+let despejado = false;
+const oyentes = new Set<() => void>();
+function despejar() {
+  despejado = true;
+  oyentes.forEach(avisar => avisar());
+}
+function escuchar(avisar: () => void) {
+  oyentes.add(avisar);
+  return () => { oyentes.delete(avisar); };
+}
+export const useAvisoDespejado = () => useSyncExternalStore(escuchar, () => despejado, () => false);
 
 export function AvisoCookies() {
   const { locale } = useLanguage();
@@ -13,7 +26,7 @@ export function AvisoCookies() {
 
   useEffect(() => {
     try {
-      if (localStorage.getItem(KEY) === "aceptado") return;
+      if (localStorage.getItem(KEY) === "aceptado") { despejar(); return; }
     } catch {}
     const mostrar = window.setTimeout(() => setEstado("aviso"), 1000);
     return () => window.clearTimeout(mostrar);
@@ -21,13 +34,14 @@ export function AvisoCookies() {
 
   useEffect(() => {
     if (estado !== "aviso" || details) return;
-    const reducir = window.setTimeout(() => setEstado("galleta"), 5000);
+    const reducir = window.setTimeout(() => { setEstado("galleta"); despejar(); }, 5000);
     return () => window.clearTimeout(reducir);
   }, [estado, details]);
 
   function aceptar() {
     try { localStorage.setItem(KEY, "aceptado"); } catch {}
     setEstado("oculto");
+    despejar();
   }
 
   if (estado === "pendiente" || estado === "oculto") return null;

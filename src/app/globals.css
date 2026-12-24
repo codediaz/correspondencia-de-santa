@@ -812,6 +812,8 @@ html {background:#162238}
 .puntos-guia {display:flex;justify-content:center;gap:.4rem;margin:0 0 .8rem;padding:0;list-style:none}
 .puntos-guia button {display:block;width:.55rem;height:.55rem;padding:0!important;border-radius:50%!important;border:1px solid #c29963!important;background:transparent;transition:background .2s,transform .2s}
 .puntos-guia button[aria-current=step] {background:#e5c17b;transform:scale(1.3)}
+/* La galleta quedaría encima de «Saltar»: vuelve al cerrar la guía. */
+body:has(.polar-guide) .cookie-attention {display:none}
 /* Botón del HUD que la guía está señalando */
 .game-hud .resaltado-guia {position:relative;outline:2px solid #e5c17b;outline-offset:3px;border-radius:2rem;animation:resalta-hud 1.4s ease-in-out infinite}
 @keyframes resalta-hud {50% {outline-color:#e5c17b33;box-shadow:0 0 18px #e5c17b88}}
