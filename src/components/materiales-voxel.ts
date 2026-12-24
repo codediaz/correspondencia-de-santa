@@ -16,11 +16,13 @@ export function ajustarRenderVoxel(renderer: T.WebGLRenderer, host: HTMLElement,
   renderer.setDrawingBufferSize(ancho, alto, ratio);
 }
 
-export function texturaPixel(canvas: HTMLCanvasElement) {
+/** De cerca conserva el píxel; de lejos se promedia para no centellear con el vaivén de la cámara (`promediar`). */
+export function texturaPixel(canvas: HTMLCanvasElement, promediar = true) {
   const textura = new T.CanvasTexture(canvas);
   textura.colorSpace = T.SRGBColorSpace;
-  textura.magFilter = textura.minFilter = T.NearestFilter;
-  textura.generateMipmaps = false;
+  textura.magFilter = T.NearestFilter;
+  textura.minFilter = promediar ? T.LinearMipmapLinearFilter : T.NearestFilter;
+  textura.generateMipmaps = promediar;
   return textura;
 }
 
@@ -78,7 +80,8 @@ export function crearFlama() {
       }
     }
   }
-  const mapa = texturaPixel(ctx.canvas);
+  // Los cuadros del atlas están pegados: al promediarlos se mezclarían.
+  const mapa = texturaPixel(ctx.canvas, false);
   mapa.repeat.x = 1 / cuadros;
   const material = new T.MeshBasicMaterial({ map: mapa, side: T.DoubleSide, transparent: true,
     depthWrite: false, alphaTest: .5, toneMapped: false, forceSinglePass: true });

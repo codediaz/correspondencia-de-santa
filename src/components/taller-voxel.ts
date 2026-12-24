@@ -148,6 +148,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return pieza;
   }
 
+  // Dos caras en el mismo plano se disputan cada píxel y titilan al moverse la cámara. Un grosor
+  // extra invisible, distinto entre piezas vecinas, decide siempre cuál queda delante.
+  function separarCaras() {
+    let orden = 0;
+    for (const pieza of fijas) pieza.scale.addScalar((orden++ * 7 % 19) * .0006);
+  }
+
   function agruparBloques() {
     type Pieza = ReturnType<typeof bloque>;
     const grupos = new Map<T.Object3D, Map<string, Pieza[]>>();
@@ -245,7 +252,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
   for (let i = 0; i < 20; i++) {
     const x = -7.6 + i * .8;
-    bloque(sala, x, -.055, 2.75, .78, .1, 15.5, ["#955b43", "#844b36", "#a16849"][i % 3], false, "madera");
+    bloque(sala, x, -.055, 2.75, .78, .1, 15.52, ["#955b43", "#844b36", "#a16849"][i % 3], false, "madera");
     for (let j = 0; j < 4; j++) {
       bloqueCapa(sala, x, .001, -4 + j * 3.4 + i % 3 * .6, .77, .013, .025, "#644034");
     }
@@ -270,9 +277,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       if (x < 0 && ((z > -.85 && z < 3.25) || (z > 7.5 && z < 9.3))) continue;
       bloque(sala, x - Math.sign(x) * .15, 3.5, z, .07, 4.5, .13, nogalFino);
     }
-    bloque(sala, x, .58, 2.75, .36, 1.16, 15.5, madera);
-    bloque(sala, x, 1.19, 2.75, .43, .1, 15.5, "#c18450");
-    for (const z of [-4.5, -.8, 3.2, 7]) bloque(sala, x, 3, z, .45, 6, .2, madera);
+    // Zócalo y moldura asoman un poco por el frente: a ras de la pared, las esquinas titilaban.
+    bloque(sala, x, .58, 2.75, .36, 1.16, 15.54, madera);
+    bloque(sala, x, 1.19, 2.75, .43, .1, 15.58, "#c18450");
+    for (const z of [-4.5, -.8, 3.2, 7]) bloque(sala, x, 2.99, z, .45, 6, .2, madera);
   }
   for (let i = 0; i < 26; i++) {
     bloque(sala, -7.7 + i * .6, .56, -4.54, .57, 1.12, .22, i % 2 ? madera : "#885138");
@@ -2886,7 +2894,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(sala, 0, BASE_TECHO + 3.1, frenteTecho - .1, .3, 2.1, .3, "#2e1c10");
 
   // Corona navideña voxel con lazo rojo en el centro del hastial
-  const corona = grupo(sala, 0, BASE_TECHO + 1.15, frenteTecho - .05);
+  const corona = grupo(sala, 0, BASE_TECHO + 1.15, frenteTecho - .03);
   for (let i = 0; i < 18; i++) {
     const a = i / 18 * Math.PI * 2;
     bloque(corona, Math.cos(a) * .62, Math.sin(a) * .62, 0, .3, .3, .22, i % 3 ? "#245a3f" : "#1d4632").rotation.z = a;
@@ -4839,6 +4847,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       brazo.rotation.z = gestoBrazos.z[i];
     });
   }
+  separarCaras();
   agruparBloques();
   const SALIDA = .22, CAMBIO = .68;
   let mensajeroMostrado: string | undefined;
@@ -5669,8 +5678,26 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     if (!tapado && ((visible && !preferencia.matches) || enViaje)) programar();
   }
 
+  // Los programas de la tarjeta gráfica se compilan a la vez y sin bloquear la página. Dibujar antes
+  // de que terminen obligaría a esperarlos uno por uno, con la pantalla de carga congelada.
+  let preparada = false, esperaProgramas = 0;
+  function prepararProgramas() {
+    renderer.compile(escena, camara);
+    const programas = (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
+    const limite = performance.now() + 8000;
+    const revisar = () => {
+      if (performance.now() < limite && !programas.every(programa => programa.isReady())) {
+        esperaProgramas = window.setTimeout(revisar, 16);
+        return;
+      }
+      preparada = true;
+      programar();
+    };
+    revisar();
+  }
+
   function programar() {
-    if (!frame && !document.hidden && renderer.domElement.isConnected) frame = requestAnimationFrame(dibujar);
+    if (preparada && !frame && !document.hidden && renderer.domElement.isConnected) frame = requestAnimationFrame(dibujar);
   }
 
   function ajustar() {
@@ -5715,6 +5742,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   if(game)cambios.observe(game,{attributes:true});
   ajustar();
   ambientar();
+  prepararProgramas();
   const relojAmbiente = setInterval(ambientar, 15000);
   // Con movimiento reducido la escena no se anima, pero el reloj debe seguir en hora.
   const tictac = setInterval(() => { if (preferencia.matches && visible) programar(); }, 1000);
@@ -5744,6 +5772,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       host.removeEventListener("pointerup", alSoltar);
       host.removeEventListener("pointercancel", alSoltar);
       host.removeEventListener("wheel", alRueda);
+      clearTimeout(esperaProgramas);
       clearInterval(relojAmbiente);
       clearInterval(tictac);
       window.removeEventListener("medianoche-aldea", alMedianoche);
