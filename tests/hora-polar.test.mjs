@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 process.env.TZ = "America/Guayaquil";
-const { inicioTorre, segundosTorre, duermeBlacky, horaAldea, franjaDeHora, franjaLocal, cuentaNavidad, lucesDeAdviento, desfaseDePrueba, duracionDePrueba, msHastaNavidad } = createRequire(import.meta.url)("../src/lib/hora-polar.ts");
+const { inicioTorre, segundosTorre, duermeBlacky, horaAldea, franjaDeHora, franjaLocal, cuentaNavidad, lucesDeAdviento, desfaseDePrueba, duracionDePrueba, msHastaNavidad, recienPasadaMedianoche } = createRequire(import.meta.url)("../src/lib/hora-polar.ts");
 
 test("cada hora cae en su franja", () => {
   const horas = { noche: [0, 5, 19, 23], amanecer: [6, 7], dia: [8, 16], atardecer: [17, 18] };
@@ -72,4 +72,10 @@ test("sin hora válida la torre usa la misma hora local que la cuenta", () => {
     assert.equal(segundosTorre(inicioTorre("?hora=" + valor), 15000, local), 30600.125);
   }
   assert.equal(segundosTorre(inicioTorre(""), 0, local), 30600.125);
+});
+
+test("solo los cinco primeros minutos del 25 cuentan como recién pasada la medianoche", () => {
+  const en = (dia, h, m, s) => recienPasadaMedianoche(new Date(2026, 11, dia, h, m, s));
+  assert.deepEqual([en(25, 0, 0, 0), en(25, 0, 0, 30), en(25, 0, 4, 59)], [true, true, true]);
+  assert.deepEqual([en(24, 23, 59, 59), en(25, 0, 5, 0), en(25, 12, 0, 0), en(26, 0, 0, 30)], [false, false, false, false]);
 });
