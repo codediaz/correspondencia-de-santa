@@ -49,6 +49,20 @@ export function ahoraLocal(): Date {
   return new Date((retenido ?? Date.now()) + desfase);
 }
 
+/** Segundos desde medianoche al cargar la página. Solo afecta a la esfera de la torre. */
+export function inicioTorre(busqueda: string): number | undefined {
+  const hora = new URLSearchParams(busqueda).get("hora") ?? "";
+  const partes = /^([01]?\d|2[0-3])(?::([0-5]\d))?$/.exec(hora);
+  if (!partes) return undefined;
+  return Number(partes[1]) * 3600 + Number(partes[2] ?? 0) * 60;
+}
+
+export function segundosTorre(inicio: number | undefined, transcurridosMs: number, local = ahoraLocal): number {
+  if (inicio !== undefined) return (inicio + transcurridosMs / 1000) % 86400;
+  const fecha = local();
+  return fecha.getHours() * 3600 + fecha.getMinutes() * 60 + fecha.getSeconds() + fecha.getMilliseconds() / 1000;
+}
+
 export const LUCES_POR_NIVEL = 8;
 /** Luces encendidas en la torre: una por cada día de diciembre, hasta las 24 (tres niveles) en Nochebuena. */
 export function lucesDeAdviento(ahora: Date): number {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 process.env.TZ = "America/Guayaquil";
-const { duermeBlacky, horaAldea, franjaDeHora, franjaLocal, cuentaNavidad, lucesDeAdviento, desfaseDePrueba, duracionDePrueba, msHastaNavidad } = createRequire(import.meta.url)("../src/lib/hora-polar.ts");
+const { inicioTorre, segundosTorre, duermeBlacky, horaAldea, franjaDeHora, franjaLocal, cuentaNavidad, lucesDeAdviento, desfaseDePrueba, duracionDePrueba, msHastaNavidad } = createRequire(import.meta.url)("../src/lib/hora-polar.ts");
 
 test("cada hora cae en su franja", () => {
   const horas = { noche: [0, 5, 19, 23], amanecer: [6, 7], dia: [8, 16], atardecer: [17, 18] };
@@ -56,4 +56,19 @@ test("Blacky duerme de 22:00 a 7:00 según el reloj de la aldea", () => {
   const madrugada = new Date(2026, 11, 23, 6, 59, 59);
   assert.equal(duermeBlacky(horaAldea("", madrugada)), true);
   assert.equal(duermeBlacky(horaAldea("?hora=7", madrugada)), false);
+});
+
+test("la torre avanza desde la navegación, incluso tras una pausa o al cruzar medianoche", () => {
+  assert.equal(segundosTorre(inicioTorre("?hora=10"), 0), 36000);
+  assert.equal(segundosTorre(inicioTorre("?hora=17:30"), 61250), 63061.25);
+  assert.equal(segundosTorre(inicioTorre("?hora=23%3A59"), 60500), .5);
+  assert.equal(segundosTorre(inicioTorre("?hora=00:00"), 0), 0);
+});
+
+test("sin hora válida la torre usa la misma hora local que la cuenta", () => {
+  const local = () => new Date(2026, 11, 24, 8, 30, 0, 125);
+  for (const valor of ["", "24", "17:60", "10:2", "-1", "texto"]) {
+    assert.equal(segundosTorre(inicioTorre("?hora=" + valor), 15000, local), 30600.125);
+  }
+  assert.equal(segundosTorre(inicioTorre(""), 0, local), 30600.125);
 });

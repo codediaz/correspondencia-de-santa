@@ -7,7 +7,7 @@ import { rostroTaller } from "./rostro-taller";
 import { pantallaMovil, tabletVertical } from "@/lib/pantalla";
 import * as T from "three";
 import { ambientes, bovedaPolar } from "./cielo-polar";
-import { ahoraLocal, duermeBlacky, franjaDeHora, horaAldea, lucesDeAdviento, LUCES_POR_NIVEL, type Franja } from "@/lib/hora-polar";
+import { ahoraLocal, duermeBlacky, franjaDeHora, horaAldea, inicioTorre, segundosTorre, lucesDeAdviento, LUCES_POR_NIVEL, type Franja } from "@/lib/hora-polar";
 import { ajustarRenderVoxel, crearFlama, crearRenderVoxel, superficiesVoxel, texturaPixel } from "./materiales-voxel";
 
 const crema = "#ffe5b6";
@@ -2042,20 +2042,21 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const ang = h / 12 * Math.PI * 2;
     bloque(reloj, Math.sin(ang) * .52, Math.cos(ang) * .52, .08, h % 3 ? .05 : .08, h % 3 ? .1 : .16, .02, "#2b2a2e").rotation.z = -ang;
   }
-  const manecillaHora = grupo(reloj, 0, 0, .1);
+  // Pivotes en el centro de la esfera. Las agujas apuntan a +Y a las doce.
+  const manecillaHora = grupo(reloj, 0, 0, .11);
   bloque(manecillaHora, 0, .19, 0, .07, .38, .02, "#2b2a2e");
-  const manecillaMinuto = grupo(reloj, 0, 0, .12);
+  const manecillaMinuto = grupo(reloj, 0, 0, .16);
   bloque(manecillaMinuto, 0, .27, 0, .045, .54, .02, "#2b2a2e");
-  const segundero = grupo(reloj, 0, 0, .14);
+  const segundero = grupo(reloj, 0, 0, .21);
   bloque(segundero, 0, .2, 0, .022, .66, .015, "#c9323b");
+  const inicioReloj = inicioTorre(window.location.search);
   function ponerEnHora() {
-    const ahora = ahoraLocal();
-    // El segundero avanza a saltos cortos, como el de un reloj mecánico.
-    const s = ahora.getSeconds() - 1 + T.MathUtils.smoothstep(ahora.getMilliseconds(), 0, 160);
-    const m = ahora.getMinutes() + ahora.getSeconds() / 60;
-    segundero.rotation.z = -s / 60 * Math.PI * 2;
-    manecillaMinuto.rotation.z = -m / 60 * Math.PI * 2;
-    manecillaHora.rotation.z = -(ahora.getHours() % 12 + m / 60) / 12 * Math.PI * 2;
+    // El reloj sigue avanzando aunque se suspenda el dibujo en una pestaña oculta.
+    const segundos = segundosTorre(inicioReloj, performance.now());
+    const vuelta = -2 * Math.PI;
+    segundero.rotation.z = vuelta * (segundos % 60) / 60;
+    manecillaMinuto.rotation.z = vuelta * (segundos % 3600) / 3600;
+    manecillaHora.rotation.z = vuelta * (segundos % 43200) / 43200;
   }
   // Destello dorado de las agujas al tocar la torre
   const matDestelloReloj = traslucido("#ffd36b", 0);
