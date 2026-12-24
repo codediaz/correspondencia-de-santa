@@ -781,7 +781,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   cajaRegalo(trineo, .22, 1.5, -.05, .34, rojo, oro);
   cajaRegalo(caravana, 11.6, 0, 22.2, .5, "#477765", oro, true);
   cajaRegalo(caravana, 8.7, 0, 22.9, .6, "#345874", crema, true);
-  volumen(trineo);
+  // Por tramos: una sola caja alineada con el mundo cerraría el paso entre el trineo y la caseta.
+  barrera(trineo, 0, -1.45, 1.6, 3.35);
   // Pilas de regalos a la derecha del trineo: allí los dejan los duendes que vienen del establo y de la casita.
   for (const [x, z, giro] of [[15, 8.4, .3], [15.9, 8.9, -.4]]) {
     const pila = grupo(fuera, x, 0, z);
@@ -1029,7 +1030,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   });
 
   // ---- Duendes que van y vienen cargando cajas ----
-  const andantes: { d: ReturnType<typeof personaje>; caja: T.Object3D; ruta: T.CurvePath<T.Vector3>; vuelta?: T.CurvePath<T.Vector3>; periodo: number; fase: number; tiempo: number; objetivo: T.Vector3 }[] = [];
+  const andantes: { d: ReturnType<typeof personaje>; caja: T.Object3D; ruta: T.CurvePath<T.Vector3>; vuelta?: T.CurvePath<T.Vector3>; periodo: number; fase: number; tiempo: number; objetivo: T.Vector3; guion?: boolean }[] = [];
   // La ruta espera a quien se retrasa, para que no tenga que recuperar el camino por atajos.
   const ritmoRuta = (actual: T.Vector3, objetivo: T.Vector3) => 1 - T.MathUtils.smoothstep(Math.hypot(actual.x - objetivo.x, actual.z - objetivo.z), .7, 1.4);
   let anteriorAndantes = 0;
@@ -2184,7 +2185,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   }
   let rutaCacao = new T.CurvePath<T.Vector3>();
   const paradasCacao = [origenCacao, aMundo(fabrica, 2.39, .23, 3.04), aMundo(fabrica, 2.39, .23, 4.24),
-    new T.Vector3(18.65, .05, 6.9), new T.Vector3(18.18, .05, 9.97), new T.Vector3(11.98, .05, 10.13)];
+    new T.Vector3(18.65, .05, 6.9), new T.Vector3(18.18, .05, 9.97), new T.Vector3(12.42, .05, 9.01)];
   for (let i = 1; i < paradasCacao.length; i++) {
     const p = paradasCacao[i - 1], q = paradasCacao[i];
     rutaCacao.add(new T.LineCurve3(p, q));
@@ -2230,7 +2231,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   juguetesSanta.scale.x = .92;
   claros.push([-12.93, 6.53, 3.75]);
   edificiosFijos.push(juguetesSanta);
-  huella(juguetesSanta, 0, .03, 5.57, 3.98);
+  huella(juguetesSanta, 0, .03, 5.57, 3.98, "taller-juguetes");
   const pinoTaller = "#245749", rojoTaller = "#96373d", nogal = "#654033";
   bloque(juguetesSanta, 0, .14, 0, 5.57, .28, 3.98, nogal);
   bloque(juguetesSanta, 0, 1.72, -1.8, 5.36, 2.88, .23, "#85543b", false, "madera");
@@ -2238,14 +2239,24 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloque(juguetesSanta, x, 1.72, -.1, .24, 2.88, 3.63, "#a06b47", false, "madera");
     bloque(juguetesSanta, x, 1.64, 1.86, .22, 3.18, .23, rojoTaller);
   }
-  bloque(juguetesSanta, 0, .58, 1.77, 5.12, .62, .24, "#935e42", false, "madera");
+  for (const x of [-1.6, 1.6]) bloque(juguetesSanta, x, .58, 1.77, 1.92, .62, .24, "#935e42", false, "madera");
   bloque(juguetesSanta, 0, 2.88, 1.77, 5.12, .56, .24, "#a8724d", false, "madera");
   for (const x of [-2.33, -.65, .65, 2.33]) {
     bloque(juguetesSanta, x, 1.77, 1.76, .17, 1.87, .28, nogal);
   }
-  bloque(juguetesSanta, 0, 1.2, 1.81, 1.12, 2.34, .24, pinoTaller);
-  bloque(juguetesSanta, 0, 1.14, 1.96, .87, 2.13, .08, "#37725a");
-  bloque(juguetesSanta, .29, 1.08, 2.015, .095, .095, .04, oro);
+  // Vano real con su puerta: abre hacia dentro sobre las bisagras de la izquierda.
+  bloque(juguetesSanta, 0, 2.47, 1.81, 1.13, .3, .24, pinoTaller);
+  for (const x of [-.548, .548]) bloque(juguetesSanta, x, 1.3, 1.82, .034, 2.04, .22, pinoTaller);
+  const puertaTaller = grupo(juguetesSanta, -.525, 0, 1.88);
+  bloque(puertaTaller, .525, 1.3, 0, 1.04, 2.02, .08, "#37725a");
+  for (const y of [.85, 1.75]) for (const z of [-.045, .045]) bloqueCapa(puertaTaller, .525, y, z, .72, .66, .014, pinoTaller);
+  for (const z of [-.07, .07]) bloque(puertaTaller, .93, 1.2, z, .09, .09, .06, oro);
+  // Lo que asoma al abrirla: fondo cálido y una repisa con juguetes.
+  bloque(juguetesSanta, 0, 1.55, -1.64, 2.6, 1.9, .06, "#ffcf8c", true);
+  for (const y of [1.05, 1.75]) {
+    bloque(juguetesSanta, 0, y, -1.42, 2.4, .08, .4, nogal);
+    [rojo, "#345874", crema, "#37725a", oro].forEach((color, i) => bloque(juguetesSanta, -.88 + i * .44, y + .17, -1.42, .24, .26, .24, color));
+  }
   for (const x of [-1.49, 1.49]) {
     // Ventanales hundidos. La luz está detrás de los montantes y de los juguetes.
     bloque(juguetesSanta, x, 1.77, 1.48, 1.55, 1.65, .08, "#ffcf8c", true);
@@ -2358,11 +2369,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       }
     }
   }
-  const puertaJuguetes = aMundo(juguetesSanta, .14, .23, 2.72);
+  const puertaJuguetes = aMundo(juguetesSanta, 0, .23, 2.72);
   // Carriles separados al menos .9 entre la farola y el estanque: la ida pega a la Oficina y la vuelta, al hielo.
+  // Después cruzan ante el porche y pasan entre la caseta de chocolate y el trineo, hasta los regalos.
   const [repartoJuguetes, vueltaJuguetes] = [
-    [[-10.35, 10.55], [-9.5, 11.4], [-7.7, 11.58], [-6.3, 11.5], [-5.2, 12.82], [-3.8, 12.82], [-2.3, 13.2], [-.93, 12.45], [.55, 11.65], [.6, 9.48]],
-    [[.55, 11.65], [-.93, 12.45], [-2.3, 13.5], [-3.8, 13.78], [-5.6, 13.78], [-6.9, 12.62], [-8.1, 12.5], [-9.75, 12.44], [-10.8, 11.6], [-11, 10.75]],
+    [[-10.35, 10.55], [-9.5, 11.4], [-7.7, 11.58], [-6.3, 11.5], [-5.2, 12.82], [-3.8, 12.82], [-2.3, 13.2], [-.93, 12.45], [.9, 12.2], [3.5, 12.4], [7.4, 12.4], [9.8, 11.9], [11.1, 10.8], [12, 10.76], [12.4, 10.4], [12.52, 9.95], [12.62, 9.6], [13.2, 9.02], [13.95, 8.9]],
+    [[13.2, 9.02], [12.62, 9.6], [12.52, 9.95], [12.4, 10.4], [12, 10.76], [11.1, 10.8], [9.8, 11.9], [7.4, 12.4], [3.5, 12.4], [.9, 12.2], [-.93, 12.45], [-2.3, 13.5], [-3.8, 13.78], [-5.6, 13.78], [-6.9, 12.62], [-8.1, 12.5], [-9.75, 12.44], [-10.8, 11.6], [-11, 10.75]],
   ].map(carril => carril.map(([x, z]) => new T.Vector3(x, .05, z)));
   // Las losas del ramal conectan con el camino existente en el porche.
   sendero(puertaJuguetes.x, puertaJuguetes.z, -10.48, 10.31);
@@ -2370,6 +2382,97 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const carpinteroExterior = duendeAndante(puertaJuguetes, repartoJuguetes.at(-1)!, "#a66a43", 44, 0, repartoJuguetes.slice(0, -1), vueltaJuguetes);
   bloque(carpinteroExterior.cuerpo, 0, 1.23, .3, .46, .5, .055, "#e5c59e");
   bloque(carpinteroExterior.cuerpo, 0, 1.17, .336, .27, .17, .03, nogal);
+  /** Cajón abierto con un oso, una pelota y un robot asomando. */
+  function cajonJuguetes(cajon: T.Object3D) {
+    bloque(cajon, 0, .03, 0, .62, .06, .46, nogal);
+    for (const z of [-.215, .215]) bloque(cajon, 0, .16, z, .62, .24, .04, "#b9824f");
+    for (const x of [-.29, .29]) bloque(cajon, x, .16, 0, .04, .24, .4, "#a26a3e");
+    bloque(cajon, -.15, .2, 0, .2, .28, .18, "#9a6642");
+    bloque(cajon, -.15, .42, 0, .22, .19, .19, "#b57d50");
+    bloque(cajon, -.15, .39, .1, .1, .07, .03, crema);
+    for (const x of [-.23, -.07]) bloque(cajon, x, .53, 0, .07, .07, .06, "#9a6642");
+    bloque(cajon, .08, .27, .08, .19, .19, .19, rojo);
+    bloque(cajon, .08, .27, .08, .195, .05, .195, crema);
+    bloque(cajon, .19, .25, -.09, .15, .24, .15, "#345874");
+    bloque(cajon, .19, .43, -.09, .17, .12, .15, "#6fa8a2");
+    bloque(cajon, .19, .52, -.09, .03, .07, .03, oro);
+  }
+  // Reparto por etapas: abre, entra, sale con juguetes, los deja junto a los regalos del trineo y vuelve.
+  const turnoReparto = andantes.at(-1)!;
+  turnoReparto.guion = true;
+  turnoReparto.caja.clear();
+  turnoReparto.caja.position.set(0, .98, .5);
+  turnoReparto.caja.visible = false;
+  cajonJuguetes(turnoReparto.caja);
+  const cajonesEntregados = [[14.3, 8.36, .15], [13.74, 8.3, -.2]].map(([x, z, giro], i) => {
+    const g = grupo(fuera, x, 0, z);
+    g.rotation.y = giro;
+    g.scale.setScalar(.72);
+    g.visible = i > 0;
+    cajonJuguetes(g);
+    return { g, x, z };
+  });
+  const reparto = {
+    fase: "abrir" as "abrir" | "entrar" | "dentro" | "salir" | "llevar" | "dejar" | "volver",
+    reloj: 0, avance: 0, puerta: 0, entrega: 0,
+    entrada: new T.CurvePath<T.Vector3>(),
+  };
+  const puntoReparto = new T.Vector3(), manosReparto = new T.Vector3();
+  function animarReparto(a: number, paso: number) {
+    const { d, caja, ruta, vuelta, objetivo } = turnoReparto;
+    if (a <= 0) Object.assign(reparto, { fase: "abrir", reloj: 0, avance: 0, puerta: 0 });
+    const { fase } = reparto, reloj = reparto.reloj += paso;
+    const tramo = fase === "entrar" || fase === "salir" ? reparto.entrada : fase === "llevar" ? ruta : fase === "volver" ? vuelta! : undefined;
+    const umbral = juguetesSanta.worldToLocal(puntoReparto.copy(d.raiz.position)).z;
+    const pasar = (siguiente: typeof fase) => { reparto.fase = siguiente; reparto.reloj = reparto.avance = 0; };
+    if (tramo) {
+      const largo = tramo.getLength();
+      const lejos = Math.hypot(d.raiz.position.x - objetivo.x, d.raiz.position.z - objetivo.z);
+      reparto.avance = Math.min(largo, reparto.avance + paso * 1.5 * ritmoRuta(d.raiz.position, objetivo));
+      const u = reparto.avance / largo;
+      tramo.getPoint(fase === "salir" ? 1 - u : u, objetivo);
+      if (u >= 1 && lejos < .18) pasar(fase === "entrar" ? "dentro" : fase === "salir" ? "llevar" : fase === "llevar" ? "dejar" : "abrir");
+    } else if (fase === "abrir") {
+      ruta.getPoint(0, objetivo);
+      if (reloj > 1.1) pasar("entrar");
+    } else if (fase === "dentro") {
+      if (reloj > 3.4) pasar("salir");
+    } else if (reloj > 2.1) {
+      reparto.entrega++;
+      pasar("volver");
+    }
+    const abierta = fase === "abrir" ? reloj > .4 : fase === "entrar" || fase === "salir" || (fase === "dentro" ? reloj > 2.7 : fase === "llevar" && reparto.avance < .5);
+    reparto.puerta += (Number(abierta) - reparto.puerta) * (1 - Math.exp(-paso * 6));
+    puertaTaller.rotation.y = 1.66 * reparto.puerta;
+
+    // Al dejarlo, el cajón baja de las manos al suelo en arco; mientras recoge otro, el más antiguo ya se cargó en el trineo.
+    const destino = cajonesEntregados[reparto.entrega % 2];
+    const soltar = fase === "dejar" ? T.MathUtils.smoothstep(reloj, .35, 1.15) : 0;
+    const inclinar = fase === "dejar" ? T.MathUtils.smoothstep(reloj, .1, .9) * (1 - T.MathUtils.smoothstep(reloj, 1.25, 1.9)) : 0;
+    if (fase === "dejar") {
+      if (caja.visible) caja.getWorldPosition(manosReparto);
+      destino.g.visible = true;
+      destino.g.scale.setScalar(.72);
+      destino.g.position.set(T.MathUtils.lerp(manosReparto.x, destino.x, soltar), T.MathUtils.lerp(manosReparto.y, 0, soltar * soltar), T.MathUtils.lerp(manosReparto.z, destino.z, soltar));
+    } else if (fase === "dentro" && reparto.entrega > 0) {
+      const queda = 1 - T.MathUtils.smoothstep(reloj, .3, 1.2);
+      destino.g.visible = queda > 0;
+      destino.g.scale.setScalar(.72 * Math.max(.001, queda));
+    }
+    caja.visible = fase === "dentro" || fase === "salir" || fase === "llevar";
+
+    const zancada = tramo && a > 0 ? Math.sin(reparto.avance * 6) : 0;
+    d.piernas.forEach((pierna, i) => { pierna.rotation.x = (i ? 1 : -1) * zancada * .5; });
+    const cargando = caja.visible ? 1 : fase === "dejar" ? 1 - T.MathUtils.smoothstep(reloj, 1.15, 1.8) : 0;
+    const manija = fase === "abrir" ? Math.sin(Math.PI * T.MathUtils.clamp(reloj / 1.1, 0, 1)) : 0;
+    d.brazos.forEach((brazo, i) => { brazo.rotation.x = -1.2 * cargando + (i ? -1 : 1) * zancada * .45 * (1 - cargando) - (i ? 0 : 1.45 * manija); });
+    // El torso se dobla por la cadera para no separarse de las piernas.
+    d.cuerpo.rotation.x = .5 * inclinar;
+    d.cuerpo.position.set(0, CADERA * (1 - Math.cos(d.cuerpo.rotation.x)), -CADERA * Math.sin(d.cuerpo.rotation.x));
+    d.raiz.position.copy(objetivo);
+    const enTaller = fase === "entrar" || fase === "dentro" || fase === "salir";
+    d.raiz.position.y = .05 + Math.abs(zancada) * .05 + (enTaller ? .23 * (1 - T.MathUtils.smoothstep(umbral, 1.95, 2.4)) : 0);
+  }
 
   // Senderos hacia las cabañas y el establo
   sendero(-9.4, 9.4, puertaA.x, puertaA.z);
@@ -3375,7 +3478,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     // Duendes que llevan cajas de un punto a otro y vuelven por más
     const pasoAndantes = T.MathUtils.clamp(a - anteriorAndantes, 0, .05);
     anteriorAndantes = a;
+    animarReparto(a, pasoAndantes);
     andantes.forEach(turno => {
+      // El del Taller de Juguetes sigue su propio guion.
+      if (turno.guion) return;
       const { d, caja, ruta, vuelta, periodo, fase, objetivo } = turno;
       turno.tiempo = a > 0 ? turno.tiempo + pasoAndantes * ritmoRuta(d.raiz.position, objetivo) : fase;
       const u = (turno.tiempo % periodo) / periodo;
@@ -3998,7 +4104,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   santa.raiz.userData.point = 3;
   chimenea.userData.point = 4;
   // Huellas en el suelo. Escaleras, alfombras y andadores se pueden pisar.
-  for (const obj of [chimenea, caseta, buzon, caldero]) volumen(obj);
+  for (const obj of [chimenea, buzon, caldero]) volumen(obj);
+  // La caseta está girada: por tramos deja libre el paso hacia los regalos del trineo.
+  for (const x of [-.79, -.26, .26, .79]) huella(caseta, x, 0, .53, 1.26);
   huella(casita, 0, 0, 3.02, 2.49);
   huella(establo, 0, .03, 5.21, 3.74);
   huella(fabrica, 0, .04, 5.4, 4.1);
@@ -4401,6 +4509,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     turno.ruta = comprobarLineas(turno.ruta);
     if (turno.vuelta) turno.vuelta = comprobarLineas(turno.vuelta);
   }
+  // Tras la puerta se aparta detrás del escaparate, fuera de la vista.
+  const interiorReparto = [turnoReparto.ruta.getPoint(0), aMundo(juguetesSanta, 0, 0, 2.3), aMundo(juguetesSanta, 0, 0, .95), aMundo(juguetesSanta, 1.35, 0, .5)];
+  for (const p of interiorReparto) p.y = .05;
+  for (let i = 1; i < interiorReparto.length; i++) reparto.entrada.add(new T.LineCurve3(interiorReparto[i - 1], interiorReparto[i]));
   const destinoPorche = new T.Vector3(1.32, .05, 10.7);
   const rutaMensajero = rutaComprobada([
     new T.Vector3(inicioMensajeroX, .05, 22.7), new T.Vector3(1.2, .05, 13.4), destinoPorche,
@@ -4491,6 +4603,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     ...[jefeEstacion, empaquetador, envolvedor, archivista]
       .map(({ raiz }, i) => registrarMovil(raiz, .44, PRIORIDAD.quietos + 3 + i, 0)),
   ];
+  const pasoReparto = moviles.find(({ obj }) => obj === carpinteroExterior.raiz)!;
   let navegacionIniciada = false;
   let colocacionReducida = "";
   function resolverMoviles(dt: number, poseReducida: string) {
@@ -5130,6 +5243,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     pasoMensajero.agente.prioridad = enViaje ? PRIORIDAD.mensajeroActivo : PRIORIDAD.mensajeroEnReposo;
     pasoBlacky.agente.velocidad = animarBlacky ? 2.8 : 0;
     pasoBlacky.agente.permitir = faseSiesta === "paseo" ? undefined : "cama-blacky";
+    const cruzaPuerta = reparto.fase === "entrar" || reparto.fase === "dentro" || reparto.fase === "salir";
+    pasoReparto.agente.permitir = cruzaPuerta ? "taller-juguetes" : undefined;
+    // El vano y el paso junto al trineo son más estrechos que el margen habitual.
+    pasoReparto.agente.holgura = cruzaPuerta ? .44 : .48;
     pasoMensajero.agente.pasoReservado = enViaje;
     pasoMensajero.agente.interlocutor = enViaje ? movilSanta.agente : undefined;
     // El tope evita que recupere un retraso corriendo; quieto en el porche conserva su margen para apartarse.
@@ -5162,6 +5279,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
     // Los duendes de la nieve se encaran al detenerse y los pingüinos miran a lo que hacen.
     const llegado = ({ x, z, destino }: typeof movilSanta.agente) => Math.hypot(x - destino.x, z - destino.z) < .16;
+    if (llegado(pasoReparto.agente) && (reparto.fase === "abrir" || reparto.fase === "dejar")) {
+      const { agente } = pasoReparto, mira = reparto.fase === "abrir" ? reparto.entrada.curves[1].getPoint(1) : cajonesEntregados[reparto.entrega % 2];
+      orientarPose(agente, carpinteroExterior.raiz, Math.atan2(mira.x - agente.x, mira.z - agente.z), .8, 7);
+    }
     pasosTraviesos.forEach(({ agente }, i) => {
       const rival = pasosTraviesos[1 - i].agente;
       if (i !== rodando.quien && llegado(agente)) orientarPose(agente, traviesos[i].raiz, Math.atan2(rival.x - agente.x, rival.z - agente.z), .8, 7);
