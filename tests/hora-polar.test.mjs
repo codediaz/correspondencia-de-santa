@@ -50,10 +50,10 @@ test("?duracion alarga el telón solo en la prueba de medianoche", () => {
     assert.equal(duracionDePrueba(sinEfecto), undefined, sinEfecto);
 });
 
-test("Blacky duerme cinco horas hasta el amanecer según el reloj de la aldea", () => {
+test("Blacky duerme de 22:00 a 7:00 según el reloj de la aldea", () => {
   const horas = Array.from({ length: 24 }, (_, h) => h);
-  assert.deepEqual(horas.filter(duermeBlacky), [1, 2, 3, 4, 5]);
-  const madrugada = new Date(2026, 11, 23, 5, 59, 59);
+  assert.deepEqual(horas.filter(duermeBlacky), [0, 1, 2, 3, 4, 5, 6, 22, 23]);
+  const madrugada = new Date(2026, 11, 23, 6, 59, 59);
   assert.equal(duermeBlacky(horaAldea("", madrugada)), true);
-  assert.equal(duermeBlacky(horaAldea("?hora=6", madrugada)), false);
+  assert.equal(duermeBlacky(horaAldea("?hora=7", madrugada)), false);
 });

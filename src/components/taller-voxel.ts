@@ -4256,7 +4256,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const siesta = animarSiesta(dt);
     const enCasa = faseSiesta !== "paseo";
     if (quieto) tiempoBlacky = distanciaBlacky = cicloBlacky = 0;
-    // Al entrar de madrugada ya está dormido. Si cambia la hora con la página
+    // Al entrar de noche ya está dormido. Si cambia la hora con la página
     // abierta, se tumba donde esté y se levanta al amanecer sin saltar de posición.
     if (nocheBlacky && (!nocheAnterior || quieto)) {
       const fase = tiempoBlacky % 46;

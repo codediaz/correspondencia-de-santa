@@ -67,8 +67,9 @@ export function franjaLocal(busqueda = window.location.search, ahora = ahoraLoca
   return franjaDeHora(horaAldea(busqueda, ahora));
 }
 
+/** Blacky duerme de 22:00 a 7:00, hora del visitante. */
 export function duermeBlacky(hora: number): boolean {
-  return hora >= 1 && hora < 6;
+  return hora >= 22 || hora < 7;
 }
 
 export type Cuenta = { dias: number; horas: number; minutos: number; segundos: number };
