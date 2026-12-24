@@ -327,6 +327,8 @@ function iniciarCelesta(ctx: AudioContext, destino: AudioNode) {
   return { pasarCarta, llegadaCartas, detener() { clearInterval(timer); salida.disconnect(); lado.disconnect(); } };
 }
 
+/** Instrumentos y efectos son muy tenues por separado: aquí se lleva la mezcla a un nivel audible en un teléfono. */
+const NIVEL_MAESTRO = 4;
 const maestros = new WeakMap<BaseAudioContext, GainNode>();
 
 export function busMaestro(ctx: BaseAudioContext) {
@@ -340,7 +342,14 @@ export function busMaestro(ctx: BaseAudioContext) {
     compresor.ratio.value = 2;
     compresor.attack.value = .012;
     compresor.release.value = .24;
-    bus.connect(compresor).connect(ctx.destination);
+    // Freno final: las campanadas o el tren a todo volumen no deben distorsionar.
+    const limite = ctx.createDynamicsCompressor();
+    limite.threshold.value = -8;
+    limite.knee.value = 4;
+    limite.ratio.value = 20;
+    limite.attack.value = .002;
+    limite.release.value = .15;
+    bus.connect(compresor).connect(limite).connect(ctx.destination);
     maestros.set(ctx, bus);
   }
   return bus;
@@ -348,7 +357,7 @@ export function busMaestro(ctx: BaseAudioContext) {
 
 /** Sube o baja el bus maestro desde el nivel en que esté, sin chasquidos. */
 export function fundirMaestro(ctx: BaseAudioContext, sonar: boolean) {
-  busMaestro(ctx).gain.setTargetAtTime(sonar ? .85 : 0, ctx.currentTime, sonar ? .12 : .025);
+  busMaestro(ctx).gain.setTargetAtTime(sonar ? NIVEL_MAESTRO : 0, ctx.currentTime, sonar ? .12 : .025);
 }
 
 // Un único volumen después de la mezcla. Si se invierte el fundido, continuar

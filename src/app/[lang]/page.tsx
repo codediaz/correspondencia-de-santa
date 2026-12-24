@@ -90,6 +90,12 @@ const SUGERENCIAS_RAPIDAS = [
 
 /** Silencio elegido por el visitante. Dura lo que la pestaña: en la siguiente visita vuelve a sonar. */
 const CLAVE_SILENCIO = "sonido-silenciado";
+/** Los altavoces de los teléfonos son pequeños: con el nivel de escritorio apenas se oiría la música. */
+const VOLUMEN_INICIAL = 20, VOLUMEN_MOVIL = 50;
+/** El iPhone con el interruptor en silencio calla el audio web. Solo si se pide sonido con el botón, se trata como un reproductor. */
+function sonarEnSilencio() {
+  if ("audioSession" in navigator) (navigator.audioSession as { type: string }).type = "playback";
+}
 // Paso de la guía que enseña el globo.
 const PASO_VIAJE = 1;
 // Pasos de la guía. `resalta` ilumina un botón del HUD.
@@ -127,7 +133,7 @@ export default function Home() {
   const [vista,setVista] = useState("inicio");
   const [paso, setPaso] = useState(-1);
   const [sonido,setSonido] = useState(true);
-  const [volumen,setVolumen] = useState(5);
+  const [volumen,setVolumen] = useState(VOLUMEN_INICIAL);
   const musica = useRef<ReturnType<typeof iniciarMusica> | null>(null);
   const audio = useRef<AudioContext | null>(null);
   const pausaAudio = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -168,12 +174,14 @@ export default function Home() {
     const frame = requestAnimationFrame(() => {
       let silencio = false;
       try { silencio = sessionStorage.getItem(CLAVE_SILENCIO) === "1"; } catch {}
+      if (matchMedia("(pointer: coarse)").matches) setVolumen(VOLUMEN_MOVIL);
       activar(!silencio);
     });
     return () => cancelAnimationFrame(frame);
   }, [activar]);
   function alternarSonido() {
     if (suena) detenerVoz();
+    else sonarEnSilencio();
     activar(!suena);
     try {
       if (suena) sessionStorage.setItem(CLAVE_SILENCIO, "1");
@@ -292,7 +300,7 @@ export default function Home() {
       if (e.target instanceof Element && e.target.closest("[data-alternar-sonido]")) return;
       if (motor.state !== "closed") void motor.resume().catch(() => {});
     };
-    const gestos = ["pointerdown", "pointerup", "click", "keydown"];
+    const gestos = ["pointerdown", "pointerup", "touchend", "click", "keydown"];
     gestos.forEach(gesto => window.addEventListener(gesto, desbloquear, { capture: true }));
     return () => gestos.forEach(gesto => window.removeEventListener(gesto, desbloquear, { capture: true }));
   }, [sonido, corriendo, motor]);
