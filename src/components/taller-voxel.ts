@@ -2877,18 +2877,57 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(sala, 0, BASE_TECHO + .12, frenteTecho - .1, 17.4, .34, .32, "#2e1c10");
   bloque(sala, 0, BASE_TECHO + 3.1, frenteTecho - .1, .3, 2.1, .3, "#2e1c10");
 
-  // Corona navideña voxel con lazo rojo en el centro del hastial
-  const corona = grupo(sala, 0, BASE_TECHO + 1.15, frenteTecho - .03);
-  for (let i = 0; i < 18; i++) {
-    const a = i / 18 * Math.PI * 2;
-    bloque(corona, Math.cos(a) * .62, Math.sin(a) * .62, 0, .3, .3, .22, i % 3 ? "#245a3f" : "#1d4632").rotation.z = a;
-    if (i % 3 === 1) bloque(corona, Math.cos(a) * .66, Math.sin(a) * .66, .14, .09, .09, .06, "#e2343f", true);
+  // Corona navideña en el centro del hastial: ramas en dos capas, esferas, luces cálidas y un gran lazo arriba.
+  const lucesCorona: T.Mesh[] = [];
+  const corona = grupo(sala, 0, BASE_TECHO + 1.3, frenteTecho - .03);
+  corona.scale.setScalar(1.15);
+  for (let i = 0; i < 22; i++) {
+    const a = i / 22 * Math.PI * 2, cos = Math.cos(a), sin = Math.sin(a);
+    bloque(corona, cos * .6, sin * .6, 0, .3, .24, .2, i % 2 ? "#245a3f" : "#1d4632").rotation.z = a;
+    // Puntas que asoman por fuera, por dentro y al frente: rompen el contorno liso.
+    bloque(corona, cos * .74, sin * .74, .03, .16, .11, .13, "#2f6d4b").rotation.z = a + (i % 2 ? .5 : -.5);
+    bloque(corona, cos * .47, sin * .47, .02, .12, .1, .12, "#2a6345").rotation.z = a + (i % 2 ? -.6 : .6);
+    bloque(corona, cos * (i % 2 ? .66 : .55), sin * (i % 2 ? .66 : .55), .11, .15, .09, .07, i % 3 ? "#2f6d4b" : "#3b7d58").rotation.z = a + .7;
   }
+  // El hueco de arriba (entre 60° y 120°) queda para el lazo. Esferas y luces se alternan en el resto.
+  const ADORNOS = 11, esferasCorona = new T.InstancedMesh(geoEsfera, acabados.metal, ADORNOS);
+  const formaEsfera = new T.Matrix4(), tonoEsfera = new T.Color();
+  for (let i = 0; i < ADORNOS; i++) {
+    const a = Math.PI * (2 / 3 + (i + .5) / ADORNOS * 5 / 3), radio = i % 2 ? .53 : .66, diametro = i % 3 ? .125 : .16;
+    esferasCorona.setMatrixAt(i, formaEsfera.makeScale(diametro / .6, diametro / .6, diametro / .6).setPosition(Math.cos(a) * radio, Math.sin(a) * radio, .175));
+    esferasCorona.setColorAt(i, tonoEsfera.set(["#b8323d", "#d6a04e", "#efe3cd"][i % 3]));
+    if (i === ADORNOS - 1) break;
+    const b = a + Math.PI * 5 / 6 / ADORNOS, radioLuz = i % 2 ? .67 : .54;
+    const luzCorona = bloqueMovil(corona, Math.cos(b) * radioLuz, Math.sin(b) * radioLuz, .175, .07, .07, .06, i % 2 ? "#ffb347" : "#ffcf6a", true);
+    luzCorona.rotation.z = Math.PI / 4;
+    lucesCorona.push(luzCorona);
+  }
+  corona.add(esferasCorona);
+  mallasInstanciadas.push(esferasCorona);
+  // Resplandor tenue sobre la madera: se apaga de día con los faroles.
+  const resplandorCorona = new T.Mesh(geoLuz, matLuz);
+  resplandorCorona.position.z = -.2;
+  resplandorCorona.scale.setScalar(2.5);
+  corona.add(resplandorCorona);
+
+  const lazo = grupo(corona, 0, .66, .24);
   for (const lado of [-1, 1]) {
-    bloque(corona, lado * .2, -.64, .16, .3, .18, .08, rojo).rotation.z = lado * .45;
-    bloque(corona, lado * .14, -.86, .16, .09, .3, .06, rojo).rotation.z = lado * .25;
+    const cola = grupo(lazo, lado * .06, -.06, -.02);
+    cola.rotation.z = lado * .36;
+    bloque(cola, 0, -.24, 0, .16, .48, .06, "#a02a35");
+    for (const x of [-.047, .047]) bloque(cola, x, -.51, 0, .062, .1, .055, "#a02a35");
+    bloqueCapa(cola, 0, -.24, .038, .03, .46, .016, oro);
+    const oreja = grupo(lazo, lado * .05, .02, .02);
+    oreja.rotation.z = lado * .24;
+    bloque(oreja, lado * .13, 0, 0, .22, .2, .13, "#c22f3b");
+    bloque(oreja, lado * .29, 0, 0, .2, .32, .14, "#c22f3b");
+    bloque(oreja, lado * .41, 0, 0, .08, .25, .12, "#a92935");
+    // Interior oscuro del doblez y vivo dorado en los bordes.
+    bloqueCapa(oreja, lado * .28, 0, .077, .15, .15, .016, "#74202a");
+    for (const y of [-.166, .166]) bloque(oreja, lado * .29, y, 0, .2, .022, .15, oro);
   }
-  bloque(corona, 0, -.64, .2, .12, .12, .08, "#9b2430");
+  bloque(lazo, 0, .015, .06, .17, .22, .15, "#d23a46");
+  for (const x of [-.055, .055]) bloqueCapa(lazo, x, .015, .142, .02, .222, .016, oro);
 
   // Guirnalda de luces cálidas recorriendo el borde inclinado del techo
   const bombillas: T.Mesh[] = [];
@@ -3131,6 +3170,8 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     });
     const parpadeo = 9 + .8 * Math.sin(a * 7) + .5 * Math.sin(a * 13);
     lucesFarol.forEach((l, i) => { l.intensity = (parpadeo + i * .3) * nivelFaroles; });
+    // Respiran despacio y desacompasadas, sin apagarse.
+    lucesCorona.forEach((b, i) => { b.scale.setScalar(.066 + .012 * Math.sin(a * 1.6 + i * 2.1)); });
     bombillas.forEach((b, i) => {
       const k = .75 + .4 * Math.max(0, Math.sin(a * 2.6 + i * 1.3));
       b.scale.set(.11 * k, .13 * k, .11 * k);
