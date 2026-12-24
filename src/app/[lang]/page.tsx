@@ -1,5 +1,6 @@
 "use client";
 
+import { IconoBuzon } from "@/components/icono-buzon";
 import { useCartas } from "@/lib/use-cartas";
 import { recibirCartas, textoNovedades, type Novedades } from "@/lib/novedades";
 import { paraGlobo } from "@/lib/coleccion-cartas";
@@ -7,11 +8,11 @@ import { movilHorizontal, pantallaMovil } from "@/lib/pantalla";
 import { useLanguage } from "@/components/language";
 import dynamic from "next/dynamic";
 import { paises, coordenadas, normalizar, type Luz } from "@/lib/origen";
-import { useMemo, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useEffect, useRef, useState, type FormEvent } from "react";
 import { TallerPolar, type TallerPolarHandle } from "@/components/taller-polar";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Bandera } from "@/components/bandera";
-import { RiLoader4Line, RiMapPin2Fill } from "@remixicon/react";
+import { RiLoader4Line, RiMapPin2Fill, RiQuestionMark, RiVolumeDownLine, RiVolumeMuteLine, RiVolumeUpLine } from "@remixicon/react";
 import { Input } from "@/components/base/input/input";
 import { MedallaSanta } from "@/components/retratos-polares";
 import { SelloPostal } from "@/components/sello-postal";
@@ -22,7 +23,7 @@ import { prepararVoz, type EstadoVoz, type CacheVoz } from "@/lib/voz-postal";
 import { pulirCarta, pulirNombre } from "@/lib/redaccion";
 import { generarRespuesta, sellosNavidenos, type Sello, type CartaRecord } from "@/lib/santa";
 
-import { ajustarEfectos, busMaestro, burbujaChocolate, campanadaReloj, repiqueMedianoche, campanillaRetorno, cascabeles, firmaMensajero, rocePergamino, trazoPluma, plegarPapel, golpeTecla, iniciarFogata, iniciarMusica, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico, type Repique } from "@/lib/audio-polar";
+import { ajustarEfectos, fundirMaestro, burbujaChocolate, campanadaReloj, repiqueMedianoche, campanillaRetorno, cascabeles, firmaMensajero, rocePergamino, trazoPluma, plegarPapel, golpeTecla, iniciarFogata, iniciarMusica, pasoMadera, pasoNieve, silbatoVapor, chuchuVapor, siseoVapor, redobleTambor, destelloMagico, type Repique } from "@/lib/audio-polar";
 
 import { CartelTorre, CuentaRegresiva, type EstadoTorre } from "@/components/cuenta-regresiva";
 import { prepararTelon, TelonNavidad, type FaseTelon } from "@/components/telon-navidad";
@@ -83,6 +84,8 @@ const SUGERENCIAS_RAPIDAS = [
   },
 ];
 
+/** Silencio elegido por el visitante. Dura lo que la pestaña: en la siguiente visita vuelve a sonar. */
+const CLAVE_SILENCIO = "sonido-silenciado";
 // Pasos de la guía. `resalta` ilumina un botón del HUD.
 // El índice también mueve la cámara 3D (0 escritorio, 1 mensajero, 2 Santa, 3 Torre del Reloj, 4 giro de cámara).
 const pasos: { titulo: string; texto: string; resalta?: "recientes" | "sonido" | "guia" }[] = [
@@ -91,8 +94,8 @@ const pasos: { titulo: string; texto: string; resalta?: "recientes" | "sonido" |
   { titulo: "Sella y envía", texto: "Sella tu carta y sigue al mensajero hasta Santa. Abre la postal para leer su respuesta, escucharla con la bocina o guardarla como imagen o PDF. Puedes enviar hasta 3 cartas cada 5 minutos." },
   { titulo: "Explora la aldea", texto: "La aldea está llena de sorpresas: la torre, el tren, los vecinos… Cuando termines la guía, toca lo que te llame la atención y descubre cómo reacciona cada uno. ¿Las encontrarás todas?" },
   { titulo: "Mueve la cámara", texto: "Arrastra con el ratón o el dedo para girar la vista y usa la rueda (o pellizca) para acercarte. Al soltar, vuelve sola al encuadre." },
-  { titulo: "Cartas recientes", texto: "El número rojo del buzón te avisa de las cartas nuevas que aún no has visto. Abre «Cartas recientes» para leerlas o filtrar por idioma.", resalta: "recientes" },
-  { titulo: "Música y guía", texto: "Activa o silencia la música navideña y ajusta su volumen. Puedes volver a abrir esta guía cuando quieras con «？ Guía».", resalta: "sonido" },
+  { titulo: "Cartas recientes", texto: "El número rojo del buzón te avisa de las cartas nuevas que aún no has visto. Toca el icono del buzón para leerlas o filtrar por idioma.", resalta: "recientes" },
+  { titulo: "Música y guía", texto: "Activa o silencia la música navideña y ajusta su volumen. Puedes volver a abrir esta guía cuando quieras con el botón «?».", resalta: "sonido" },
 ];
 const rincones = [
   ["Escritorio", "Aquí empieza tu carta."], ["Mensajero", "¡Listo para salir!"],
@@ -117,26 +120,59 @@ export default function Home() {
   const { locale, switchLanguage, t } = useLanguage();
   const [vista,setVista] = useState("inicio");
   const [paso, setPaso] = useState(-1);
-  const [sonido,setSonido] = useState(false);
+  const [sonido,setSonido] = useState(true);
   const [volumen,setVolumen] = useState(5);
   const musica = useRef<ReturnType<typeof iniciarMusica> | null>(null);
   const audio = useRef<AudioContext | null>(null);
   const pausaAudio = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  function activar(on:boolean) {
-    clearTimeout(pausaAudio.current);
-    if (on) audio.current ??= new AudioContext();
-    const ctx = audio.current;
-    if (ctx) {
-      busMaestro(ctx).gain.setTargetAtTime(on ? .85 : 0, ctx.currentTime, .025);
-      if (on) {
-        musica.current ??= iniciarMusica(ctx, franjaLocal());
-        void ctx.resume();
-      } else {
-        window.speechSynthesis?.cancel();
-        pausaAudio.current = setTimeout(() => { void ctx.suspend(); }, 250);
-      }
-    }
+  // El contexto vigente, para que música y volumen se apliquen en cuanto existe.
+  const [motor,setMotor] = useState<AudioContext>();
+  const [corriendo,setCorriendo] = useState(false);
+  /** Lo que de verdad se oye: el navegador puede retener el audio aunque `sonido` esté activado. */
+  const suena = sonido && corriendo;
+  const deseado = useRef(true);
+  const activar = useCallback((on:boolean) => {
+    deseado.current = on;
     setSonido(on);
+    clearTimeout(pausaAudio.current);
+    if (on && !audio.current && typeof AudioContext !== "undefined") {
+      const nuevo = audio.current = new AudioContext();
+      nuevo.addEventListener("statechange", () => {
+        if (audio.current !== nuevo) return;
+        setCorriendo(nuevo.state === "running");
+        // La subida empieza cuando el navegador da paso, no antes.
+        if (nuevo.state === "running" && deseado.current) fundirMaestro(nuevo, true);
+      });
+      musica.current = iniciarMusica(nuevo, franjaLocal());
+      setMotor(nuevo);
+    }
+    const ctx = audio.current;
+    if (!ctx) return;
+    if (on) {
+      if (ctx.state === "running") fundirMaestro(ctx, true);
+      else void ctx.resume().catch(() => {});
+    } else {
+      window.speechSynthesis?.cancel();
+      fundirMaestro(ctx, false);
+      pausaAudio.current = setTimeout(() => { void ctx.suspend(); }, 250);
+    }
+  }, []);
+  // Sonido activado de entrada, salvo que en esta sesión se haya elegido silencio.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      let silencio = false;
+      try { silencio = sessionStorage.getItem(CLAVE_SILENCIO) === "1"; } catch {}
+      activar(!silencio);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activar]);
+  function alternarSonido() {
+    if (suena) detenerVoz();
+    activar(!suena);
+    try {
+      if (suena) sessionStorage.setItem(CLAVE_SILENCIO, "1");
+      else sessionStorage.removeItem(CLAVE_SILENCIO);
+    } catch {}
   }
   const [navidad,setNavidad]=useState(false);
   const [torre,setTorre]=useState<EstadoTorre>("");
@@ -194,7 +230,6 @@ export default function Home() {
       if(!es25 && falta<CUENTA_ATRAS_MS && !ocupado.current && visible && !pruebaNavidad()){ celebrar(falta); return; }
       const hoy=esNavidad();
       setNavidad(hoy);
-      if(hoy && !audio.current && typeof AudioContext !== "undefined") activar(true);
     };
     revisarMedianoche.current=actualizar;
     const frame=requestAnimationFrame(actualizar);
@@ -224,36 +259,30 @@ export default function Home() {
     },demora);
     return ()=>clearTimeout(espera);
   },[telon,navidad,nocheLista,fotoMs]);
-  // Primera visita: se abre la guía sola, con la música encendida.
+  // Primera visita: se abre la guía sola.
   useEffect(() => {
     try {
       if (!esNavidad() && !relojRetenido() && !localStorage.getItem("guia-polar-v2")) {
         const frame = requestAnimationFrame(() => {
           setPaso(0);
-          // La guía arranca con la música encendida (el navegador la deja sonar desde el primer toque).
-          activar(true);
           try { localStorage.setItem("guia-polar-v2","1"); } catch {}
         });
         return () => cancelAnimationFrame(frame);
       }
     } catch {}
   }, []);
-  // Los navegadores no dejan sonar audio sin un gesto: si el sonido está activado pero el contexto sigue
-  // suspendido (guía abierta al cargar), se reanuda con el primer toque, clic o tecla.
+  // Los navegadores no dejan sonar audio sin un gesto: mientras siga retenido, cada toque, clic o tecla lo reintenta.
   useEffect(() => {
-    if (!sonido) return;
-    const reanudar = () => { if (audio.current?.state === "suspended") void audio.current.resume(); };
-    window.addEventListener("click", reanudar, { capture: true });
-    window.addEventListener("pointerup", reanudar, { capture: true });
-    window.addEventListener("pointerdown", reanudar, { capture: true });
-    window.addEventListener("keydown", reanudar, { capture: true });
-    return () => {
-      window.removeEventListener("click", reanudar, { capture: true });
-      window.removeEventListener("pointerup", reanudar, { capture: true });
-      window.removeEventListener("pointerdown", reanudar, { capture: true });
-      window.removeEventListener("keydown", reanudar, { capture: true });
+    if (!sonido || corriendo || !motor) return;
+    const desbloquear = (e: Event) => {
+      // El botón de sonido decide por su cuenta: si se desbloqueara aquí, su clic lo silenciaría.
+      if (e.target instanceof Element && e.target.closest("[data-alternar-sonido]")) return;
+      if (motor.state !== "closed") void motor.resume().catch(() => {});
     };
-  }, [sonido]);
+    const gestos = ["pointerdown", "pointerup", "click", "keydown"];
+    gestos.forEach(gesto => window.addEventListener(gesto, desbloquear, { capture: true }));
+    return () => gestos.forEach(gesto => window.removeEventListener(gesto, desbloquear, { capture: true }));
+  }, [sonido, corriendo, motor]);
   function toque() {
     efecto(ctx => golpeTecla(ctx, .7));
   }
@@ -357,7 +386,7 @@ export default function Home() {
     if (!fogata || !sonido || !ctx) return;
     const fuego = iniciarFogata(ctx);
     return () => fuego.detener();
-  }, [fogata, sonido]);
+  }, [fogata, sonido, motor]);
   useEffect(() => {
     if (!burbuja) return;
     const t = setTimeout(() => setBurbuja(null), 3400);
@@ -413,14 +442,14 @@ export default function Home() {
   const nocheVisible = navidad && vista === "inicio";
   useEffect(() => {
     if (sonido) musica.current?.escena(nocheVisible);
-  }, [nocheVisible, sonido]);
+  }, [nocheVisible, sonido, motor]);
   // Un solo control para todo: la música sigue el porcentaje y los efectos se escalan en la misma proporción
   // (con el 80 % original, efectos y música quedaban equilibrados; se conserva esa relación).
   const nivelEfectos = Math.min(1.25, volumen / 80);
   useEffect(() => {
     musica.current?.ajustar(volumen / 100);
     if (audio.current) ajustarEfectos(audio.current, nivelEfectos);
-  }, [volumen, sonido, nivelEfectos]);
+  }, [volumen, sonido, motor, nivelEfectos]);
   const [lectura,setLectura] = useState(0);
   // El servidor indica si la lectura en voz alta está habilitada (SANTA_VOICE).
   const { cartas: cartasRecientes, vozActiva, pendiente: cargandoRecientes, fallo, cargar: cargarCartasRecientes } = useCartas(vista === "buzon" || vista === "sentando");
@@ -454,7 +483,6 @@ export default function Home() {
   },[]);
   function leer() {
     setLectura(n=>n+1);
-    if(!audio.current) activar(true);
   }
   useEffect(() => () => { clearTimeout(pausaAudio.current); musica.current?.detener(); musica.current = null; void audio.current?.close(); audio.current = null; }, []);
   const [abierta, setAbierta] = useState(false);
@@ -914,13 +942,15 @@ export default function Home() {
     </div>
   );
 
+  const cambioIdioma = locale === "es" ? "Switch to English" : "Cambiar a español";
+  const IconoSonido = suena ? RiVolumeUpLine : sonido ? RiVolumeDownLine : RiVolumeMuteLine;
   const controlMusica = (
     <span className={cx("control-musica", pasos[paso]?.resalta === "sonido" && "resaltado-guia")}>
-      <button type="button" aria-pressed={sonido} onClick={e => {
-        if (sonido) detenerVoz();
-        activar(!sonido);
-        e.currentTarget.focus();
-      }}>{sonido ? t("♪ Sonido") : t("♪ Silencio")}</button>
+      <button type="button" className="boton-hud" data-alternar-sonido aria-pressed={suena} aria-label={t("Sonido")}
+        title={t(suena ? "Silenciar" : sonido ? "El sonido empezará con tu primer toque" : "Activar sonido")}
+        onClick={e => { alternarSonido(); e.currentTarget.focus(); }}>
+        <IconoSonido aria-hidden="true" />
+      </button>
       <label className="volumen-musica">{t("Música")}
         <input type="range" min="0" max="100" value={volumen} aria-label={t("Volumen de la música")}
           aria-valuetext={volumen + " %"} onChange={e => setVolumen(Number(e.target.value))} />
@@ -943,7 +973,7 @@ export default function Home() {
         <div className="scene-points">{rincones.map(([name,line],i)=><button type="button" hidden key={name} data-point={i} aria-label={t(name)}
           onClick={e=>{
             toque(); e.currentTarget.focus();
-            if(i===0){if(!audio.current) activar(true); setVista("mesa");}
+            if(i===0){setVista("mesa");}
           }}><i aria-hidden="true">◆</i><span>{t(line)}</span></button>)}</div>
         {burbuja && vista === "inicio" && (
           <div key={burbuja.id} className="burbuja-aldea" role="status" style={{ left: `${burbuja.x}%`, top: `${burbuja.y}%` }}>
@@ -953,15 +983,16 @@ export default function Home() {
         {vista === "mesa" && etapa === 1 && !enviando && selectorMensajero("cambiar-mensajero")}
         <header className="game-hud"><span className="rotulo-polo"><strong>{t("✦　Polo Norte")}</strong>{!navidad && <CuentaRegresiva disabled={enviando || torre === "fiesta" || !["inicio","mesa","buzon"].includes(vista)}
           alTocar={() => { toque(); setPaso(-1); setVista("inicio"); setTorre(actual => actual === "fiesta" ? actual : "foco"); }} />}</span><div>
-          <button type="button" className="boton-idioma" disabled={enviando} onClick={() => { setIdiomaElegido(undefined); switchLanguage(); }} lang={locale === "es" ? "en" : "es"}><Bandera codigo={locale === "es" ? "US" : "ES"} />{locale === "es" ? "English" : "Español"}</button>
-          {!navidad && !enEntrega && <button className={cx(pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando || torre === "fiesta"} onClick={()=>{if (!audio.current) activar(true); setVista("inicio");setTorre("");setPaso(0);toque();}}>{t("？ Guía")}</button>}
+          <button type="button" className="boton-hud" disabled={enviando} onClick={() => { setIdiomaElegido(undefined); switchLanguage(); }} lang={locale === "es" ? "en" : "es"}
+            aria-label={cambioIdioma} title={cambioIdioma}><Bandera codigo={locale === "es" ? "US" : "ES"} /></button>
+          {!navidad && !enEntrega && <button type="button" className={cx("boton-hud", pasos[paso]?.resalta === "guia" && "resaltado-guia")} disabled={enviando || torre === "fiesta"} aria-label={t("Guía")} title={t("Guía")}
+            onClick={()=>{setVista("inicio");setTorre("");setPaso(0);toque();}}><RiQuestionMark aria-hidden="true" /></button>}
           {controlMusica}
-          {!enEntrega && <button className={cx("boton-buzon", pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || torre === "fiesta" || vista==="sentando"} onClick={() => { setTorre(""); void abrirRecientes(); }}>{t("📬 Cartas recientes")}
+          {!enEntrega && <button type="button" className={cx("boton-hud boton-buzon", pasos[paso]?.resalta === "recientes" && "resaltado-guia")} disabled={enviando || torre === "fiesta" || vista==="sentando"} title={t("Cartas recientes")}
+            aria-label={t("Cartas recientes") + (sinVer > 0 ? `, ${sinVer} ${t(sinVer === 1 ? "carta nueva" : "cartas nuevas")}` : "")}
+            onClick={() => { setTorre(""); void abrirRecientes(); }}><IconoBuzon />
             {/* La clave hace que el sello vuelva a saltar cada vez que cambia el número. */}
-            {sinVer > 0 && <span key={sinVer} className="aviso-buzon">
-              <span aria-hidden="true">{textoNovedades(sinVer)}</span>
-              <span className="sr-only">, {sinVer} {t(sinVer === 1 ? "carta nueva" : "cartas nuevas")}</span>
-            </span>}</button>}
+            {sinVer > 0 && <span key={sinVer} className="aviso-buzon" aria-hidden="true">{textoNovedades(sinVer)}</span>}</button>}
         </div></header>
         {paso >= 0 && (
           <aside className="polar-guide" aria-label={t("Guía del taller")} onKeyDown={e => { if (e.key === "Escape") setPaso(-1); }}>
@@ -983,7 +1014,6 @@ export default function Home() {
                   toque();
                   if (paso < pasos.length - 1) { setPaso(paso + 1); return; }
                   setPaso(-1);
-                  if (!audio.current) activar(true);
                   setVista("mesa");
                 }}>
                   {paso === pasos.length - 1 ? t("¡A escribir!") : t("Siguiente →")}
@@ -993,7 +1023,7 @@ export default function Home() {
           </aside>
         )}
         {torreActiva && <CartelTorre estado={torreActiva} cerrar={() => setTorre("")} />}
-        {vista === "inicio" && paso < 0 && !torreCerca && <div className="game-title"><small>{t("Oficina de Papá Noel")}</small><h1>{t("Correo de")} <em>{t("Medianoche")}</em></h1><button onClick={() => {if (!audio.current) activar(true); setVista("mesa");}}>{t("Escribir carta a Santa　→")}</button></div>}
+        {vista === "inicio" && paso < 0 && !torreCerca && <div className="game-title"><small>{t("Oficina de Papá Noel")}</small><h1>{t("Correo de")} <em>{t("Medianoche")}</em></h1><button onClick={() => {setVista("mesa");}}>{t("Escribir carta a Santa　→")}</button></div>}
         <div className="game-panels">
         {["mesa","buzon"].includes(vista) && <button className="close-panel" disabled={enviando} onClick={() => { setVista("inicio"); }} aria-label={t("Cerrar panel")}>✕</button>}
         <section

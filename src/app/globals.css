@@ -357,12 +357,17 @@ main > section {background-color:#fffbef;}
 .game-hud button,.game-title button,.close-panel {cursor:pointer;border:1px solid #f0c99988;border-radius:2rem;padding:.65rem 1rem;background:#251f23da;color:#fff0ce;backdrop-filter:blur(12px)}
 /* Aviso de cartas sin ver, como un sello de lacre en la esquina: no cambia el tamaño del botón */
 .game-hud .boton-buzon {position:relative}
-.aviso-buzon {position:absolute;top:-.65rem;right:-.3rem;min-width:1.35rem;height:1.35rem;padding:0 .3rem;display:grid;place-items:center;border-radius:1rem;
+.aviso-buzon {position:absolute;top:-.6rem;right:-.6rem;min-width:1.35rem;height:1.35rem;padding:0 .3rem;display:grid;place-items:center;border-radius:1rem;
   background:#b8202c;color:#fff8ea;border:1.5px solid #ffd98a;font:700 .75rem/1 system-ui;box-shadow:0 2px 8px #0007}
 @media(prefers-reduced-motion:no-preference){.aviso-buzon {animation:aviso-llega .55s cubic-bezier(.3,1.6,.5,1) both}}
 @keyframes aviso-llega {from {opacity:0;transform:scale(.2)}}
-.game-hud .boton-idioma {display:inline-flex;align-items:center;gap:.45rem}
-.game-hud .boton-idioma .bandera-iso {width:1.25rem}
+.boton-hud {display:grid;place-items:center;flex:none;width:2.75rem;height:2.75rem}
+.game-hud .boton-hud,.noche .control-musica .boton-hud {padding:0;border-radius:50%}
+.boton-hud svg {width:1.35rem;height:1.35rem}
+.boton-hud .bandera-iso {width:1.4rem}
+.game-hud .boton-hud:hover:enabled {border-color:#ffdf9a;background:#4a3a30}
+.boton-hud:focus-visible {outline:2px solid #ffdf9a;outline-offset:2px}
+.boton-hud:disabled {opacity:.55;cursor:default}
 .game-hud > div {display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
 .game-title {position:absolute;bottom:0;width:100%;text-align:center;color:#fff1cb;padding:5rem 1rem min(7vh,5rem);background:linear-gradient(transparent,#18141bea 85%)}
 .game-title h1 {font:normal clamp(2.6rem,7vw,6rem)/1.18 Georgia;margin:.45rem 0 1.3rem;letter-spacing:-.025em;word-spacing:.04em;padding:0 .08em .1em;text-wrap:balance}
@@ -465,6 +470,8 @@ main > section {background-color:#fffbef;}
 
 .control-musica {position:relative;display:inline-flex}
 .volumen-musica {position:absolute;z-index:4;top:100%;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:.55rem;padding:.65rem .85rem;color:#ffeac5;background:#302922;border:1px solid #bc9866;border-radius:.6rem;font-size:.8rem}
+/* En pantallas estrechas el volumen se alinea a la derecha para no salirse. */
+@media(max-width:600px){.game-hud .volumen-musica {left:auto;right:-3rem;transform:none}}
 .control-musica:hover .volumen-musica,.control-musica:focus-within .volumen-musica {display:flex}
 .volumen-musica input {width:6rem;accent-color:#e6ba73;cursor:pointer}
 .game-hud:focus-within,.game-hud:hover {z-index:3}
@@ -1409,11 +1416,10 @@ html {background:#162238}
 
 .folio-mapa {margin-left:auto;flex:none;font:600 .96em/1.4 system-ui;font-variant-numeric:tabular-nums;letter-spacing:.03em;color:#795536}
 .noche .control-musica {position:absolute;z-index:3;top:max(1rem,env(safe-area-inset-top));left:max(1rem,env(safe-area-inset-left))}
-.noche .control-musica button {background:#091b30cf;border:1px solid #e9cb8a70;font-size:.79rem;padding:.57rem .78rem}
+.noche .control-musica button {background:#091b30cf;border:1px solid #e9cb8a70}
 .noche .volumen-musica {left:0;transform:none;background:#0a2036;border-color:#e9cb8a70}
 @media(max-width:600px){
   .noche .control-musica {top:max(.5rem,env(safe-area-inset-top));left:max(.5rem,env(safe-area-inset-left))}
-  .noche .control-musica button {font-size:.71rem;padding:.54rem .56rem}
 }
 @media(max-height:480px) and (orientation:landscape){
   .lectura-mapa small {gap:.43em;letter-spacing:.035em}

@@ -346,6 +346,11 @@ export function busMaestro(ctx: BaseAudioContext) {
   return bus;
 }
 
+/** Sube o baja el bus maestro desde el nivel en que esté, sin chasquidos. */
+export function fundirMaestro(ctx: BaseAudioContext, sonar: boolean) {
+  busMaestro(ctx).gain.setTargetAtTime(sonar ? .85 : 0, ctx.currentTime, sonar ? .12 : .025);
+}
+
 // Un único volumen después de la mezcla. Si se invierte el fundido, continuar
 // desde el nivel instantáneo de cada pista y cancelar su retirada pendiente.
 export function iniciarMusica(ctx: AudioContext, franja: Franja = "dia") {
