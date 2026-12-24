@@ -26,7 +26,7 @@ export class CalidadRender {
   private ultimoAjuste = 0;
   private fallida = Infinity;
   private reintento = 0;
-  private espera = 15_000;
+  private espera = 4_000;
 
   /** Anota un fotograma; devuelve `true` si cambió la escala. `leerMaxima` da la que admiten la pantalla y los topes. */
   medir(delta: number, ahora: number, leerMaxima: () => number) {

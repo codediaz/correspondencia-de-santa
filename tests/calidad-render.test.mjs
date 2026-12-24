@@ -41,8 +41,8 @@ test("un equipo intermedio no sube y baja sin parar", () => {
   for (const hz of [60, 90, 120]) for (const pixel of [5, 6, 7, 8, 9, 10]) {
     const { cambios } = simular({ fijo: 4, pixel, maxima: 2, hz });
     const bajadas = cambios.filter((c, i) => c.escala < (cambios[i - 1]?.escala ?? 1));
-    // Los reintentos se espacian (15 s, 30 s, 1 min…): pocos en total y a lo sumo un reintento (dos pasos) en la segunda mitad.
-    assert.ok(bajadas.length <= 8, `${hz} Hz, ${pixel}: ${bajadas.length} bajadas en 10 min`);
+    // Los reintentos se espacian (4 s, 8 s, 16 s…): pocos en total y a lo sumo un reintento (dos pasos) en la segunda mitad.
+    assert.ok(bajadas.length <= 12, `${hz} Hz, ${pixel}: ${bajadas.length} bajadas en 10 min`);
     assert.ok(bajadas.filter(c => c.ahora > 300_000).length <= 2, `${hz} Hz, ${pixel}: sigue oscilando`);
   }
 });
@@ -59,4 +59,9 @@ test("al ir lento, la primera bajada ya reduce el lienzo aunque el tope lo recor
   assert.equal(calidad.escala, 1.3);
   while (!calidad.medir(40, ahora += 40, () => 1.3));
   assert.ok(calidad.escala < 1.3);
+});
+
+test("una carga a tirones no deja la imagen borrosa mucho tiempo", () => {
+  const { cambios } = simular({ fijo: 3, pixel: 2, maxima: 2, minutos: 1, tiron: t => t < 2_500 ? 40 : 0 });
+  assert.ok(cambios.find(c => c.escala >= 1 && c.ahora > 2_500).ahora < 20_000);
 });
