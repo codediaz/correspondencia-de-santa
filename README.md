@@ -31,6 +31,12 @@
   <img src="docs/movil.jpg" alt="Recorrido en el móvil: la aldea, el globo con el origen, la carta y la postal de Santa" width="900">
 </p>
 
+El 25 de diciembre, Santa se asoma sobre el planeta y las cartas llegan volando desde cada ciudad. Puedes ver la escena cualquier día con [`/es?navidad=1`](https://correspondencia-de-santa-713691122111.us-central1.run.app/es?navidad=1).
+
+<p align="center">
+  <img src="docs/navidad.jpg" alt="Escena de Navidad en escritorio y móvil: Santa sobre el globo recibe cartas de distintas ciudades" width="900">
+</p>
+
 > [!IMPORTANT]
 > **El buzón es público.** Durante 30 días cualquier visitante puede ver el nombre, la ciudad, la carta y la respuesta. Usa un apodo y no incluyas datos personales: los filtros no los detectan todos.
 
