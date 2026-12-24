@@ -9,6 +9,8 @@ type Ambiente = {
   cielo: string; suelo: string; difusa: number;
   sol: string; intensidad: number; posicion: [number, number, number];
   contraluz: number;
+  /** Luz fría rasante que recorta las siluetas contra la nieve. */
+  contorno: number;
   brilloNieve: string;
   /** Encendido de faroles, ventanas y guirnaldas, de 0 a 1. */
   faroles: number;
@@ -17,30 +19,30 @@ type Ambiente = {
 export const ambientes: Record<Franja, Ambiente> = {
   noche: {
     horizonte: "#253751",
-    cielo: "#fff0db", suelo: "#796381", difusa: 1.65,
+    cielo: "#f3eceb", suelo: "#6b6390", difusa: 1.65,
     sol: "#ffe1bc", intensidad: 2.05, posicion: [-28, 49, 42],
-    contraluz: .62, brilloNieve: "#2b3a52", faroles: 1,
+    contraluz: .62, contorno: .7, brilloNieve: "#2b3a52", faroles: 1,
   },
   amanecer: {
     horizonte: "#e3d3ec",
     boveda: { medio: "#b3c1ef", alto: "#7fb2e8", halo: "#ffd9cf", fuerza: .7 },
     cielo: "#e6e4ff", suelo: "#a99fc4", difusa: 1.75,
     sol: "#ffdccb", intensidad: 1.7, posicion: [48, 26, 38],
-    contraluz: .5, brilloNieve: "#2f3450", faroles: .3,
+    contraluz: .5, contorno: .6, brilloNieve: "#2f3450", faroles: .3,
   },
   dia: {
     horizonte: "#b5dbf6",
     boveda: { medio: "#62aeeb", alto: "#2b7bd0", halo: "#ffffff", fuerza: .35 },
     cielo: "#e4f1ff", suelo: "#a9bcd2", difusa: 1.9,
     sol: "#fff8ea", intensidad: 2.5, posicion: [-30, 52, 36],
-    contraluz: .5, brilloNieve: "#26364a", faroles: 0,
+    contraluz: .5, contorno: .45, brilloNieve: "#26364a", faroles: 0,
   },
   atardecer: {
     horizonte: "#f0ab7c",
     boveda: { medio: "#a85f98", alto: "#46356f", halo: "#ffd27a", fuerza: .9 },
     cielo: "#e9b9c4", suelo: "#6f5585", difusa: 1.35,
     sol: "#ffa25c", intensidad: 2.3, posicion: [-62, 19, 30],
-    contraluz: .5, brilloNieve: "#33284a", faroles: .85,
+    contraluz: .5, contorno: .8, brilloNieve: "#33284a", faroles: .85,
   },
 };
 
