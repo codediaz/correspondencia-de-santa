@@ -9,7 +9,7 @@
 
 [**Abrir la aplicación**](https://correspondencia-de-santa-713691122111.us-central1.run.app) · [Arquitectura](#arquitectura) · [Ejecución local](#ejecución-local) · [API](#api)
 
-<img src="docs/portada.jpg" alt="Aldea voxel del Polo Norte con el taller de Santa, la torre del reloj y los mensajeros" width="900">
+<img src="docs/portada.jpg" alt="Correo de Medianoche en escritorio y en móvil: la aldea voxel de Santa bajo la aurora" width="900">
 
 <br><br>
 
@@ -26,6 +26,10 @@
 - **Escribe la carta.** Usa la máquina de escribir, marca tu origen en el globo y elige quién la llevará.
 - **Recibe la postal.** Santa responde en español o en inglés de Estados Unidos. Puedes guardarla como imagen o PDF.
 - **Visita el buzón.** Abre las cartas recientes y lee sus respuestas.
+
+<p align="center">
+  <img src="docs/movil.jpg" alt="Recorrido en el móvil: la aldea, el globo con el origen, la carta y la postal de Santa" width="900">
+</p>
 
 > [!IMPORTANT]
 > **El buzón es público.** Durante 30 días cualquier visitante puede ver el nombre, la ciudad, la carta y la respuesta. Usa un apodo y no incluyas datos personales: los filtros no los detectan todos.
