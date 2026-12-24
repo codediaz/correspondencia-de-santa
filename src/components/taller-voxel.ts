@@ -1,6 +1,7 @@
 import { NavegacionAldea } from "@/lib/navegacion-aldea";
 import mapaTierra from "@/lib/tierra.json";
 import { crearBlacky } from "./blacky";
+import { ALTO_BANDEJA, bandejaJuguete, catalogoJuguetes, type Acabado } from "./juguetes-voxel";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { rostroTaller } from "./rostro-taller";
 import { pantallaMovil, tabletVertical } from "@/lib/pantalla";
@@ -1898,79 +1899,62 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   huella(carro, 0, 0, 1.14, 1.06);
   const cajasEmpaque = [verde, "#345874", "#a74e42"].map((color, i) => cajaRegalo(rampa, 0, 0, 0, .4, color, i % 2 ? crema : oro));
 
-  // Un molde por modelo; todas las piezas se dibujan después en dos lotes instanciados.
-  function moldeJuguete(tipo: number, acento: string) {
-    const g = new T.Group();
-    g.scale.setScalar(.9);
-    const pieza = (...[x, y, z, an, al, fo, color, brillo]: [number, number, number, number, number, number, string, boolean?]) =>
-      bloqueMovil(g, x, y, z, an, al, fo, color, brillo);
-    if (tipo === 0) {
-      // Dron en X con patines, cámara frontal y cuatro hélices.
-      pieza(0, .31, 0, .3, .17, .36, "#eef3f7");
-      pieza(0, .41, 0, .18, .05, .22, acento, true);
-      pieza(0, .28, .2, .17, .15, .08, "#232e3b");
-      pieza(0, .28, .25, .09, .09, .03, "#6ff0ff", true);
-      for (const lado of [-1, 1]) {
-        pieza(0, .33, 0, .74, .06, .08, "#46515f").rotation.y = lado * Math.PI / 4;
-        pieza(lado * .13, .14, 0, .05, .22, .05, "#46515f");
-        pieza(lado * .13, .03, 0, .07, .06, .46, "#46515f");
-        for (const z of [-.26, .26]) {
-          pieza(lado * .26, .39, z, .11, .14, .11, acento, true);
-          const helice = pieza(lado * .26, .49, z, .3, .025, .06, "#f4fbff");
-          helice.userData.sentido = lado * z > 0 ? 7 : -7;
-        }
-      }
-    } else if (tipo === 1) {
-      // Robot de pie: cabeza grande y visor luminoso de lado a lado.
-      pieza(0, .27, 0, .34, .26, .25, "#e8eef4");
-      pieza(0, .28, .13, .13, .1, .03, acento, true);
-      pieza(0, .53, 0, .44, .25, .32, "#e8eef4");
-      pieza(0, .53, .155, .38, .16, .04, "#232e3b");
-      pieza(0, .54, .18, .31, .08, .03, acento, true);
-      for (const lado of [-1, 1]) {
-        pieza(lado * .1, .08, .02, .14, .16, .24, "#515e75");
-        pieza(lado * .245, .53, 0, .07, .13, .15, acento);
-        pieza(lado * .225, .28, .02, .1, .24, .13, "#7d8fa8");
-      }
-    } else {
-      // Consola portátil en su base, con la pantalla hacia la sala.
-      pieza(0, .05, 0, .5, .1, .32, "#232e3b");
-      pieza(0, .33, 0, .48, .42, .11, "#2b3444");
-      pieza(0, .33, .06, .42, .31, .02, "#8fe6ff", true);
-      pieza(0, .23, .073, .42, .1, .02, "#54c98a", true);
-      pieza(-.07, .32, .076, .09, .1, .02, rojo, true);
-      pieza(.1, .38, .076, .12, .05, .02, oro, true);
-      for (const lado of [-1, 1]) pieza(lado * .31, .33, 0, .15, .42, .13, lado < 0 ? "#22b8d4" : "#ff5f6d");
-      pieza(-.31, .39, .07, .1, .035, .03, "#f4fbff");
-      pieza(-.31, .39, .07, .035, .1, .03, "#f4fbff");
-      for (const y of [.35, .44]) pieza(.31, y, .07, .05, .05, .03, "#f4fbff");
-    }
-    g.updateMatrixWorld(true);
-    return g.children as ReturnType<typeof bloque>[];
-  }
-  const moldes = ([[0, "#6ff0ff"], [1, "#6ff0ff"], [2, oro], [0, "#ff7ab8"], [1, "#ffb347"]] as const)
-    .map(([tipo, acento]) => moldeJuguete(tipo, acento));
+  // Todos los juguetes comparten dos geometrías y tres acabados: se dibujan en unos pocos lotes instanciados.
   const JUGUETES = 20, separacion = largoGaleria / JUGUETES, VELOCIDAD_CINTA = .42;
-  const lotesJuguetes = [false, true].map(brillante => {
-    const piezas = Array.from({ length: JUGUETES }, (_, k) => moldes[k % moldes.length]
-      .filter(m => (m.material instanceof T.MeshBasicMaterial) === brillante)
-      .map(m => ({ juguete: k, base: m.matrixWorld, sentido: m.userData.sentido as number | undefined, color: m.material.color }))).flat();
-    // El factor evita que los pilotos y las carcasas blancas se quemen bajo las luces de la sala.
-    const material = brillante ? new T.MeshBasicMaterial({ color: "#cfcfcf" }) : new T.MeshLambertMaterial({ color: "#dadde2" });
-    const lote = new T.InstancedMesh(cubo, material, piezas.length);
+  const catalogo = catalogoJuguetes(), bandejaFina = bandejaJuguete();
+  const prisma = new T.CylinderGeometry(.5, .5, 1, 14).toNonIndexed();
+  prisma.computeVertexNormals();
+  const acabados = {
+    mate: new T.MeshLambertMaterial({ color: "#e2e0dc" }),
+    // Latón, cobre y lentes satinados: brillo ancho y contenido, sin reflejos quemados.
+    metal: new T.MeshPhongMaterial({ color: "#e6e2da", specular: "#5a4c38", shininess: 26 }),
+    luz: new T.MeshBasicMaterial({ color: "#c9c9c9" }),
+  };
+  extras.push(prisma, ...Object.values(acabados));
+  const lotesJuguetes = (Object.keys(acabados) as Acabado[]).flatMap(acabado => [false, true].flatMap(cilindro => {
+    const piezas = Array.from({ length: JUGUETES }, (_, k) => {
+      const { piezas, gesto } = catalogo[k % catalogo.length];
+      return [...bandejaFina.map(p => ({ ...p, gesto: undefined })), ...piezas.map(p => ({ ...p, gesto }))]
+        .filter(p => p.acabado === acabado && p.cilindro === cilindro)
+        // Las piezas sin giro propio llevan la escala ya aplicada: un producto menos por fotograma.
+        .map(p => ({ juguete: k, gesto: p.gesto, giro: p.giro, escala: p.escala, color: p.color, base: p.giro ? p.base : p.base.clone().scale(p.escala) }));
+    }).flat();
+    if (!piezas.length) return [];
+    const lote = new T.InstancedMesh(cilindro ? prisma : cubo, acabados[acabado], piezas.length);
     lote.instanceMatrix.setUsage(T.DynamicDrawUsage);
     lote.frustumCulled = false;
     piezas.forEach((p, i) => lote.setColorAt(i, p.color));
     galeria.add(lote);
-    extras.push(material);
     mallasInstanciadas.push(lote);
-    return { lote, piezas };
-  });
+    return [{ lote, piezas }];
+  }));
+  // Sombra de contacto: una mancha suave bajo la bandeja y otra, más corta, bajo el juguete.
+  const lienzoSombra = document.createElement("canvas");
+  lienzoSombra.width = lienzoSombra.height = 64;
+  const pinceladaSombra = lienzoSombra.getContext("2d");
+  if (pinceladaSombra) {
+    const difuminado = pinceladaSombra.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (const [punto, opacidad] of [[0, .62], [.55, .46], [1, 0]]) difuminado.addColorStop(punto, `rgba(20,9,6,${opacidad})`);
+    pinceladaSombra.fillStyle = difuminado;
+    pinceladaSombra.fillRect(0, 0, 64, 64);
+  }
+  const texSombra = new T.CanvasTexture(lienzoSombra);
+  const matSombra = new T.MeshBasicMaterial({ map: texSombra, transparent: true, depthWrite: false });
+  const planoSombra = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  extras.push(texSombra, matSombra, planoSombra);
+  const sombrasJuguetes = new T.InstancedMesh(planoSombra, matSombra, JUGUETES * 2);
+  sombrasJuguetes.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  sombrasJuguetes.frustumCulled = false;
+  galeria.add(sombrasJuguetes);
+  mallasInstanciadas.push(sombrasJuguetes);
+  const formasSombra = [[1.02, .004, .7], [.62, ALTO_BANDEJA + .004, .42]].map(([ancho, y, fondo]) =>
+    new T.Matrix4().makeScale(ancho, 1, fondo).setPosition(0, y, 0));
   const tablillas = new T.InstancedMesh(cubo, materialDe(laton), 90);
   tablillas.instanceMatrix.setUsage(T.DynamicDrawUsage);
   tablillas.frustumCulled = false;
   galeria.add(tablillas);
   mallasInstanciadas.push(tablillas);
+  const [marcosJuguetes, gestosJuguetes] = [0, 1].map(() => Array.from({ length: JUGUETES }, () => new T.Matrix4()));
   const formaTablilla = new T.Matrix4().makeScale(.045, .02, .62).setPosition(0, -.01, 0);
 
   // Establo de los renos (derecha, detrás del trineo)
@@ -3068,7 +3052,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const fondo = lado < 0 ? .5 : .34, x = lado * (7.7 - fondo / 2), niveles = lado < 0 ? [2.88, 3.55] : [1.7, 2.55, 3.4];
     for (const y of niveles) {
       bloque(sala, x, y, 5.1, fondo, .07, 3.4, "#6d4230");
-      bloque(sala, x - lado * (fondo / 2 - .005), y, 5.1, .02, .075, 3.4, laton);
+      bloque(sala, x - lado * (fondo / 2), y, 5.1, .02, .075, 3.4, laton);
       bloqueCapa(sala, x + lado * .1, y - .05, 5.1, .05, .03, 3.2, luzCalida, true);
     }
     // Trasera cálida: la tira LED baña el fondo sin otra luz puntual.
@@ -3447,14 +3431,23 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       tablillas.setMatrixAt(i, matrizPieza.multiplyMatrices(marco, formaTablilla));
     }
     tablillas.instanceMatrix.needsUpdate = true;
+    for (let k = 0; k < JUGUETES; k++) {
+      const marco = marcosJuguetes[k].copy(situarEnGaleria((recorrido + k * separacion) % largoGaleria));
+      formasSombra.forEach((forma, i) => sombrasJuguetes.setMatrixAt(k * 2 + i, matrizPieza.multiplyMatrices(marco, forma)));
+      // El juguete se mueve apenas sobre su bandeja: siempre cabe en el túnel y en la vitrina.
+      const { gesto } = catalogo[k % catalogo.length], conjunto = gestosJuguetes[k].copy(marco);
+      if (gesto === "flota") conjunto.multiply(matrizGiro.makeTranslation(0, .012 + .012 * Math.sin(a * 1.7 + k), 0));
+      else if (gesto === "gira") conjunto.multiply(matrizGiro.makeRotationY(a * .35 + k));
+      else if (gesto === "mira") conjunto.multiply(matrizGiro.makeRotationY(.26 * Math.sin(a * .6 + k)));
+    }
+    sombrasJuguetes.instanceMatrix.needsUpdate = true;
     for (const { lote, piezas } of lotesJuguetes) {
-      let anterior = -1;
-      piezas.forEach(({ juguete: k, base, sentido }, i) => {
-        if (k !== anterior) situarEnGaleria((recorrido + k * separacion) % largoGaleria);
-        anterior = k;
-        matrizPieza.multiplyMatrices(marcoGaleria, base);
-        if (sentido) matrizPieza.multiply(matrizGiro.makeScale(1 / .3, 1, 1 / .06))
-          .multiply(matrizGiro.makeRotationY(a * sentido)).multiply(matrizGiro.makeScale(.3, 1, .06));
+      piezas.forEach(({ juguete: k, gesto, base, giro, escala }, i) => {
+        matrizPieza.multiplyMatrices((gesto ? gestosJuguetes : marcosJuguetes)[k], base);
+        if (giro) {
+          const [eje, velocidad] = giro, angulo = a * velocidad;
+          matrizPieza.multiply(eje === "x" ? matrizGiro.makeRotationX(angulo) : eje === "y" ? matrizGiro.makeRotationY(angulo) : matrizGiro.makeRotationZ(angulo)).scale(escala);
+        }
         lote.setMatrixAt(i, matrizPieza);
       });
       lote.instanceMatrix.needsUpdate = true;
@@ -3831,70 +3824,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(camaBlacky, 0, .11, 0, 2.17, .22, 1.39, "#66584e");
   bloque(camaBlacky, 0, .25, 0, 1.98, .15, 1.22, "#e1c9a8");
   bloque(camaBlacky, 0, .32, -.59, 2.12, .29, .18, "#af8971");
-  // El costado de delante baja casi hasta el suelo: es la franja que lleva su nombre.
+  // El costado de delante baja casi hasta el suelo.
   bloque(camaBlacky, 0, .265, .605, 2.17, .4, .21, "#af8971");
   bloque(camaBlacky, -.99, .32, 0, .19, .29, 1.03, "#af8971");
   bloqueCapa(camaBlacky, -.26, .347, .04, 1.27, .044, .96, "#a5303a");
   bloque(camaBlacky, -.28, .382, .035, .37, .03, .115, oro);
   for (const x of [-.48, -.08]) bloque(camaBlacky, x, .385, .035, .126, .033, .246, oro);
   huella(camaBlacky, 0, 0, 2.17, 1.39, "cama-blacky");
-  // Su nombre y una huella, dorados, en la franja clara del costado que mira a la cámara.
-  // Va hacia la derecha: en el teléfono vertical el borde izquierdo de la cama queda fuera de la pantalla.
-  {
-    // Letras trazadas a mano: se ven igual en todos los equipos, sin depender de sus tipografías.
-    const letras = new Path2D([
-      "M20 22V100M20 22H42C67 22 67 58 42 58H20M42 58C76 58 76 100 42 100H20",
-      "M91 20V87Q91 100 102 100",
-      "M156 76A23 24 0 1 1 110 76A23 24 0 1 1 156 76M156 53V88Q156 100 166 100",
-      "M214 61A23 24 0 1 0 214 91",
-      "M238 20V100M270 53L239 80M250 71L273 100",
-      "M289 53L309 96M331 53L309 102Q302 119 286 117",
-    ].join(""));
-    const huellita = new Path2D("M398 70C411 70 426 87 426 98C426 111 412 110 398 105C384 110 370 111 370 98C370 87 385 70 398 70Z");
-    for (const [x, y, ancho, alto, giro] of [[366, 66, 8, 11.5, -.5], [386, 47, 8.5, 13, -.14], [410, 47, 8.5, 13, .14], [430, 66, 8, 11.5, .5]]) {
-      huellita.moveTo(x + ancho * Math.cos(giro), y + ancho * Math.sin(giro));
-      huellita.ellipse(x, y, ancho, alto, giro, 0, Math.PI * 2);
-    }
-    const lienzo = document.createElement("canvas"), detalle = 3, largo = 450, alto = 120;
-    lienzo.width = largo * detalle;
-    lienzo.height = alto * detalle;
-    const ctx = lienzo.getContext("2d");
-    if (ctx) {
-      ctx.setTransform(detalle, 0, 0, detalle, 0, -8 * detalle);
-      ctx.lineCap = ctx.lineJoin = "round";
-      const pasada = (tinta: string | CanvasGradient, trazo: number, borde: number) => {
-        ctx.strokeStyle = ctx.fillStyle = tinta;
-        ctx.lineWidth = trazo;
-        ctx.stroke(letras);
-        ctx.fill(huellita);
-        if (borde) {
-          ctx.lineWidth = borde;
-          ctx.stroke(huellita);
-        }
-      };
-      // El filo oscuro separa el dorado de la franja, que también es clara.
-      pasada("#4b2620", 22, 9);
-      const dorado = ctx.createLinearGradient(0, 14, 0, 122);
-      for (const [punto, color] of [[0, "#ffe9a6"], [.45, "#ffc951"], [1, "#d98d22"]] as const) dorado.addColorStop(punto, color);
-      pasada(dorado, 13, 0);
-      // Brillo fino en lo alto de cada trazo, como metal pulido.
-      ctx.translate(-1.6, -2);
-      ctx.strokeStyle = "#fff6d5b0";
-      ctx.lineWidth = 2.6;
-      ctx.stroke(letras);
-    }
-    const textura = new T.CanvasTexture(lienzo);
-    textura.colorSpace = T.SRGBColorSpace;
-    // Va vista en diagonal: sin esto se emborrona a lo ancho.
-    textura.anisotropy = 8;
-    const material = new T.MeshBasicMaterial({ map: textura, transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    const punto = .0032, geometria = new T.PlaneGeometry(largo * punto, alto * punto);
-    extras.push(textura, material, geometria);
-    const nombreBlacky = new T.Mesh(geometria, material);
-    nombreBlacky.position.set(1 - largo * punto / 2, .262, .713);
-    camaBlacky.add(nombreBlacky);
-  }
-
   const lienzoSiesta = document.createElement("canvas");
   lienzoSiesta.width = lienzoSiesta.height = 64;
   const letrasSiesta = lienzoSiesta.getContext("2d");
@@ -5550,7 +5486,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
           const lejos = Math.max(3.1 / (mitad * camara.aspect * .94), (movil.matches ? 1.28 : 1.62) * alto / (mitad * (cafe.abajo - cafe.arriba)));
           const subida = Math.min(.28, Math.asin(Math.min(1, 2.7 / lejos))), llano = lejos * Math.cos(subida);
           cafe.camara.set(cafe.foco.x + llano * Math.sin(.36), cafe.foco.y + lejos * Math.sin(subida), cafe.foco.z + llano * Math.cos(.36));
-          // En vertical se corre un poco a la izquierda para que entre el nombre de la cama de Blacky.
+          // En vertical se corre un poco a la izquierda para que entre la cama de Blacky.
           const corrido = camara.aspect < .7 ? .3 : 0;
           cafe.camara.x -= corrido;
           const k = suavizar(cafe.peso, 0, 1);
