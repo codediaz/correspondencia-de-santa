@@ -474,9 +474,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // Cuaderno y taza bajos, para no tapar a quien transmite.
   bloque(mesaSanta, .2, 1.085, .2, .46, .05, .3, "#7a2f3b").rotation.y = .12;
   bloque(mesaSanta, .2, 1.12, .2, .4, .025, .25, crema).rotation.y = .12;
-  bloque(mesaSanta, .84, 1.13, .12, .12, .14, .12, "#a23a4c");
-  bloque(mesaSanta, .84, 1.207, .12, .085, .014, .085, "#f3e6cb");
-  bloque(mesaSanta, .925, 1.13, .12, .05, .07, .035, "#a23a4c");
+  const tazaStream = grupo(mesaSanta, .83, 1.13, -.35);
+  bloque(tazaStream, 0, 0, 0, .14, .14, .14, "#57d5df");
+  bloque(tazaStream, 0, .075, 0, .11, .014, .11, "#573525");
+  bloque(tazaStream, .094, 0, 0, .05, .07, .035, "#57d5df");
 
   for (const x of [-3.2, 3.15]) {
     for (let i = 0; i < 8; i++) {
@@ -488,7 +489,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
 
   // Medidas de la pierna de Santa, de la cadera a la rodilla y de ahí a la suela.
   const CADERA = .76, MUSLO = .36, PANTORRILLA = CADERA - MUSLO;
-  function personaje(x: number, z: number, papaNoel = false, traje = verde) {
+  function personaje(x: number, z: number, papaNoel = false, traje = verde, puesto?: "stream" | "control") {
     const raiz = grupo(escena, x, .05, z);
     const cuerpo = grupo(raiz, 0, 0, 0);
     const color = papaNoel ? rojoSanta : traje;
@@ -501,12 +502,12 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       bloque(cuerpo, 0, 1.29, .284, .14, .42, .04, armino);
     }
     const cabeza = grupo(cuerpo, 0, 1.51, 0);
-    rostroTaller(cabeza, bloque, papaNoel, color);
+    rostroTaller(cabeza, bloque, papaNoel, color, puesto === "stream");
 
     const brazos = [-1, 1].map((lado) => {
       const brazo = grupo(cuerpo, lado * .54, 1.46, 0);
-      bloque(brazo, 0, -.25, 0, .22, .52, .24, color);
-      bloque(brazo, 0, -.49, 0, .23, .12, .25, papaNoel ? armino : rojo);
+      bloque(brazo, 0, -.25, 0, .22, .52, .24, puesto === "control" ? crema : color);
+      bloque(brazo, 0, -.49, 0, .23, .12, .25, papaNoel ? armino : puesto === "stream" ? "#58dce5" : puesto ? traje : rojo);
       bloque(brazo, 0, -.592, 0, .21, .14, .24, papaNoel ? "#51313b" : piel);
       return brazo;
     });
@@ -3912,17 +3913,22 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   bloque(sillaStreamer, 0, 1.42, -.225, .34, .14, .05, "#2f7f7a");
   huella(sillaStreamer, 0, 0, .71, .69, "silla-streamer");
   const asientoStreamer = aMundo(sillaStreamer, 0, 0, .07);
-  const ayudante = personaje(asientoStreamer.x, asientoStreamer.z, false, "#397d76");
+  const ayudante = personaje(asientoStreamer.x, asientoStreamer.z, false, "#253e66", "stream");
   ayudante.raiz.rotation.y = mesaSanta.rotation.y;
   ayudante.raiz.scale.setScalar(.75);
   ayudante.raiz.position.y = .25;
   ayudante.piernas.forEach(pierna => { pierna.rotation.x = -1.2; });
   ayudante.brazos[0].rotation.x = -1.2;
-  // La punta del gorro cae hacia atrás y deja sitio a la diadema.
-  const [puntaGorro, borlaGorro] = ayudante.cabeza.children.slice(-2);
-  puntaGorro.position.set(.08, .87, -.32);
-  puntaGorro.scale.set(.42, .2, .36);
-  borlaGorro.position.set(.12, .8, -.55);
+  const sudadera = ayudante.cuerpo;
+  bloque(sudadera, 0, 1.42, -.22, .96, .25, .38, "#324f79");
+  bloque(sudadera, 0, .97, 0, .94, .29, .7, "#192e50");
+  for (const lado of [-1, 1]) {
+    bloqueNeon(sudadera, lado * .105, 1.33, .29, .03, .27, .035);
+    bloque(sudadera, lado * .29, .98, .36, .04, .18, .024, "#4993ac").rotation.z = lado * .48;
+  }
+  const avisoChat = grupo(monitor, 0, .97, 0);
+  bloque(avisoChat, 0, 0, 0, .42, .19, .06, GRAFITO);
+  for (const x of [-.11, 0, .11]) bloqueNeon(avisoChat, x, 0, 0, .055, .055, .08);
   // Audífonos de copa cerrada: diadema fina sobre el gorro, aro cian y centro dorado.
   const audifonos = grupo(ayudante.cabeza, 0, 0, 0);
   bloque(audifonos, 0, .965, 0, .84, .05, .12, GRAFITO);
@@ -3935,16 +3941,25 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     bloqueCapa(audifonos, lado * .608, .4, 0, .014, .07, .07, laton);
   }
 
-  // Estación de empaque del fondo: caja apoyada en el banco y cinta que avanza con la mano.
-  const empaquetador = personaje(-.6,-2.95,false,"#3a7774");
+  // Control de calidad: chaleco, gafas levantadas y lector de mano.
+  const empaquetador = personaje(-.6, -2.95, false, "#852f49", "control");
+  bloque(empaquetador.cuerpo, 0, 1.3, .29, .13, .44, .04, crema);
+  bloque(empaquetador.cuerpo, -.25, 1.27, .3, .2, .13, .05, oro);
+  for (const lado of [-1, 1]) {
+    bloque(empaquetador.cabeza, lado * .17, .69, .38, .31, .18, .08, GRAFITO);
+    bloque(empaquetador.cabeza, lado * .17, .69, .43, .23, .11, .03, "#92c6ce");
+  }
   const banco = escritorio(-.6,-2.08,1.55,.95,.75);
-  bloque(banco, .32, 1.2, -.09, .6, .34, .46, "#c08a55");
-  bloqueCapa(banco, .32, 1.2, .145, .1, .34, .012, "#f6e7c4");
+  const paquete = grupo(banco, .32, 1.2, -.09);
+  bloque(paquete, 0, 0, 0, .6, .34, .46, "#c08a55");
+  bloqueCapa(paquete, 0, 0, .235, .1, .34, .012, "#f6e7c4");
+  bloque(paquete, 0, .177, 0, .6, .014, .11, "#fff3d6");
   cajaRegalo(banco, -.48, 1.03, 0, .32, "#477765", oro);
-  const tiraCinta = bloqueMovil(banco, .32, 1.377, -.09, .6, .014, .11, "#fff3d6");
-  const dispensador = grupo(empaquetador.mano, 0, -.05, 0);
-  bloque(dispensador, 0, 0, .02, .1, .2, .12, rojo);
-  bloque(dispensador, 0, .02, .13, .08, .2, .2, oro);
+  const lector = grupo(empaquetador.mano, 0, -.05, 0);
+  bloque(lector, 0, 0, .02, .1, .2, .12, GRAFITO);
+  bloque(lector, 0, -.04, .13, .16, .25, .12, "#e9ac43");
+  const lecturaCaja = grupo(paquete, 0, .19, 0);
+  bloqueNeon(lecturaCaja, 0, 0, 0, .025, .012, .32);
 
   // Ayuda a llenar el carro. El regalo cuelga de su cuerpo y siempre queda entre sus manos.
   const envolvedor = personaje(5.45,2.85,false,"#aa4650");
@@ -4693,6 +4708,93 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const crearGesto = () => ({ cerca: 0, inclinar: 0, cabeza: 0, ladeo: 0, brindis: 0, risa: 0 });
   const gestoClaus = crearGesto(), gestoSanta = crearGesto();
   const CICLO_CHARLA = 16;
+  // Cada turno entra y sale en reposo. Solo sorteamos al cambiar de actividad.
+  function rutina<G extends string>(opciones: readonly [G, number, number, number][]) {
+    let actual = opciones[0], tiempo = 0;
+    const duracion = () => actual[2] + Math.random() * (actual[3] - actual[2]);
+    let limite = duracion();
+    return {
+      avanzar(dt: number) {
+        tiempo += dt;
+        if (tiempo < limite) return;
+        tiempo -= limite;
+        let peso = 0;
+        for (const opcion of opciones) if (opcion !== actual) peso += opcion[1];
+        let sorteo = Math.random() * peso;
+        for (const opcion of opciones) {
+          if (opcion === actual) continue;
+          sorteo -= opcion[1];
+          if (sorteo < 0) { actual = opcion; break; }
+        }
+        limite = duracion();
+      },
+      gesto(nombre: G) {
+        return actual[0] === nombre ? suavizar(Math.min(tiempo, limite - tiempo), 0, .55) : 0;
+      },
+    };
+  }
+  const directo = rutina([
+    ["teclear", 6, 3, 6], ["chat", 3, 2, 3.4], ["beber", 2, 2.5, 4],
+    ["ajustar", 2, 1.6, 2.6], ["pausa", 2, 1.3, 2.3],
+  ]);
+  const control = rutina([
+    ["revisar", 5, 3, 5], ["escanear", 4, 2, 3.6], ["mirar", 2, 2, 4],
+    ["acomodar", 3, 2.4, 4], ["estirar", 1, 2, 3],
+  ]);
+  const intervaloChat = () => 25 + Math.random() * 15;
+  let hastaAlerta = intervaloChat(), desdeAlerta = Infinity;
+
+  function animarPuestos(dt: number, t: number) {
+    directo.avanzar(dt);
+    control.avanzar(dt);
+    hastaAlerta -= dt;
+    desdeAlerta += dt;
+    if (hastaAlerta <= 0) {
+      hastaAlerta = intervaloChat();
+      desdeAlerta = 0;
+    }
+    const alerta = suavizar(desdeAlerta, 0, .35) * (1 - suavizar(desdeAlerta, 2, 2.55));
+    const vistazo = suavizar(desdeAlerta, .35, .85) * (1 - suavizar(desdeAlerta, 1.8, 2.45));
+    avisoChat.visible = alerta > 0;
+    avisoChat.scale.setScalar(alerta * (1 + .1 * Math.sin(t * 9)));
+    // Solo el brindis inicial, sin los gestos de conversación posteriores.
+    const fase = relojCharla % CICLO_CHARLA;
+    const saludo = Math.min(gestoSanta.brindis, gestoClaus.brindis) * (1 - suavizar(fase, 2, 2.4));
+    const asentir = saludo * .15 * Math.sin((fase - .4) * 4);
+
+    // La izquierda celebra aunque la derecha tenga la taza.
+    const beber = directo.gesto("beber"), ajustar = directo.gesto("ajustar");
+    const reaccion = Math.max(alerta, directo.gesto("chat"));
+    const teclas = directo.gesto("teclear") * (1 - reaccion);
+    const pulsar = .09 * Math.sin(t * 16) * teclas;
+    const descanso = directo.gesto("pausa");
+    ayudante.cuerpo.rotation.set(.07 * teclas - .1 * reaccion * (1 - beber), -.12 * teclas, 0);
+    ayudante.cabeza.rotation.set(.12 * teclas - .14 * beber + asentir + .09 * reaccion * Math.sin(t * 6),
+      -.46 * teclas + .32 * reaccion * (1 - beber), -.14 * ajustar + .07 * descanso);
+    ayudante.brazos[0].rotation.set(-1.18 - 1.46 * reaccion + pulsar + .45 * descanso, 0,
+      .42 * teclas - reaccion * (.53 + .22 * Math.sin(t * 9)));
+    ayudante.brazos[1].rotation.set(-1.18 - pulsar - 1.04 * beber - 1.84 * ajustar + .45 * descanso,
+      0, -.42 * teclas - .48 * beber + .09 * ajustar);
+    tazaStream.position.set(.83 - .37 * beber, 1.13 + .34 * beber, -.35 - .1 * beber);
+    tazaStream.rotation.x = -.46 * beber;
+
+    const revisar = control.gesto("revisar"), scan = control.gesto("escanear");
+    const mirar = control.gesto("mirar"), mover = control.gesto("acomodar");
+    const estirar = control.gesto("estirar"), barrido = Math.sin(t * 3);
+    const giro = -1.45 * mirar + revisar * (.22 + .22 * Math.sin(t * 2)) + .25 * scan;
+    empaquetador.cuerpo.rotation.y = -.42 * mirar * (1 - vistazo);
+    empaquetador.cabeza.rotation.set((.36 * revisar + .32 * scan + .22 * mover - .19 * estirar) * (1 - vistazo) + asentir,
+      T.MathUtils.lerp(giro, 1.03, vistazo), .1 * revisar * barrido);
+    empaquetador.brazos[0].rotation.set(-.86 - .46 * mover - .24 * revisar, 0, .58 * mover - 2.55 * estirar);
+    empaquetador.brazos[1].rotation.set(-.96 - .84 * scan - .39 * mover, 0,
+      .34 * (1 - scan - estirar) + scan * (-.39 + .31 * barrido) + 2.55 * estirar);
+    lecturaCaja.visible = scan > .7;
+    lecturaCaja.position.x = .19 * barrido;
+    paquete.position.x = .32 - .13 * mover;
+    paquete.position.z = -.09 + .08 * mover;
+    paquete.rotation.y = -.16 * mover;
+  }
+
   const bocaClaus = new T.Vector3(0, .17, .29), bocaSanta = new T.Vector3(0, .26, .44);
   const reposoClaus = tazaClaus.g.position.clone(), reposoSanta = tazaSantaCafe.g.position.clone();
   const puntoBoca = new T.Vector3(), puntoAsa = new T.Vector3(), giroBrazo = new T.Quaternion();
@@ -5316,16 +5418,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       }
     }
     sobre.visible=!plegando && !cartaAbierta.visible;
-    // Empaque: la mano arrastra la cinta de un extremo al otro y vuelve levantada.
-    const turnoCinta = ambiente % 5.2;
-    const pegado = suavizar(turnoCinta, .5, 2.9), retorno = suavizar(turnoCinta, 3.7, 4.9);
-    const manoCinta = pegado * (1 - retorno);
-    empaquetador.brazos[1].rotation.set(-1.42 - .28 * Math.sin(Math.PI * retorno), 0, -.8 + .8 * manoCinta);
-    empaquetador.brazos[0].rotation.set(-1.2, 0, .2);
-    empaquetador.cabeza.rotation.set(.2, .16 * (manoCinta - .5), 0);
-    const largoCinta = Math.max(.001, .6 * pegado * (1 - suavizar(turnoCinta, 4.9, 5.2)));
-    tiraCinta.scale.x = largoCinta;
-    tiraCinta.position.x = .02 + largoCinta / 2;
+    animarPuestos(alternar ? 0 : dt, ambiente);
 
     envolvedor.brazos.forEach((brazo, i) => { brazo.rotation.set(-1.12, 0, (i ? -1 : 1) * .3); });
     envolvedor.cuerpo.rotation.y = .16 * Math.sin(ambiente * .7);
@@ -5338,15 +5431,6 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     archivista.brazos[0].rotation.set(-.84, 0, .16);
     archivista.brazos[1].rotation.set(-.86 - .14 * levantar, 0, -.3 + .11 * trazo);
     archivista.cabeza.rotation.set(.3 - .3 * levantar, -.05 + .06 * trazo + .26 * levantar, 0);
-
-    // Streamer: habla casi siempre a cámara, asiente y de vez en cuando consulta el monitor.
-    const turnoStream = ambiente % 14;
-    const aPantalla = suavizar(turnoStream, 6.4, 7.8) * (1 - suavizar(turnoStream, 10.4, 11.8));
-    const asentirStream = suavizar(turnoStream, 1, 1.8) * (1 - suavizar(turnoStream, 4.6, 5.4));
-    ayudante.cuerpo.rotation.y = T.MathUtils.lerp(.12, -.14, aPantalla);
-    ayudante.cabeza.rotation.y = T.MathUtils.lerp(.26, -.42, aPantalla);
-    ayudante.cabeza.rotation.x = .03 + .09 * Math.sin((turnoStream - 1) * 3.4) * asentirStream;
-    ayudante.brazos[1].rotation.x = -1.2 + .06 * Math.sin(ambiente * 2.4);
 
     // Pies sobre las losas, sin rebote en reposo ni un segundo ciclo de pasos.
     mensajero.raiz.position.y = -.045 + .095 * suavizar(avance - regreso, .88, 1);

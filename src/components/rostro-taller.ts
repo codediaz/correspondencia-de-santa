@@ -3,7 +3,7 @@ import type { Object3D } from "three";
 type Bloque = (padre: Object3D, x: number, y: number, z: number,
   ancho: number, alto: number, fondo: number, color: string) => void;
 
-export function rostroTaller(cabeza: Object3D, bloque: Bloque, papaNoel = true, color = "#b8323d") {
+export function rostroTaller(cabeza: Object3D, bloque: Bloque, papaNoel = true, color = "#b8323d", gorroLiso = false) {
   const piel = "#ffbd92", crema = "#fff8ec", rojo = "#b8323d", oro = "#ffbd59";
   bloque(cabeza, 0, .34, 0, .69, .68, .62, piel);
   for (const lado of [-1, 1]) {
@@ -22,8 +22,9 @@ export function rostroTaller(cabeza: Object3D, bloque: Bloque, papaNoel = true, 
   } else {
     bloque(cabeza, 0, .2, .32, .15, .045, .035, "#8b5144");
   }
-  bloque(cabeza, 0, .68, 0, .82, .16, .73, papaNoel ? crema : rojo);
+  bloque(cabeza, 0, .68, 0, .82, .16, .73, papaNoel ? crema : gorroLiso ? "#192439" : rojo);
   bloque(cabeza, .045, .82, 0, .63, .22, .59, color);
+  if (gorroLiso) return;
   bloque(cabeza, .16, .99, 0, .42, .19, .45, color);
   bloque(cabeza, .36, 1.04, 0, .18, .18, .22, papaNoel ? crema : oro);
 }
