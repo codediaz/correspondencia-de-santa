@@ -43,6 +43,8 @@ const CUENTA_ATRAS_MS = 12000;
 const REPIQUE_APLAZADO_MS = 4000;
 /** Desde la última campanada: iris cerrado, fin del vuelo del trineo y espera máxima a la nueva escena. */
 const CIERRE_MS = 1450, TRINEO_MS = 4700, SEGURIDAD_MS = 2000, APERTURA_MS = 1650, FUNDIDO_MS = 600;
+/** Tiempo que el trineo se queda volando antes de descubrir la pantalla de Navidad. */
+const TRINEO_SEGUNDOS = 60;
 /** Santa lee la carta en su sillón antes de que suenen las campanas aplazadas. */
 const LECTURA_SANTA_MS = 3200;
 const pruebaNavidad = () => new URLSearchParams(location.search).get("navidad")==="1";
@@ -182,7 +184,7 @@ export default function Home() {
   const [nueva,setNueva]=useState<Luz>();
   const [telon,setTelon]=useState<FaseTelon>("");
   const [nocheLista,setNocheLista]=useState(false);
-  /** Modo foto (`?medianoche=1&duracion=60`): ms desde que empieza a cerrarse el telón hasta que se abre. */
+  /** Vuelo largo del trineo (`?medianoche=1&duracion=8` lo acorta para probar): ms desde que empieza a cerrarse el telón hasta que se abre. */
   const [fotoMs,setFotoMs]=useState<number>();
   // La medianoche nunca interrumpe a quien escribe o lee: queda aplazada hasta que vuelva a la aldea.
   const ocupado=useRef(false);
@@ -199,10 +201,10 @@ export default function Home() {
       // Esta medianoche ya está atendida: no debe detectarse otra vez al cambiar de escena.
       vispera=false;
       void cargarNavidad();
-      const duracion=duracionDePrueba(window.location.search);
-      const foto=duracion && CIERRE_MS+duracion*1000;
+      const duracion=duracionDePrueba(window.location.search) ?? TRINEO_SEGUNDOS;
+      const foto=CIERRE_MS+duracion*1000;
       setFotoMs(foto);
-      if(!matchMedia("(prefers-reduced-motion: reduce)").matches) void prepararTelon(Boolean(foto)).catch(()=>{});
+      if(!matchMedia("(prefers-reduced-motion: reduce)").matches) void prepararTelon(true).catch(()=>{});
       setTorre("fiesta");
       const repique:Repique={espera:falta%1000/1000,golpes:Math.floor(falta/1000)+1};
       window.dispatchEvent(new CustomEvent("medianoche-aldea",{detail:repique}));

@@ -21,7 +21,7 @@ export function desfaseDePrueba(busqueda: string, real: number): number {
 }
 
 /**
- * Modo foto: segundos de telón cerrado que pide `?medianoche=1&duracion=60`, entre 8 (lo que tarda el trineo en
+ * Segundos de telón cerrado que pide `?medianoche=1&duracion=20`, entre 8 (lo que tarda el trineo en
  * entrar y salir) y 60. `undefined` sin la prueba de medianoche o con un valor no válido: rige la duración normal.
  */
 export function duracionDePrueba(busqueda: string): number | undefined {
