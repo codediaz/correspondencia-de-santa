@@ -3833,43 +3833,57 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   // Su nombre y una huella, dorados, en la franja clara del costado que mira a la cámara.
   // Va hacia la derecha: en el teléfono vertical el borde izquierdo de la cama queda fuera de la pantalla.
   {
-    const dibujo = [
-      "#######..###.................###....................##.##...",
-      ".##..##...##..................##....................##.##...",
-      ".##...##..##..................##.................##.##.##.##",
-      ".##...##..##..................##.................##.......##",
-      ".##..##...##...####....####...##.###.###..###.......#####...",
-      ".#####....##..##..##..##..##..##.##...##..##.......#######..",
-      ".##..##...##....####..##......####....##..##.......#######..",
-      ".##...##..##...##.##..##......####.....####........###.###..",
-      ".##...##..##..##..##..##..##..##.##....####.................",
-      "#######..####..###.##..####..###.####...##..................",
-      "........................................##..................",
-      ".....................................##.##..................",
-      "......................................###...................",
-    ];
-    const lienzo = document.createElement("canvas");
-    lienzo.width = dibujo[0].length + 2;
-    lienzo.height = dibujo.length + 2;
+    // Letras trazadas a mano: se ven igual en todos los equipos, sin depender de sus tipografías.
+    const letras = new Path2D([
+      "M20 22V100M20 22H42C67 22 67 58 42 58H20M42 58C76 58 76 100 42 100H20",
+      "M91 20V87Q91 100 102 100",
+      "M156 76A23 24 0 1 1 110 76A23 24 0 1 1 156 76M156 53V88Q156 100 166 100",
+      "M214 61A23 24 0 1 0 214 91",
+      "M238 20V100M270 53L239 80M250 71L273 100",
+      "M289 53L309 96M331 53L309 102Q302 119 286 117",
+    ].join(""));
+    const huellita = new Path2D("M398 70C411 70 426 87 426 98C426 111 412 110 398 105C384 110 370 111 370 98C370 87 385 70 398 70Z");
+    for (const [x, y, ancho, alto, giro] of [[366, 66, 8, 11.5, -.5], [386, 47, 8.5, 13, -.14], [410, 47, 8.5, 13, .14], [430, 66, 8, 11.5, .5]]) {
+      huellita.moveTo(x + ancho * Math.cos(giro), y + ancho * Math.sin(giro));
+      huellita.ellipse(x, y, ancho, alto, giro, 0, Math.PI * 2);
+    }
+    const lienzo = document.createElement("canvas"), detalle = 3, largo = 450, alto = 120;
+    lienzo.width = largo * detalle;
+    lienzo.height = alto * detalle;
     const ctx = lienzo.getContext("2d");
-    const pintar = (color: (y: number) => string, borde: number) => dibujo.forEach((fila, y) => {
-      if (!ctx) return;
-      ctx.fillStyle = color(y);
-      for (let x = 0; x < fila.length; x++) if (fila[x] === "#") ctx.fillRect(x + 1 - borde, y + 1 - borde, 1 + 2 * borde, 1 + 2 * borde);
-    });
-    // El filo oscuro separa el dorado de la franja, que también es clara.
-    pintar(() => "#4b2620", 1);
-    pintar(y => y < 3 ? "#ffe08a" : y < 8 ? "#ffc64f" : "#e8a02e", 0);
-    const textura = texturaPixel(lienzo);
+    if (ctx) {
+      ctx.setTransform(detalle, 0, 0, detalle, 0, -8 * detalle);
+      ctx.lineCap = ctx.lineJoin = "round";
+      const pasada = (tinta: string | CanvasGradient, trazo: number, borde: number) => {
+        ctx.strokeStyle = ctx.fillStyle = tinta;
+        ctx.lineWidth = trazo;
+        ctx.stroke(letras);
+        ctx.fill(huellita);
+        if (borde) {
+          ctx.lineWidth = borde;
+          ctx.stroke(huellita);
+        }
+      };
+      // El filo oscuro separa el dorado de la franja, que también es clara.
+      pasada("#4b2620", 22, 9);
+      const dorado = ctx.createLinearGradient(0, 14, 0, 122);
+      for (const [punto, color] of [[0, "#ffe9a6"], [.45, "#ffc951"], [1, "#d98d22"]] as const) dorado.addColorStop(punto, color);
+      pasada(dorado, 13, 0);
+      // Brillo fino en lo alto de cada trazo, como metal pulido.
+      ctx.translate(-1.6, -2);
+      ctx.strokeStyle = "#fff6d5b0";
+      ctx.lineWidth = 2.6;
+      ctx.stroke(letras);
+    }
+    const textura = new T.CanvasTexture(lienzo);
     textura.colorSpace = T.SRGBColorSpace;
+    // Va vista en diagonal: sin esto se emborrona a lo ancho.
+    textura.anisotropy = 8;
     const material = new T.MeshBasicMaterial({ map: textura, transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    // De lejos se promedia: sin esto las letras parpadean al moverse la cámara.
-    textura.minFilter = T.LinearMipmapLinearFilter;
-    textura.generateMipmaps = true;
-    const punto = .0235, geometria = new T.PlaneGeometry(lienzo.width * punto, lienzo.height * punto);
+    const punto = .0032, geometria = new T.PlaneGeometry(largo * punto, alto * punto);
     extras.push(textura, material, geometria);
     const nombreBlacky = new T.Mesh(geometria, material);
-    nombreBlacky.position.set(.97 - lienzo.width * punto / 2, .262, .713);
+    nombreBlacky.position.set(1 - largo * punto / 2, .262, .713);
     camaBlacky.add(nombreBlacky);
   }
 
