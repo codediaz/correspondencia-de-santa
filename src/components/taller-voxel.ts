@@ -4549,7 +4549,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   let progresoCafeSanta = 0, tiempoCafeCompartido = 0;
   let progresoClaus = 0;
   /** Avance del servicio: posa la bandeja, acerca la taza a Santa y toma la suya. Al recoger se recorre al revés. */
-  let servido = 0, progresoSofa = 0, tomarSanta = 0, relojCharla = 0, sorboClausVisto = 0;
+  let servido = 0, progresoSofa = 0, tomarSanta = 0, relojCharla = 0;
   const FIN_SERVICIO = 2.8;
   const desdeTaza = new T.Vector3(), hastaTaza = new T.Vector3();
   // `sentadoCafeSanta` recorre el gesto completo: hasta GIRO se da la vuelta delante del sillón y después se sienta.
@@ -4641,11 +4641,54 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const ondaPaso = (f: number) => Math.asin(.96 * Math.sin(f)) / Math.asin(.96);
   /** Postura final de Santa a partir de dónde está: zancada, giro con pasitos y sentarse o levantarse. */
   /** Coloca la taza de Santa (bandeja, esquina de la mesa o mano) con la postura del fotograma ya resuelta. */
+  // Charla con chocolate. Los gestos se suavizan: si alguien interrumpe un sorbo, la taza baja en vez de saltar.
+  const crearGesto = () => ({ cerca: 0, inclinar: 0, cabeza: 0, ladeo: 0, brindis: 0, risa: 0 });
+  const gestoClaus = crearGesto(), gestoSanta = crearGesto();
+  const CICLO_CHARLA = 16;
+  const bocaClaus = new T.Vector3(0, .17, .29), bocaSanta = new T.Vector3(0, .26, .44);
+  const reposoClaus = tazaClaus.g.position.clone(), reposoSanta = tazaSantaCafe.g.position.clone();
+  const puntoBoca = new T.Vector3(), puntoAsa = new T.Vector3(), giroBrazo = new T.Quaternion();
+  tazaClaus.g.rotation.order = tazaSantaCafe.g.rotation.order = "ZXY";
+  /** Brindan, soplan, dan dos tragos y conversan. `desfase` evita que beban a la vez. */
+  function actuarCharla(gesto: ReturnType<typeof crearGesto>, activo: boolean, desfase: number, habla: number, dt: number) {
+    const c = relojCharla % CICLO_CHARLA, t = c - desfase;
+    const tramo = (x: number, a: number, b: number, borde = .5) => suavizar(x, a, a + borde) * (1 - suavizar(x, b - borde, b));
+    const soplar = tramo(t, 3.1, 4.5), tragos = tramo(t, 4.6, 5.7, .4) + tramo(t, 5.8, 7, .4), gusto = tramo(t, 7.6, 9);
+    const hablar = tramo(c, habla, habla + 2.8), escuchar = tramo(c, habla > 11 ? 9.6 : 12.6, habla > 11 ? 12.4 : 15.4);
+    const brindis = tramo(c, .3, 2.3, .6);
+    const meta = activo ? {
+      cerca: .8 * tramo(t, 2.4, 7.8, .8) + .2 * tramo(t, 4.3, 7.3, .4),
+      inclinar: .2 * tramo(t, 4.3, 7.3, .4) + .55 * tragos,
+      cabeza: .13 * soplar - .13 * tragos - .1 * gusto + .1 * brindis + .11 * Math.sin(c * 5) * escuchar - .07 * hablar,
+      ladeo: .1 * gusto + .09 * Math.sin(c * 3.2) * hablar,
+      brindis: brindis + .35 * hablar * (.6 + .4 * Math.sin(c * 4)),
+      risa: hablar,
+    } : crearGesto();
+    const seguir = 1 - Math.exp(-dt * 11);
+    for (const clave of Object.keys(meta) as (keyof typeof meta)[]) gesto[clave] += (meta[clave] - gesto[clave]) * seguir;
+  }
+  /** Deja en puntoBoca dónde va la base de la taza, medida desde el hombro, para que el borde toque los labios. */
+  function medirBoca(brazo: T.Object3D, cabeza: T.Object3D, boca: T.Vector3, inclinar: number) {
+    puntoBoca.copy(boca).applyQuaternion(cabeza.quaternion).add(cabeza.position).sub(brazo.position);
+    puntoBoca.y -= .2 * Math.cos(inclinar) + .08 * Math.sin(inclinar);
+    puntoBoca.z += .2 * Math.sin(inclinar) + .08 * Math.cos(inclinar);
+    return puntoBoca;
+  }
+  function llevarMano(brazo: T.Object3D, hasta: T.Vector3, peso: number) {
+    brazo.rotation.x = T.MathUtils.lerp(brazo.rotation.x, -Math.atan2(hasta.z, -hasta.y), peso);
+    brazo.rotation.z = T.MathUtils.lerp(brazo.rotation.z, Math.asin(T.MathUtils.clamp(hasta.x / hasta.length(), -1, 1)), peso);
+  }
+  /** La taza sigue vertical en la mano y solo se inclina hacia quien bebe. */
+  function situarTazaEnMano(taza: T.Object3D, brazo: T.Object3D, cabeza: T.Object3D, boca: T.Vector3, reposo: T.Vector3, gesto: ReturnType<typeof crearGesto>) {
+    taza.rotation.set(-brazo.rotation.x - gesto.inclinar, 0, -brazo.rotation.z);
+    puntoAsa.copy(medirBoca(brazo, cabeza, boca, gesto.inclinar)).applyQuaternion(giroBrazo.copy(brazo.quaternion).invert());
+    taza.position.lerpVectors(reposo, puntoAsa, gesto.cerca);
+  }
   function situarTazaSanta() {
     const mano = suavizar(tomarSanta, .34, .75), acercar = suavizar(servido, 1.2, 1.95), { position } = tazaRoja.g;
     tazaSantaCafe.g.visible = mano === 1;
     tazaRoja.g.visible = mano < 1;
-    tazaSantaCafe.g.rotation.x = -santa.brazos[1].rotation.x;
+    situarTazaEnMano(tazaSantaCafe.g, santa.brazos[1], santa.cabeza, bocaSanta, reposoSanta, gestoSanta);
     position.copy(lugarRoja);
     if (acercar > 0) {
       bandeja.worldToLocal(mesaCafe.localToWorld(desdeTaza.copy(tazaMesa)));
@@ -4774,6 +4817,17 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     }
   }
 
+  // Acercamiento mientras Santa y la Sra. Claus toman chocolate: 0 es la portada y 1, la sala.
+  const cafe = { peso: 0, clave: "", arriba: 0, abajo: 0, leyendo: false, marcoX: 0, marcoY: 0, foco: new T.Vector3(-4.3, 1.35, -.45), camara: new T.Vector3() };
+  /** Franja libre entre la barra superior y el título, en píxeles del lienzo. */
+  function medirFranjaCafe(ancho: number, alto: number) {
+    cafe.clave = `${ancho}x${alto}`;
+    const { top } = host.getBoundingClientRect();
+    const barra = game?.querySelector(".game-hud")?.getBoundingClientRect().bottom ?? top;
+    const titulo = game?.querySelector(".game-title small")?.getBoundingClientRect().top ?? top + alto * .6;
+    cafe.arriba = Math.min(barra - top, alto * .12);
+    cafe.abajo = Math.max(cafe.arriba + alto * .2, titulo - top - 8);
+  }
   function dibujar(ahora: number) {
     frame = 0;
     const view = game?.dataset.view;
@@ -5075,17 +5129,22 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         bIzq.rotation.x += .26 * Math.sin(pasosClaus) * pasoClaus.marcha * (1 - poseClaus);
       }
       const juntos = faseClaus === "visita" && sentadoCafeSanta >= .98 && sentadoCafeClaus >= .98;
-      if (juntos) relojCharla += dt;
-      const turnoClaus = relojCharla % 12;
-      const sorboClaus = juntos ? suavizar(turnoClaus, 1.4, 2.05) * (1 - suavizar(turnoClaus, 3.15, 3.9)) : 0;
-      if (juntos) {
-        const asentir = suavizar(turnoClaus, 5.3, 5.85) * (1 - suavizar(turnoClaus, 7, 7.6));
-        cabezaClaus.rotation.x = -.15 * sorboClaus + .13 * Math.sin(turnoClaus * 5) * asentir;
-        bIzq.rotation.x -= .24 * asentir;
+      // La charla empieza, con un brindis, cuando los dos ya tienen su taza. Tras leer cartas, vuelve a empezar.
+      if (lectura) relojCharla = 0;
+      else if (juntos && tomarSanta === 1) relojCharla += dt;
+      actuarCharla(gestoClaus, juntos && !lectura, 0, 9.6, dt);
+      if (faseClaus === "visita" || gestoClaus.cerca > .001) {
+        const { cerca, inclinar, cabeza, ladeo, brindis } = gestoClaus;
+        cabezaClaus.rotation.x += cabeza;
+        cabezaClaus.rotation.y *= 1 - cerca;
+        cabezaClaus.rotation.z += ladeo;
+        bDer.rotation.x -= .62 * brindis;
+        bIzq.rotation.x -= .5 * gestoClaus.risa * (1 - cerca);
+        // Bebe con las dos manos: la izquierda sujeta la taza por debajo.
+        llevarMano(bDer, medirBoca(bDer, cabezaClaus, bocaClaus, inclinar), cerca);
+        medirBoca(bIzq, cabezaClaus, bocaClaus, inclinar).x -= .12;
+        llevarMano(bIzq, puntoBoca, cerca);
       }
-      // Si la interrumpen a mitad de un sorbo, baja la taza en vez de soltarla de golpe.
-      sorboClausVisto += (sorboClaus - sorboClausVisto) * (1 - Math.exp(-dt * 10));
-      bDer.rotation.x -= sorboClausVisto * .99;
       const enMano = tomar === 1 || (enPuesto && ciclo > 1.35 && ciclo < 4);
       tazaClaus.g.visible = enMano;
       tazaVerde.g.visible = !enMano;
@@ -5108,7 +5167,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         tazaVerde.g.position.lerpVectors(lugarVerde, hastaTaza, tomar).y += .12 * Math.sin(Math.PI * tomar);
       } else tazaVerde.g.position.copy(lugarVerde);
 
-      tazaClaus.g.rotation.x = -bDer.rotation.x;
+      situarTazaEnMano(tazaClaus.g, bDer, cabezaClaus, bocaClaus, reposoClaus, gestoClaus);
       tazaClaus.humo.forEach((m, i) => {
         const q = (ambiente * .65 + i / tazaClaus.humo.length) % 1;
         m.position.set(Math.sin(q * 7) * .04, .25 + q * .5, 0);
@@ -5165,14 +5224,18 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         santa.brazos[1].rotation.x = -1.05 - .4 * estirar;
         santa.brazos[1].rotation.z = .13 - .4 * estirar;
       }
-      if (mezclandoCafe) {
-        tiempoCafeCompartido += dt;
-        const tCafe = relojCharla % 12;
-        const sorbo = suavizar(tCafe, 2.1, 2.7) * (1 - suavizar(tCafe, 3.75, 4.55));
-        const asentir = suavizar(tCafe, 7.2, 7.8) * (1 - suavizar(tCafe, 9.15, 9.75));
-        santa.brazos[1].rotation.x = -1.05 - sorbo * 1.16;
-        santa.cabeza.rotation.x = -.18 * sorbo + .12 * Math.sin(tCafe * 4.8) * asentir;
-        santa.brazos[0].rotation.x -= asentir * .29;
+      if (mezclandoCafe) tiempoCafeCompartido += dt;
+      actuarCharla(gestoSanta, mezclandoCafe, 1.1, 12.6, dt);
+      if (tomarSanta > 0) {
+        const { cerca, inclinar, cabeza, ladeo, brindis, risa } = gestoSanta, brazo = santa.brazos[1];
+        const carcajada = risa * Math.abs(Math.sin(ambiente * 9));
+        santa.cabeza.rotation.x += cabeza - .1 * risa;
+        santa.cabeza.rotation.y *= 1 - cerca;
+        santa.cabeza.rotation.z += ladeo;
+        santa.cuerpo.position.y += .022 * carcajada;
+        santa.brazos[0].rotation.x -= .22 * risa;
+        brazo.rotation.x -= .62 * brindis;
+        llevarMano(brazo, medirBoca(brazo, santa.cabeza, bocaSanta, inclinar), cerca);
       }
       for (const { g, humo } of [tazaRoja, tazaVerde, tazaSantaCafe]) {
         if (!g.visible) continue;
@@ -5361,6 +5424,17 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       // En tablet, el borde izquierdo del panel delimita el área de la aldea.
       const offsetX = tablet.matches ? (ancho - (paneles?.offsetLeft ?? ancho * .38)) / 2
         : Math.max(ancho/6,((desdeMesa ? Math.min(panelWidth,ancho - 304) : panelWidth)+ancho*.02)/2);
+      const enCafe = view === "inicio" && guide < 0 && !enTorre && !alternar && !lectura && !enViaje && progresoCafeSanta > .12
+        && (faseClaus === "servir" || faseClaus === "alSofa" || faseClaus === "giro" || faseClaus === "visita");
+      // Al cerrar las cartas siguen sentados: la cámara pasa del sillón a la sala sin salir a la portada.
+      const vuelveAlCafe = enCafe && cafe.leyendo;
+      cafe.leyendo = lectura > 0;
+      if (vuelveAlCafe) {
+        cafe.peso = 1;
+        Object.assign(orbita, { yaw: 0, yawObj: 0, pitch: 0, pitchObj: 0, zoom: 1, zoomObj: 1 });
+      }
+      if (enCafe && cafe.peso === 0) cafe.clave = "";
+      cafe.peso = alternar ? 0 : T.MathUtils.clamp(cafe.peso + (enCafe ? dt / 4.6 : -dt / (view === "inicio" && !enTorre ? 3.8 : .6)), 0, 1);
       if(guide === 3){
         // Paso de la aldea: encuadra la Torre del Reloj de frente.
         cameraTarget.copy(anchors[6]);
@@ -5396,6 +5470,18 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
           cameraPosition.set(7+Math.sin(ambiente*.13)*1.2,9.6,wide?36:Math.min(47,36+(1-camara.aspect)*20));
           cameraTarget.set(0,2.2,8);
         }
+        if (cafe.peso > 0) {
+          if (cafe.clave !== `${ancho}x${alto}`) medirFranjaCafe(ancho, alto);
+          // La pareja, la mesa y la chimenea caben a lo ancho de la pantalla y a lo alto de la franja libre.
+          const mitad = Math.tan(T.MathUtils.degToRad(camara.fov / 2));
+          // En el teléfono apaisado la franja es baja: se aprieta más para que no queden diminutos.
+          const lejos = Math.max(3.1 / (mitad * camara.aspect * .94), (movil.matches ? 1.28 : 1.62) * alto / (mitad * (cafe.abajo - cafe.arriba)));
+          const subida = Math.min(.28, Math.asin(Math.min(1, 2.7 / lejos))), llano = lejos * Math.cos(subida);
+          cafe.camara.set(cafe.foco.x + llano * Math.sin(.36), cafe.foco.y + lejos * Math.sin(subida), cafe.foco.z + llano * Math.cos(.36));
+          const k = suavizar(cafe.peso, 0, 1);
+          cameraTarget.lerp(cafe.foco, k);
+          cameraPosition.lerp(cafe.camara, k);
+        }
         // Tras unos segundos sin tocar, la órbita vuelve suavemente al encuadre principal.
         if(!arrastre && ahora-orbita.ultimoToque>6000){
           const retorno = .985 ** pasos60;
@@ -5429,7 +5515,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       camara.position.lerp(cameraPosition,blend);
       objetivo.lerp(cameraTarget,blend);
       camara.lookAt(objetivo);
-      camara.setViewOffset(ancho,alto,sidePanel ? offsetX*move : 0,sidePanel || movil.matches ? 0 : alto*(desdeMesa?.3:.32)*move,ancho,alto);
+      const marcoX = sidePanel ? offsetX*move : 0;
+      const marcoY = (sidePanel || movil.matches ? 0 : alto*(desdeMesa?.3:.32)*move) + suavizar(cafe.peso, 0, 1) * (alto - cafe.arriba - cafe.abajo) / 2;
+      // Al cerrar un panel el encuadre se recentra al mismo ritmo que la cámara, sin salto lateral.
+      const recentrar = view === "inicio" && !enViaje ? blend : 1;
+      cafe.marcoX += (marcoX - cafe.marcoX) * recentrar;
+      cafe.marcoY += (marcoY - cafe.marcoY) * recentrar;
+      camara.setViewOffset(ancho,alto,cafe.marcoX,cafe.marcoY,ancho,alto);
       camara.updateMatrixWorld();
       if (plegando) {
         const vuelo = game?.querySelector<HTMLElement>(".vuelo-carta");
