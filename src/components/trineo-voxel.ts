@@ -128,9 +128,9 @@ function pintar(vivo: boolean): TrineoPintado {
   bloque(cabeza, 0, .6, -.5, .28, .2, .3, rojo);
   bloque(cabeza, 0, .54, -.72, .24, .24, .24, nieve);
 
-  const renos: { cuerpo: T.Group; patas: T.Group[]; fase: number }[] = [];
-  function reno(x: number, z: number, fase: number) {
-    const r = grupo(caravana, x, .3, z);
+  const renos: { cuerpo: T.Group; patas: T.Group[]; fase: number; altura: number }[] = [];
+  function reno(x: number, z: number, fase: number, altura: number) {
+    const r = grupo(caravana, x, altura, z);
     bloque(r, 0, 1, 0, .68, .66, 1.3, pelo);
     bloque(r, 0, .74, .02, .56, .16, 1, claro);
     bloque(r, 0, 1.24, -.7, .2, .3, .16, nieve);
@@ -159,12 +159,12 @@ function pintar(vivo: boolean): TrineoPintado {
       bloque(pata, 0, -.7, .03, .21, .12, .26, "#2f2428");
       return pata;
     }));
-    renos.push({ cuerpo: r, patas, fase });
+    renos.push({ cuerpo: r, patas, fase, altura });
     return nariz;
   }
-  reno(-.52, 3.35, 0);
-  reno(.52, 3.35, 1.1);
-  const narizGuia = reno(0, 5.55, 2.2);
+  reno(-.52, 3.35, 0, .23);
+  reno(.52, 3.35, 1.1, .37);
+  const narizGuia = reno(0, 5.55, 2.2, .43);
   // Riendas doradas
   for (const lado of [-1, 1]) {
     bloque(caravana, lado * .38, 1.62, 2.35, .05, .05, 2.4, oro);
@@ -219,8 +219,8 @@ function pintar(vivo: boolean): TrineoPintado {
       santa.rotation.x = .1 + Math.cos(vuelta) * .035;
       cabeza.rotation.z = -Math.sin(vuelta - .5) * .07;
     }
-    for (const { cuerpo, patas, fase } of renos) {
-      cuerpo.position.y = .3 + Math.sin(t + fase) * .09;
+    for (const { cuerpo, patas, fase, altura } of renos) {
+      cuerpo.position.y = altura + Math.sin(t + fase) * .09;
       cuerpo.rotation.x = .045 * Math.cos(t + fase);
       patas.forEach((pata, i) => { pata.rotation.x = (i % 2 ? -1 : 1) * (.39 + .51 * Math.sin(t + fase + (i < 2 ? .58 : 0) + (i % 2) * .27)); });
     }

@@ -23,7 +23,7 @@ export function horizonteNavidad() {
   borde.quadraticCurveTo(w / 2, -.25 * h, w, h * curva(1));
   borde.lineTo(w, h); borde.lineTo(0, h); borde.closePath();
   ctx.fillStyle = "#082548";
-  ctx.shadowColor = "#54dded";
+  ctx.shadowColor = "#76dce5a6";
   ctx.shadowBlur = 38;
   ctx.fill(borde);
   ctx.shadowBlur = 0;
@@ -46,11 +46,14 @@ export function horizonteNavidad() {
       y += alto;
     }
   }
-  ctx.strokeStyle = "#87e7ee";
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = "#9be3e991";
+  ctx.lineWidth = 3;
+  ctx.shadowBlur = 14;
   ctx.stroke(borde);
+  ctx.shadowBlur = 0;
   for (const { x, y } of luces) {
     const cx = x * w, cy = y * h;
+    ctx.globalAlpha = 1 - .46 * Math.exp(-(((x - .5) / .23) ** 2 + ((y - .51) / .36) ** 2));
     const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, 25);
     halo.addColorStop(0, "#ffbc5688"); halo.addColorStop(1, "#ff993300");
     ctx.fillStyle = halo;

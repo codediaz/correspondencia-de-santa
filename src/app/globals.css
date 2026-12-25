@@ -1301,7 +1301,7 @@ body:has(.polar-guide) .cookie-attention {display:none}
    0–1,4 s iris hacia el reloj · 1,2–4,5 s vuelo del trineo · 2,3 s título · espera a la escena · 1,4 s de apertura.
    Lo que se mueve con el telón cerrado solo anima transform y opacity: no se corta mientras se prepara la escena. */
 @property --iris {syntax:"<percentage>";inherits:true;initial-value:0%}
-.telon-navidad {--trineo:min(110vw,105vh,clamp(23rem,62vw,72rem));position:fixed;inset:0;z-index:30;overflow:hidden;color:#fff1cb;animation:iris-cierra 1.4s cubic-bezier(.45,0,.35,1) both}
+.telon-navidad {--trineo:calc(.88 * min(110vw,105vh,clamp(23rem,62vw,72rem)));position:fixed;inset:0;z-index:30;overflow:hidden;color:#fff1cb;animation:iris-cierra 1.4s cubic-bezier(.45,0,.35,1) both}
 .telon-navidad[data-fase=abre] {--iris-x:50%!important;--iris-y:46%!important;pointer-events:none;animation:iris-abre 1.4s .2s cubic-bezier(.45,0,.4,1) both}
 .telon-noche {position:absolute;inset:0;overflow:hidden;background:#04142d;
   mask-image:radial-gradient(circle farthest-corner at var(--iris-x,50%) var(--iris-y,46%),transparent var(--iris),#000 calc(var(--iris) + .4%))}
@@ -1312,12 +1312,12 @@ body:has(.polar-guide) .cookie-attention {display:none}
 /* Aro dorado que recorre el filo del círculo */
 .telon-borde {position:absolute;inset:0;animation:aro-brilla .7s ease-in-out infinite alternate;background:radial-gradient(circle farthest-corner at var(--iris-x,50%) var(--iris-y,46%),
   transparent calc(var(--iris) - 1.6%),#ffc05c4d calc(var(--iris) - .5%),#ffe9b0 var(--iris),#ffd27a calc(var(--iris) + .5%),#ffb84d40 calc(var(--iris) + 1.4%),transparent calc(var(--iris) + 5%))}
-.telon-cielo {position:absolute;inset:-3%;animation:cielo-deriva 14s ease-in-out infinite alternate}
+.telon-cielo {position:absolute;inset:-3%;animation:cielo-deriva 24s ease-in-out infinite alternate}
 .telon-cielo canvas {display:block;width:100%;height:100%}
-.telon-aurora {position:absolute;inset:-12% -20% 34%;opacity:.3;filter:blur(38px);mix-blend-mode:screen;
+.telon-aurora {position:absolute;inset:-12% -20% 34%;--luz:.34;filter:blur(38px);mix-blend-mode:screen;
   background:linear-gradient(100deg,transparent 8%,#2dffa0 24%,transparent 38%,#2fd9e0 54%,transparent 68%,#a68bff 82%,transparent 94%);
   mask-image:linear-gradient(transparent,#000 35%,transparent);animation:aurora-ondea 7s ease-in-out infinite alternate}
-.telon-aurora + .telon-aurora {animation-duration:9.5s;animation-direction:alternate-reverse;scale:-1 1;opacity:.22}
+.telon-aurora + .telon-aurora {animation-duration:9.5s;animation-direction:alternate-reverse;scale:-1 1;--luz:.23}
 .telon-fondo {position:absolute;inset:0;background:radial-gradient(ellipse 75% 70% at 50% 48%,#0b234700 0,#06163573 60%,#020a1ce0 100%),linear-gradient(transparent 55%,#04102ab3)}
 .telon-estrella {position:absolute;width:var(--lado);height:var(--lado);translate:-50% -50%;
   background:linear-gradient(#fff6d8,#fff6d8) 50%/2px 100% no-repeat,linear-gradient(#fff6d8,#fff6d8) 50%/100% 2px no-repeat,radial-gradient(circle,#ffeab1aa,transparent 60%);
@@ -1370,11 +1370,30 @@ body:has(.polar-guide) .cookie-attention {display:none}
   10% {opacity:.55;transform:translateY(.3vh) scale(.95)}
   19%,100% {opacity:0;transform:translateY(2vh) scale(1.17)}
 }
-.telon-luna {position:absolute;left:55%;top:33%;width:min(76vw,55vh);aspect-ratio:1;translate:-50% -50%;border-radius:50%;
-  background:radial-gradient(circle at 71% 25%,#c0925c15 0 7%,transparent 8%),radial-gradient(circle at 30% 70%,#b7825014 0 12%,transparent 13%),
-    radial-gradient(circle at 42% 37%,#fffbea,#ffe6b2 59%,#e2ad76 94%);
-  box-shadow:inset 0 0 1.6rem #fffcdf,0 0 2rem #ffdb9155,0 0 6rem #ffbe6a38;
-  animation:luna-asoma 2.5s .6s ease-out both}
+.telon-luna {position:absolute;left:55%;top:33%;width:min(76vw,55vh);aspect-ratio:1;translate:-50% -50%;
+  animation:luna-asoma 2.5s .6s ease-out both,luna-deriva 16s ease-in-out infinite alternate}
+.telon-luna::before {content:"";position:absolute;inset:-52%;
+  background:radial-gradient(closest-side,#fff3cf52 38%,#ffd59845 47%,#ffcb881c 62%,transparent 100%)}
+.telon-luna::after {content:"";position:absolute;inset:0;
+  mask-image:radial-gradient(closest-side,#000 95%,#000e 97%,transparent 100%);
+  background:radial-gradient(ellipse 16% 10% at 69% 27%,#aa76491f,transparent),
+    radial-gradient(circle at 76% 35%,#ad774d14 3%,transparent 8%),
+    radial-gradient(ellipse 24% 18% at 29% 68%,#a9795226,transparent),
+    radial-gradient(ellipse 10% 13% at 41% 77%,#b5845719,transparent),
+    radial-gradient(circle at 41% 36%,#fffbee,#ffe6b2 57%,#eac28f 79%,#fff0c8)}
+.telon-nubes {position:absolute;inset:44% -12% auto;height:29%;pointer-events:none;
+  background:radial-gradient(ellipse 27% 27% at 12% 57%,#bed4e230,transparent),
+    radial-gradient(ellipse 14% 23% at 21% 48%,#c5d5e425,transparent),
+    radial-gradient(ellipse 34% 15% at 33% 60%,#abbdd420,transparent),
+    radial-gradient(ellipse 24% 26% at 86% 37%,#f5d7b426,transparent),
+    radial-gradient(ellipse 17% 19% at 78% 43%,#eac8a621,transparent),
+    radial-gradient(ellipse 36% 21% at 92% 53%,#91bcd137,transparent);
+  animation:nubes-deriva 19s ease-in-out infinite alternate}
+.telon-correos {position:absolute;inset:0}
+.telon-tierra,.telon-correos {animation:horizonte-deriva 10s ease-in-out infinite alternate}
+@keyframes horizonte-deriva {to {transform:translateY(.85vh)}}
+@keyframes luna-deriva {to {translate:calc(-50% - 1.3vw) calc(-50% + .8vh)}}
+@keyframes nubes-deriva {from {transform:translateX(-4%)} to {transform:translateX(5%)}}
 .telon-fugaz {position:absolute;left:80%;top:7%;width:min(11vw,9rem);height:2px;rotate:-28deg;
   background:linear-gradient(90deg,#fff8cf,#ffc57466,transparent);animation:fugaz 11s 2.4s linear infinite both}
 .telon-fugaz + .telon-fugaz {left:28%;top:15%;animation-delay:7s;animation-duration:14s}
@@ -1414,7 +1433,7 @@ body:has(.polar-guide) .cookie-attention {display:none}
 /* La traslación curva se suma al trayecto recto y se anula al tocar la luz. */
 @keyframes correo-arco {
   0% {translate:0 0;animation-timing-function:cubic-bezier(.33,.67,.67,1)}
-  41% {translate:var(--curva) -8vh;animation-timing-function:cubic-bezier(.33,0,.67,.33)}
+  41% {translate:max(var(--curva),calc(var(--trineo)*.16 - 23vw)) -10vh;animation-timing-function:cubic-bezier(.33,0,.67,.33)}
   82%,100% {translate:0 0}
 }
 @keyframes correo-cae {
@@ -1429,8 +1448,8 @@ body:has(.polar-guide) .cookie-attention {display:none}
 @keyframes iris-cierra {from {--iris:100%} to {--iris:-6%}}
 @keyframes iris-abre {from {--iris:-6%} to {--iris:106%}}
 @keyframes cielo-deriva {to {transform:translate(1.4%,-1%)}}
-@keyframes aurora-ondea {from {transform:translateX(-7%) skewX(-8deg)} to {transform:translateX(7%) skewX(7deg)}}
-@keyframes estrella-parpadea {from {opacity:.25;transform:scale(.75)} to {opacity:1;transform:none}}
+@keyframes aurora-ondea {from {opacity:calc(var(--luz)*.55);transform:translateX(-7%) skewX(-8deg)} 58% {opacity:var(--luz)} to {opacity:calc(var(--luz)*.76);transform:translateX(7%) skewX(7deg)}}
+@keyframes estrella-parpadea {from {opacity:.21;transform:scale(.75)} to {opacity:var(--brillo,1);transform:none}}
 @keyframes nieve-cae {to {transform:translateY(var(--paso))}}
 @keyframes chispa-queda {0% {opacity:0;transform:scale(.3)} 6% {opacity:1;transform:none} 45% {opacity:.85} 100% {opacity:0;transform:translate(var(--deriva),var(--caida)) scale(.25) rotate(80deg)}}
 @keyframes titulo-entra {from {opacity:0}}

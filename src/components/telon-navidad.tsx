@@ -41,6 +41,7 @@ export async function prepararTelon(vivo: boolean) {
 const azar = (n: number) => { const s = Math.sin(n) * 43758.5453; return s - Math.floor(s); };
 type Estilo = CSSProperties & Record<`--${string}`, string | number>;
 const estrellas: Estilo[] = Array.from({ length: 30 }, (_, i) => ({
+  "--brillo": .55 + .45 * azar(i + 13),
   left: `${(azar(i * 12.9 + 1) * 100).toFixed(1)}%`, top: `${(azar(i * 78.2 + 4) * 74).toFixed(1)}%`,
   "--lado": `${8 + i * 7 % 4 * 5}px`, "--ritmo": `${1.7 + i % 5 * .55}s`, "--fase": `${-(i * .73) % 4}s`,
 }));
@@ -87,14 +88,14 @@ const polvo: Estilo[] = Array.from({ length: 44 }, (_, i) => {
 /** El polvo y las cartas comparten el arco que termina en cada hogar. */
 function estelaPostal(foto: number) {
   return hogares.flatMap(({ x, y }, i) => {
-    const vida = 4100 + i % 3 * 510;
+    const vida = 5100 + i % 3 * 530;
     const salida = SALIDA_MS + LLEGADA_MS - 450 + i * 620;
     const limite = foto - MARGEN_MS - PARTIDA_MS;
     return Array.from({ length: 7 }, (_, j) => {
-      const espera = salida + j * 95;
+      const espera = salida + j * 145;
       const estilo: Estilo = {
         "--destino-x": (x * 100 - 50) + "vw", "--destino-y": (22 + y * 42) + "vh",
-        "--curva": (-7 - azar(i + j * 9) * 8) + "vw",
+        "--curva": (-10 - i * 1.15 - azar(i + j * 9) * 2) + "vw",
         "--lado": j ? 2 + azar(i * 7 + j) * 4 + "px" : "clamp(14px,1.55vw,28px)",
         "--espera": espera + "ms", "--vida": vida + "ms",
         "--veces": 1 + Math.floor((limite - espera) / vida),
@@ -180,6 +181,7 @@ export function TelonNavidad({ fase, foto, sonido, explorar }: {
         {estrellas.map((estilo, i) => <i key={i} className="telon-estrella" style={estilo} />)}
         <div className="telon-luna" />
         <div className="telon-fugaz" /><div className="telon-fugaz" />
+        <div className="telon-nubes" />
         <div ref={tierra} className="telon-tierra" />
         {festejos.map((estilo, i) => <i key={i} className="telon-festejo" style={estilo} aria-hidden="true" />)}
         {nevada.map((estilo, i) => <div key={i} className="telon-nieve" style={estilo} />)}
@@ -187,7 +189,9 @@ export function TelonNavidad({ fase, foto, sonido, explorar }: {
       <div className="telon-borde" aria-hidden="true" />
       <div className="telon-vuelo" aria-hidden="true">
         {chispas.map((estilo, i) => <i key={i} style={estilo} />)}
-        {vivas.map(({ estilo, sobre }, i) => <i key={i} className={sobre ? "telon-rastro telon-sobre" : "telon-rastro"} style={estilo} />)}
+        <div className="telon-correos">
+          {vivas.map(({ estilo, sobre }, i) => <i key={i} className={sobre ? "telon-rastro telon-sobre" : "telon-rastro"} style={estilo} />)}
+        </div>
         <div ref={trineo} className="telon-trineo"><div ref={cuerpo}><span /><b /></div></div>
       </div>
       <div className="telon-titulo" role="status" style={pluma}>
