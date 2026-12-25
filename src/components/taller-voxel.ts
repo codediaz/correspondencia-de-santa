@@ -5463,7 +5463,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const pasoReparto = moviles.find(({ obj }) => obj === carpinteroExterior.raiz)!;
   let navegacionIniciada = false;
   let colocacionReducida = "";
-  function resolverMoviles(dt: number, poseReducida: string) {
+  function resolverMoviles(dt: number, poseReducida: string, volverAMesa: boolean) {
     const presentar = !navegacionIniciada || Boolean(poseReducida && poseReducida !== colocacionReducida);
     colocacionReducida = poseReducida;
     for (const { obj, agente, mundo, cuerpo, anteriorXZ } of moviles) {
@@ -5474,10 +5474,10 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
       agente.destino.z = mundo.z;
       if (agente.orientacion) {
         agente.orientacion.reposo = Math.PI / 2 - cuerpo.rotation.y;
-        if (presentar) agente.orientacion.rumbo = agente.orientacion.reposo;
+        if (presentar || (volverAMesa && agente === pasoMensajero.agente)) agente.orientacion.rumbo = agente.orientacion.reposo;
       }
     }
-    navegacion.resolver(dt, presentar);
+    navegacion.resolver(dt, presentar || (volverAMesa && pasoMensajero.agente));
     navegacionIniciada = true;
     for (const movil of moviles) {
       const { obj, agente, mundo, cuerpo, anteriorXZ, piernas } = movil;
@@ -5821,6 +5821,9 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const ambiente = alternar ? 0 : tiempoSimulacion;
     const animarBlacky = !alternar && (enInicio() || enViaje) && !torreEnfocada() && !aro.visible;
     pasearBlacky(animarBlacky ? dt : 0, alternar, ambiente);
+    // El buzón móvil pausa la escena y puede dejar al mensajero en el porche.
+    const volverAMesa = view === "mesa" && (entregada || (enViaje && !alRecibir));
+    if (volverAMesa) enViaje = false;
     if(view==="mesa" || (view==="inicio" && !enViaje)) entregada=false;
     if(mensajeroMostrado===undefined || alternar){mensajeroMostrado=messenger;inicioCambio=-1;}
     else if(messenger!==mensajeroMostrado && inicioCambio<0) inicioCambio=ahora;
@@ -5840,7 +5843,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         && Math.hypot(movilSanta.agente.x - 2.55, movilSanta.agente.z - 10.2) < .32;
       // Al irse, el recorrido lo espera si se retrasa: así no corta camino ni vuelve sobre sus pasos.
       const { x, z, destino } = pasoMensajero.agente;
-      const ritmo = tiempoEntrega > 4.55 ? 1 - .85 * suavizar(Math.hypot(x - destino.x, z - destino.z), .5, 1.3) : 1;
+      const ritmo = 1 - .85 * suavizar(Math.hypot(x - destino.x, z - destino.z), .5, 1.3);
       tiempoEntrega = Math.min(tiempoEntrega + dt * ritmo, mensajeroEnPorche ? duracion : 3.78);
     }
     const segundos = tiempoEntrega;
@@ -6266,7 +6269,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     // Al sentarse retrocede: sin rumbo propio, la navegación no lo da la vuelta hacia donde se desplaza.
     const rumboSanta = movilSanta.agente.orientacion;
     if (sentadoCafeSanta > 0 && !alternar) movilSanta.agente.orientacion = undefined;
-    resolverMoviles(dt, alternar ? `${view}/${lectura}/${enViaje}/${enOrigen}` : "");
+    resolverMoviles(dt, alternar ? `${view}/${lectura}/${enViaje}/${enOrigen}` : "", volverAMesa);
     movilSanta.agente.orientacion = rumboSanta;
     // Las poses de interacción usan el arco corto y conservan su rumbo al reanudar la marcha.
     function orientarPose(agente: typeof movilSanta.agente, cuerpo: T.Group, yaw: number, peso: number, tope = Infinity) {
@@ -6478,11 +6481,13 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
         const distancia = movil.matches ? Math.max(5.8, 2.35 * alto / ancho)
           : Math.max(wide ? 6.8 : 7, (2.65 + 3.55 * mesa) * alto / espacio);
         cameraTarget.set(pos.x - 1.08 * mesa, 1.38, pos.z + .53 * mesa);
-        cameraPosition.set(cameraTarget.x + 1.65 - 1.35 * mesa, 2.65 + 1.15 * mesa, cameraTarget.z + distancia);
+        const seguimiento = enViaje ? suavizar(t, 0, .85) : 0;
+        cameraPosition.set(cameraTarget.x + 1.65 - 1.35 * mesa, 2.65 + 1.15 * mesa + 1.8 * seguimiento, cameraTarget.z + distancia);
         // Con el globo en pantalla la vista sube al cielo; al salir del paso 2 regresa al escritorio.
         if (enOrigen) cameraTarget.y += 7;
       }
-      const blend=alternar||camara.position.lengthSq()===0 ? 1 : 1 - .935 ** pasos60;
+      const siguiendo = enViaje && entrega === 0 && t >= .65;
+      const blend=alternar||camara.position.lengthSq()===0 ? 1 : 1 - (siguiendo ? .82 : .935) ** pasos60;
       camara.position.lerp(cameraPosition,blend);
       objetivo.lerp(cameraTarget,blend);
       camara.lookAt(objetivo);

@@ -328,13 +328,14 @@ export class NavegacionAldea {
     return ruta.reverse();
   }
 
-  resolver(delta: number, inicial = false) {
+  resolver(delta: number, inicializar: boolean | AgenteAldea = false) {
     const dt = Math.min(delta, .05);
     const activos = this.activos;
     activos.length = 0;
     for (const agente of this.agentes) if (agente.activo) activos.push(agente);
     activos.sort((a, b) => b.prioridad - a.prioridad);
     for (const a of activos) {
+      const inicial = inicializar === true || inicializar === a;
       if (inicial || !this.libre(a.x, a.z, a)) {
         Object.assign(a, this.proyectar(inicial ? a.destino : a, a, true));
         a.ruta.length = 0;
