@@ -134,11 +134,18 @@ export function TelonNavidad({ fase, foto }: {
       cuerpo.current!.prepend(...cuadros);
       // Cada lienzo se ve solo durante su parte del ciclo.
       const n = cuadros.length, base = document.timeline.currentTime;
-      cuadros.forEach((lienzo, k) => {
-        const galope = lienzo.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 1 / n }, { opacity: 0, offset: 1 / n }, { opacity: 0, offset: 1 }], { duration: ciclo, iterations: Infinity, iterationStart: (n - k) % n / n });
-        galope.startTime = base;
-        vuelos.push(galope);
-      });
+      // Intercambiar la opacidad por reloj evita los huecos entre keyframes coincidentes:
+      // con carga alta, esos huecos dejaban todos los cuadros transparentes por un instante.
+      let raf = 0;
+      const mostrarCuadro = (ahora: number) => {
+        const indice = Math.floor((((ahora - Number(base)) % ciclo) + ciclo) % ciclo / ciclo * n);
+        cuadros.forEach((lienzo, k) => { lienzo.style.opacity = k === indice ? "1" : "0"; });
+        raf = requestAnimationFrame(mostrarCuadro);
+      };
+      mostrarCuadro(Number(base));
+      const detener = () => cancelAnimationFrame(raf);
+      // Se registra con el resto de animaciones para compartir el ciclo de limpieza.
+      vuelos.push({ cancel: detener } as Animation);
     }).catch(() => { /* Sin WebGL quedan el cielo, las chispas y el título. */ });
     return () => { activo = false; vuelos.forEach(v => v.cancel()); puestos.forEach(c => c.remove()); fondo.replaceChildren(); };
   }, [foto]);
