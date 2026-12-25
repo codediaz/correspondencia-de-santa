@@ -513,7 +513,8 @@ export default function Home() {
   const [lectura,setLectura] = useState(0);
   // El servidor indica si la lectura en voz alta está habilitada (SANTA_VOICE).
   const { cartas: cartasRecientes, vozActiva, pendiente: cargandoRecientes, fallo, cargar: cargarCartasRecientes } = useCartas(vista === "buzon" || vista === "sentando");
-  const luces = useMemo(() => cartasRecientes.map(paraGlobo), [cartasRecientes]);
+  // El lector usa la respuesta del buzón sin añadirla a la API del mapa.
+  const luces = useMemo(() => cartasRecientes.map(c => ({ ...paraGlobo(c), respuesta: c.respuesta })), [cartasRecientes]);
   const cacheVoz = useRef<CacheVoz>(new Map());
   const [estadoVoz, setEstadoVoz] = useState<EstadoVoz>("lista");
   const avisoVoz = estadoVoz === "sinVoz"
