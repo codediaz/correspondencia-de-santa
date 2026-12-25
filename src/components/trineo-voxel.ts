@@ -1,3 +1,4 @@
+import { crearBlacky } from "./blacky";
 import * as T from "three";
 import { crearRenderVoxel } from "./materiales-voxel";
 
@@ -7,10 +8,10 @@ const pelo = "#9a6642", claro = "#c9996a", asta = "#d9b27c";
 
 export type TrineoPintado = {
   /** Posturas de un ciclo completo, que dura `ciclo` ms. */
-  cuadros: HTMLCanvasElement[];
+  atlas: HTMLCanvasElement;
+  columnas: number;
+  filas: number;
   ciclo: number;
-  /** Paquetes sueltos para las ráfagas del modo foto (PNG en data URL). */
-  regalos: string[];
   /** Posición de la nariz de Rodolfo, en % del lienzo. */
   nariz: { x: number; y: number };
 };
@@ -68,9 +69,36 @@ function pintar(vivo: boolean): TrineoPintado {
   // Saco y regalos a rebosar tras Santa
   bloque(trineo, 0, 1.2, -.72, 1.12, 1.3, .95, "#8b5a3a");
   bloque(trineo, 0, 1.95, -.72, .86, .24, .74, "#9c6844");
-  regalo(-.24, 2.02, -.86, .46, "#345874", crema, .3);
-  regalo(.27, 2.02, -.66, .42, verde, oro, -.25);
-  regalo(.02, 2.42, -.78, .34, rojo, oro, .5);
+  const extras: (T.Material | T.BufferGeometry | T.Texture)[] = [];
+  const perro = grupo(trineo, -.48, 1.57, -.87);
+  perro.scale.setScalar(.91);
+  perro.rotation.y = -1.57;
+  const blacky = crearBlacky(perro, extras);
+  // Facetas mates bajo la misma luz que los renos, conservando el brillo de los ojos.
+  for (const material of extras) {
+    if (material instanceof T.MeshPhongMaterial && material.vertexColors) {
+      material.flatShading = true;
+      material.specular.setHex(0x202436);
+      material.emissive.setHex(0x111522);
+    }
+  }
+  blacky.cabeza.rotation.x = -.12;
+  blacky.cola.rotation.x = .82;
+  // Dos cartas asoman del saco junto a Blacky.
+  for (const z of [-1.12, -.68]) {
+    const carta = grupo(trineo, -.58, 1.87, z);
+    carta.rotation.x = z + .94;
+    bloque(carta, 0, 0, 0, .055, .3, .42, crema);
+    bloque(carta, -.032, 0, 0, .025, .085, .085, rojo);
+  }
+  const farol = grupo(trineo, -.78, 1.51, 1.19);
+  bloque(farol, 0, -.31, 0, .065, .4, .065, oro);
+  for (const y of [-.19, .19]) bloque(farol, 0, y, 0, .32, .07, .32, oro);
+  bloque(farol, 0, .26, 0, .15, .09, .15, "#713b26");
+  bloque(farol, 0, 0, 0, .23, .33, .23, "#fff2ad", true);
+  const llama = new T.PointLight(0xffac48, 1.4, 2.4);
+  llama.position.set(-.16, .03, 0);
+  farol.add(llama);
   regalo(.32, 1.1, .98, .42, verde, crema, .2);
   regalo(-.28, 1.1, 1, .38, "#345874", oro, -.2);
 
@@ -100,9 +128,9 @@ function pintar(vivo: boolean): TrineoPintado {
   bloque(cabeza, 0, .6, -.5, .28, .2, .3, rojo);
   bloque(cabeza, 0, .54, -.72, .24, .24, .24, nieve);
 
-  const renos: { cuerpo: T.Group; patas: T.Group[]; fase: number }[] = [];
-  function reno(x: number, z: number, fase: number) {
-    const r = grupo(caravana, x, .3, z);
+  const renos: { cuerpo: T.Group; patas: T.Group[]; fase: number; altura: number }[] = [];
+  function reno(x: number, z: number, fase: number, altura: number) {
+    const r = grupo(caravana, x, altura, z);
     bloque(r, 0, 1, 0, .68, .66, 1.3, pelo);
     bloque(r, 0, .74, .02, .56, .16, 1, claro);
     bloque(r, 0, 1.24, -.7, .2, .3, .16, nieve);
@@ -131,12 +159,12 @@ function pintar(vivo: boolean): TrineoPintado {
       bloque(pata, 0, -.7, .03, .21, .12, .26, "#2f2428");
       return pata;
     }));
-    renos.push({ cuerpo: r, patas, fase });
+    renos.push({ cuerpo: r, patas, fase, altura });
     return nariz;
   }
-  reno(-.52, 3.35, 0);
-  reno(.52, 3.35, 1.1);
-  const narizGuia = reno(0, 5.55, 2.2);
+  reno(-.52, 3.35, 0, .23);
+  reno(.52, 3.35, 1.1, .37);
+  const narizGuia = reno(0, 5.55, 2.2, .43);
   // Riendas doradas
   for (const lado of [-1, 1]) {
     bloque(caravana, lado * .38, 1.62, 2.35, .05, .05, 2.4, oro);
@@ -149,8 +177,8 @@ function pintar(vivo: boolean): TrineoPintado {
   escena.add(caravana, new T.HemisphereLight("#dfeaff", "#8a6a86", 1.9));
   const principal = new T.DirectionalLight("#ffe0ad", 2.6);
   principal.position.set(3, 7, 8);
-  const boreal = new T.DirectionalLight("#6fe8d2", 1.1);
-  boreal.position.set(-6, 4, -5);
+  const boreal = new T.DirectionalLight("#dbe7ff", 1.75);
+  boreal.position.set(-4, 5, -8);
   escena.add(principal, boreal);
   const camara = new T.OrthographicCamera(-ANCHO / 2, ANCHO / 2, ALTO / 2, -ALTO / 2, .1, 60);
   camara.position.set(7, 6.5, 20);
@@ -158,50 +186,74 @@ function pintar(vivo: boolean): TrineoPintado {
   camara.updateMatrixWorld();
 
   const render = crearRenderVoxel(true);
-  const ancho = Math.round(Math.min(1300, Math.max(640, innerWidth * .62 * Math.min(devicePixelRatio, 2))));
+  const ancho = Math.round(Math.min(1024, Math.max(576, Math.min(innerWidth * .62, innerHeight * 1.05) * Math.min(devicePixelRatio, 1.5))));
   const alto = Math.round(ancho * ALTO / ANCHO);
   render.setSize(ancho, alto, false);
-  // En modo foto, cuatro galopes de seis posturas por cada balanceo de Santa; si no, un galope de cuatro.
-  const galopes = vivo ? 4 : 1, total = vivo ? 24 : 4;
-  const cuadros = Array.from({ length: total }, (_, k) => {
-    const vuelta = k / total * Math.PI * 2, t = vuelta * galopes;
+  // Recortar una franja de luz en el borde superior de cada silueta durante la precarga.
+  const borde = document.createElement("canvas");
+  borde.width = ancho; borde.height = alto;
+  const lunar = borde.getContext("2d")!;
+  const plata = lunar.createLinearGradient(0, 0, ancho, 0);
+  plata.addColorStop(0, "#dceaff");
+  plata.addColorStop(.68, "#fff1c9");
+  plata.addColorStop(1, "#dceaff");
+  const grosor = Math.max(1, ancho / 580);
+  // Un ciclo de doce poses evita duplicar la memoria y las copias de la GPU.
+  const total = vivo ? 12 : 4;
+  const columnas = 4, filas = total / columnas;
+  const atlas = document.createElement("canvas");
+  atlas.width = columnas * ancho;
+  atlas.height = filas * alto;
+  const hoja = atlas.getContext("2d")!;
+  const lienzo = document.createElement("canvas");
+  lienzo.width = ancho; lienzo.height = alto;
+  const ctx = lienzo.getContext("2d")!;
+  for (let k = 0; k < total; k++) {
+    const vuelta = k / total * Math.PI * 2, t = vuelta;
     if (vivo) {
+      blacky.cabeza.rotation.z = .14 * Math.sin(vuelta);
+      blacky.cola.rotation.y = .7 * Math.sin(2 * vuelta);
+      blacky.punta.rotation.y = .4 * Math.sin(2 * vuelta - .6);
+      llama.intensity = 1.6 + .23 * Math.sin(2 * vuelta);
       santa.rotation.z = Math.sin(vuelta) * .06;
       santa.rotation.x = .1 + Math.cos(vuelta) * .035;
       cabeza.rotation.z = -Math.sin(vuelta - .5) * .07;
     }
-    for (const { cuerpo, patas, fase } of renos) {
-      cuerpo.position.y = .3 + Math.sin(t + fase) * .09;
-      // Galope: las patas delanteras y traseras se abren y se recogen a la vez.
-      patas.forEach((pata, i) => { pata.rotation.x = (i % 2 ? -1 : 1) * (.45 + .5 * Math.sin(t + fase)); });
+    for (const { cuerpo, patas, fase, altura } of renos) {
+      cuerpo.position.y = altura + Math.sin(t + fase) * .09;
+      cuerpo.rotation.x = .045 * Math.cos(t + fase);
+      patas.forEach((pata, i) => { pata.rotation.x = (i % 2 ? -1 : 1) * (.39 + .51 * Math.sin(t + fase + (i < 2 ? .58 : 0) + (i % 2) * .27)); });
     }
     render.render(escena, camara);
-    const lienzo = document.createElement("canvas");
-    lienzo.width = ancho; lienzo.height = alto;
-    lienzo.getContext("2d")!.drawImage(render.domElement, 0, 0);
-    return lienzo;
-  });
-  const punto = narizGuia.getWorldPosition(new T.Vector3()).project(camara);
-  const regalos: string[] = [];
-  if (vivo) {
-    caravana.visible = false;
-    render.setSize(160, 160, false);
-    const lente = new T.OrthographicCamera(-.85, .85, .85, -.85, .1, 60);
-    lente.position.set(7, 9, 12);
-    lente.lookAt(0, 0, 0);
-    for (const [caja, cinta] of [[rojo, oro], [verde, crema], ["#3f73a8", crema], [oro, rojo]]) {
-      const suelto = grupo(escena, 0, 0, 0);
-      regalo(0, -.5, 0, 1, caja, cinta, .2, suelto);
-      render.render(escena, lente);
-      regalos.push(render.domElement.toDataURL());
-      escena.remove(suelto);
-    }
+    ctx.clearRect(0, 0, ancho, alto);
+    ctx.drawImage(render.domElement, 0, 0);
+    lunar.globalCompositeOperation = "copy";
+    lunar.drawImage(lienzo, 0, 0);
+    lunar.globalCompositeOperation = "source-in";
+    lunar.fillStyle = plata;
+    lunar.fillRect(0, 0, ancho, alto);
+    lunar.globalCompositeOperation = "destination-out";
+    lunar.drawImage(lienzo, -grosor * .45, grosor);
+    ctx.globalAlpha = .68;
+    ctx.drawImage(borde, 0, 0);
+    ctx.globalAlpha = 1;
+    const foco = farol.getWorldPosition(new T.Vector3()).project(camara);
+    const x = (1 + foco.x) * ancho / 2, y = (1 - foco.y) * alto / 2, radio = ancho * .074;
+    const luz = ctx.createRadialGradient(x, y, 0, x, y, radio);
+    luz.addColorStop(0, "#fff6bddd");
+    luz.addColorStop(.3, "#ffae4266");
+    luz.addColorStop(1, "#ff9e3300");
+    ctx.fillStyle = luz;
+    ctx.fillRect(x - radio, y - radio, radio * 2, radio * 2);
+    hoja.drawImage(lienzo, k % columnas * ancho, Math.floor(k / columnas) * alto);
   }
+  const punto = narizGuia.getWorldPosition(new T.Vector3()).project(camara);
+  extras.forEach(recurso => recurso.dispose());
   cubo.dispose();
   materiales.forEach(m => m.dispose());
   render.dispose();
   render.forceContextLoss();
-  return { cuadros, ciclo: vivo ? 2400 : 480, regalos, nariz: { x: 50 + punto.x * 50, y: 50 - punto.y * 50 } };
+  return { atlas, columnas, filas, ciclo: vivo ? 780 : 480, nariz: { x: 50 + punto.x * 50, y: 50 - punto.y * 50 } };
 }
 
 let pintado: TrineoPintado | undefined;

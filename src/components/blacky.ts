@@ -1,3 +1,4 @@
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
 
 // Secciones del cuerpo a lo largo de Z, de la cola hacia la nariz.
@@ -54,7 +55,7 @@ export function crearBlacky(perro: T.Group, extras: (T.Material | T.BufferGeomet
   const esfera = new T.SphereGeometry(1,16,10);
   extras.push(esfera);
   const tonos = new Map<string,T.Material>();
-  function ovalo(padre: T.Object3D, x: number, y: number, z: number,
+  function piezaColor(forma: T.BufferGeometry, padre: T.Object3D, x: number, y: number, z: number,
     rx: number, ry: number, rz: number, color: string) {
     let material = tonos.get(color);
     if (!material) {
@@ -63,13 +64,14 @@ export function crearBlacky(perro: T.Group, extras: (T.Material | T.BufferGeomet
       tonos.set(color,material);
       extras.push(material);
     }
-    const pieza = new T.Mesh(esfera, material);
+    const pieza = new T.Mesh(forma, material);
     pieza.position.set(x,y,z);
     pieza.scale.set(rx,ry,rz);
     padre.add(pieza);
     return pieza;
   }
 
+  const ovalo = piezaColor.bind(null, esfera);
   const torso = grupo(perro, 0, .74, 0);
   perfil(torso, [
     [-.71,0,0,0],[-.62,.005,.218,.23],[-.47,.005,.282,.3],
@@ -78,6 +80,12 @@ export function crearBlacky(perro: T.Group, extras: (T.Material | T.BufferGeomet
   ]);
   const cuelloBlacky = grupo(torso,0,0,.38);
   ovalo(cuelloBlacky,0,.236,.113,.251,.43,.246,pelo).rotation.x = .48;
+  const formaBlacky = new RoundedBoxGeometry(1, 1, 1, 1, .32);
+  extras.push(formaBlacky);
+  piezaColor(formaBlacky, cuelloBlacky, 0, .23, .135, .58, .165, .54, "#ce2033").rotation.x = .42;
+  piezaColor(formaBlacky, cuelloBlacky, 0, .24, .139, .59, .038, .55, "#ffe5b6").rotation.x = .42;
+  piezaColor(formaBlacky, torso, .19, .04, .695, .17, .4, .095, "#ce2033").rotation.z = .24;
+  piezaColor(formaBlacky, torso, .23, -.107, .7, .176, .045, .1, "#ffe5b6").rotation.z = .24;
   const cabeza = grupo(torso,0,.45,.66);
   perfil(cabeza, [
     [-.245,.012,0,0],[-.185,.029,.186,.205],[-.087,.039,.259,.253],

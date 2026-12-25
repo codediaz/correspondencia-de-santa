@@ -39,5 +39,5 @@ export function normalizarCartas(datos: unknown): CartaRecord[] {
 export function paraGlobo(c: CartaRecord): Luz {
   const pais = c.pais!;
   return { id: c.id, nombre: c.nombre, ciudad: c.ciudad, pais, ...coordenadas(pais, c.ciudad),
-    createdAt: c.fecha, mensaje: c.carta, mensajero: c.sello ?? "Luna", locale: c.locale ?? "es" };
+    createdAt: c.fecha, mensaje: c.carta, respuesta: c.respuesta, mensajero: c.sello ?? "Luna", locale: c.locale ?? "es" };
 }

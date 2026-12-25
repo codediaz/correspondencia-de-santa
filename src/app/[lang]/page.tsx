@@ -1,6 +1,7 @@
 "use client";
 
 import { IconoBuzon } from "@/components/icono-buzon";
+import { mencionaBlacky } from "@/lib/mencion-blacky";
 import { useCartas } from "@/lib/use-cartas";
 import { recibirCartas, textoNovedades, type Novedades } from "@/lib/novedades";
 import { paraGlobo } from "@/lib/coleccion-cartas";
@@ -46,7 +47,7 @@ const REPIQUE_APLAZADO_MS = 4000;
 /** Desde la última campanada: iris cerrado, fin del vuelo del trineo y espera máxima a la nueva escena. */
 const CIERRE_MS = 1450, TRINEO_MS = 4700, SEGURIDAD_MS = 2000, APERTURA_MS = 1650, FUNDIDO_MS = 600;
 /** Tiempo que el trineo se queda volando antes de descubrir la pantalla de Navidad. */
-const TRINEO_SEGUNDOS = 60;
+const TRINEO_SEGUNDOS = 20;
 /** Vuelo corto para quien abre la página recién pasada la medianoche. */
 const TRINEO_TARDIO_SEGUNDOS = 20;
 /** Lo máximo que se espera a que el trineo esté pintado antes de empezar ese vuelo. */
@@ -1020,7 +1021,11 @@ export default function Home() {
       </label>
     </span>
   );
-  const cortina = (telon === "cierra" || telon === "abre") && <TelonNavidad fase={telon} foto={fotoMs} />;
+  const reaccionBlacky = enviando && mencionaBlacky(nombre, carta) ? "envio"
+    : vista === "buzon" && viendoPostal && postalActual && mencionaBlacky(postalActual.nombre, postalActual.carta)
+      ? postalActual.id : undefined;
+  const cortina = (telon === "cierra" || telon === "abre") && <TelonNavidad fase={telon} foto={fotoMs}
+    sonido={controlMusica} explorar={nocheLista && nocheVisible ? () => setTelon("abre") : undefined} />;
   const fundido = telon === "cruza" || telon === "funde" ? telon : "";
   const noche = (nocheVisible || fundido) && (
     <Navidad oculta={telon === "cierra" || telon === "cruza"} fundido={fundido} alListo={() => setNocheLista(true)} sonido={controlMusica} lista={luces} pendiente={cargandoRecientes} fallo={fallo} nueva={nueva} alLlegarCartas={() => efecto(() => musica.current?.llegadaCartas())} alPasarCarta={indice => efecto(() => musica.current?.pasarCarta(indice))}
@@ -1030,7 +1035,7 @@ export default function Home() {
   const torreCerca = torreActiva === "foco" || torreActiva === "fiesta";
   // Durante el fundido cruzado conviven las dos escenas; en los demás casos solo hay una montada.
   return (<>
-    {!nocheVisible && <div className="polar-game" data-telon={telon || undefined} data-torre={torreActiva || undefined} data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-consejo={consejo} data-sello={sello} data-origen={vista === "mesa" && etapa === 2 || undefined}>
+    {!nocheVisible && <div className="polar-game" data-blacky={reaccionBlacky} data-telon={telon || undefined} data-torre={torreActiva || undefined} data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-consejo={consejo} data-sello={sello} data-origen={vista === "mesa" && etapa === 2 || undefined}>
       <main>
         <TallerPolar ref={taller} puedeRecordar={vista === "inicio" && paso === -1 && !telon && !torreActiva} />
         <div className="scene-points">{rincones.map(([name,line],i)=><button type="button" hidden key={name} data-point={i} aria-label={t(name)}

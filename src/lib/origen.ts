@@ -22,5 +22,5 @@ export function coordenadas(pais: string, ciudad: string) {
 
 export interface Luz {
   id: string; nombre: string; pais: string; ciudad: string; lat: number; lng: number;
-  mensaje: string; mensajero: string; createdAt: string; locale: "es" | "en-US";
+  mensaje: string; respuesta?: string; mensajero: string; createdAt: string; locale: "es" | "en-US";
 }

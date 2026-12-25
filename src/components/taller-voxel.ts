@@ -3,7 +3,6 @@ import { NavegacionAldea } from "@/lib/navegacion-aldea";
 import mapaTierra from "@/lib/tierra.json";
 import { crearBlacky } from "./blacky";
 import { ALTO_BANDEJA, bandejaJuguete, catalogoJuguetes, type Acabado } from "./juguetes-voxel";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { rostroTaller } from "./rostro-taller";
 import { pantallaMovil, tabletVertical } from "@/lib/pantalla";
 import * as T from "three";
@@ -4916,19 +4915,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
   const blacky = grupo(fuera, 0, .02, 0);
   const perro = grupo(blacky, 0, 0, 0);
   perro.userData.toque = "blacky";
-  // Bordes suaves sobre la misma cuadrícula voxel, con reflejos fríos en el pelo negro.
-  const formaBlacky = new RoundedBoxGeometry(1, 1, 1, 1, .32);
-  extras.push(formaBlacky);
-  function rasgo(...args: Parameters<typeof bloque>) {
-    const pieza = bloque(...args);
-    pieza.geometry = formaBlacky;
-    return pieza;
-  }
   const {patas, torso, cuelloBlacky, cabeza, ojos, brilloOjos, barbilla, lengua, orejas, cola, punta} = crearBlacky(perro, extras);
-  rasgo(cuelloBlacky, 0, .23, .135, .58, .165, .54, "#ce2033").rotation.x = .42;
-  rasgo(cuelloBlacky, 0, .24, .139, .59, .038, .55, crema).rotation.x = .42;
-  rasgo(torso, .19, .04, .695, .17, .4, .095, "#ce2033").rotation.z = .24;
-  rasgo(torso, .23, -.107, .7, .176, .045, .1, crema).rotation.z = .24;
   const aro = new T.Mesh(new T.RingGeometry(.87, .91, 48),
     new T.MeshBasicMaterial({ color: "#ffdf93", transparent: true, opacity: .65, depthWrite: false }));
   extras.push(aro.geometry, aro.material);
@@ -4995,6 +4982,7 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     return dormir;
   }
   let nocheAnterior = false;
+  let motivoAlegria = "", alegria = 0;
   const objetivoBlacky = blacky.position.clone();
   function pasearBlacky(dt: number, quieto: boolean, ambiente: number) {
     if (quieto) {
@@ -5821,6 +5809,22 @@ export function montarTaller(host: HTMLElement, recursos: ReturnType<typeof crea
     const ambiente = alternar ? 0 : tiempoSimulacion;
     const animarBlacky = !alternar && (enInicio() || enViaje) && !torreEnfocada() && !aro.visible;
     pasearBlacky(animarBlacky ? dt : 0, alternar, ambiente);
+    // El salto afecta al modelo hijo, nunca a la raíz que usa la navegación.
+    const motivo = game?.dataset.blacky ?? "";
+    if (motivo && motivo !== motivoAlegria) alegria = 1.6;
+    motivoAlegria = motivo;
+    if (alternar || !motivo) alegria = 0;
+    perro.position.y = 0;
+    if (alegria > 0) {
+      const fase = 1.6 - alegria;
+      const peso = Math.sin(Math.PI * fase / 1.6);
+      const salto = Math.min(1, fase / .48);
+      if (faseSiesta === "paseo") perro.position.y = .19 * 4 * salto * (1 - salto);
+      cola.rotation.x += .85 * peso;
+      cola.rotation.y += .75 * peso * Math.sin(fase * 17);
+      punta.rotation.y += .35 * peso * Math.sin(fase * 17 - .6);
+      alegria = Math.max(0, alegria - dt);
+    }
     // El buzón móvil pausa la escena y puede dejar al mensajero en el porche.
     const volverAMesa = view === "mesa" && (entregada || (enViaje && !alRecibir));
     if (volverAMesa) enViaje = false;
