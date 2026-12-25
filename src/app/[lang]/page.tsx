@@ -1,6 +1,7 @@
 "use client";
 
 import { IconoBuzon } from "@/components/icono-buzon";
+import { mencionaBlacky } from "@/lib/mencion-blacky";
 import { useCartas } from "@/lib/use-cartas";
 import { recibirCartas, textoNovedades, type Novedades } from "@/lib/novedades";
 import { paraGlobo } from "@/lib/coleccion-cartas";
@@ -1020,6 +1021,9 @@ export default function Home() {
       </label>
     </span>
   );
+  const reaccionBlacky = enviando && mencionaBlacky(nombre, carta) ? "envio"
+    : vista === "buzon" && viendoPostal && postalActual && mencionaBlacky(postalActual.nombre, postalActual.carta)
+      ? postalActual.id : undefined;
   const cortina = (telon === "cierra" || telon === "abre") && <TelonNavidad fase={telon} foto={fotoMs} />;
   const fundido = telon === "cruza" || telon === "funde" ? telon : "";
   const noche = (nocheVisible || fundido) && (
@@ -1030,7 +1034,7 @@ export default function Home() {
   const torreCerca = torreActiva === "foco" || torreActiva === "fiesta";
   // Durante el fundido cruzado conviven las dos escenas; en los demás casos solo hay una montada.
   return (<>
-    {!nocheVisible && <div className="polar-game" data-telon={telon || undefined} data-torre={torreActiva || undefined} data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-consejo={consejo} data-sello={sello} data-origen={vista === "mesa" && etapa === 2 || undefined}>
+    {!nocheVisible && <div className="polar-game" data-blacky={reaccionBlacky} data-telon={telon || undefined} data-torre={torreActiva || undefined} data-plegando={enviando && vista === "mesa" || undefined} data-lectura={(vista==="buzon" || vista==="sentando")?lectura:0} data-guide={paso} data-view={vista} data-consejo={consejo} data-sello={sello} data-origen={vista === "mesa" && etapa === 2 || undefined}>
       <main>
         <TallerPolar ref={taller} puedeRecordar={vista === "inicio" && paso === -1 && !telon && !torreActiva} />
         <div className="scene-points">{rincones.map(([name,line],i)=><button type="button" hidden key={name} data-point={i} aria-label={t(name)}

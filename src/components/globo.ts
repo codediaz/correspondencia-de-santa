@@ -1,4 +1,5 @@
 import { cieloNavidad } from "./cielo-navidad";
+import { crearBlacky } from "./blacky";
 import { modeloSobre } from "./sobre-voxel";
 import * as T from "three";
 import { punto, texturaHalo, tierraVoxel } from "./tierra-voxel";
@@ -9,7 +10,7 @@ import { topesFijos } from "@/lib/calidad-render";
 
 const rad = Math.PI / 180;
 
-type Estado = { actual?: Luz; pausa: boolean; oculta: boolean };
+type Estado = { asentimiento: number; blacky: boolean; expresion: "lectura" | "smile"; actual?: Luz; pausa: boolean; oculta: boolean };
 
 export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => Estado, alListo: () => void) {
   const renderer = new T.WebGLRenderer({ canvas, powerPreference: "high-performance", antialias: true, stencil: true });
@@ -24,6 +25,22 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
   const pivote = new T.Group(), niebla = nieblaPolar();
   const santa = santaHorizonte(unidad);
   pivote.add(santa.cabeza);
+  // La Tierra se pinta después y oculta a Blacky al bajar tras el horizonte.
+  const perro = new T.Group();
+  const recursosPerro: (T.Material | T.BufferGeometry | T.Texture)[] = [];
+  const blacky = crearBlacky(perro, recursosPerro);
+  // Igual que en el retrato, las rutas pasan por detrás del perro.
+  for (const recurso of recursosPerro) {
+    if (recurso instanceof T.Material) {
+      recurso.stencilWrite = true;
+      recurso.stencilRef = 1;
+      recurso.stencilZPass = T.ReplaceStencilOp;
+    }
+  }
+  perro.visible = false;
+  fondo.add(perro);
+  const reducir = matchMedia("(prefers-reduced-motion: reduce)");
+  let presencia = 0, espacio = 0, escalaPerro = 0, desplazamiento = 0;
   const oro = new T.PointLight(0xffdb9e);
   const filo = new T.DirectionalLight(0x96ffef, 2.1);
   filo.position.set(4, 3, -1);
@@ -188,6 +205,10 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     alturaGlobo = cima - radio;
     const tam = Math.min((4.48 - cima) / 1.235, ratio * (vertical ? 7.1 : 2.52));
     pivote.scale.setScalar(tam);
+    // Dejar sitio a la cola en vertical sin invadir la tarjeta lateral.
+    espacio = Math.min(.81, .52 + .32 * (5 * ratio / tam - .5));
+    escalaPerro = Math.min(.45, .29 + .2 * (5 * ratio / tam - .5));
+    desplazamiento = Math.max(0, espacio + escalaPerro * 1.15 - 5 * ratio / tam);
     alturaSanta = cima + .546 * tam;
     niebla.position.set(0, cima - .005 * tam, tam);
     niebla.scale.set(tam * 2.65, tam * .63, 1);
@@ -198,6 +219,7 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
   }
   const observer = new ResizeObserver(ajustar);
   observer.observe(canvas); ajustar();
+  let sonrisa = 0;
   let t = 0, prev = performance.now();
   // El eje Y de la cámara corta la esfera por encima del ecuador.
   // Girar también en latitud para que la ciudad activa quede en la parte visible.
@@ -232,8 +254,32 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     const salida = (1 - T.MathUtils.smootherstep(entrada, .15, 1)) * pivote.scale.x;
     globo.position.y = alturaGlobo - 2.2 * (1 - T.MathUtils.smootherstep(entrada, 0, .7));
     pivote.position.y = alturaSanta - 1.5 * salida;
-    santa.animar(t, pivote.scale.x);
-    pivote.position.x = .013 * pivote.scale.x * Math.sin(t * .69);
+    const meta = carta.expresion === "smile" ? 1 : 0;
+    sonrisa = carta.pausa ? meta : T.MathUtils.damp(sonrisa, meta, 5, dt);
+    santa.animar(t, pivote.scale.x, sonrisa, carta.asentimiento);
+    const destino = carta.blacky ? 1 : 0;
+    if (reducir.matches) presencia = destino;
+    else if (presencia !== destino) {
+      presencia = T.MathUtils.clamp(presencia + (destino ? dt / 1.05 : -dt / .85), 0, 1);
+    }
+    const entradaPerro = T.MathUtils.smootherstep(presencia, 0, 1);
+    const tam = pivote.scale.x;
+    pivote.position.x = tam * (.013 * Math.sin(t * .69) + desplazamiento * entradaPerro);
+    perro.visible = presencia > 0;
+    if (perro.visible) {
+      const ritmo = reducir.matches ? 0 : t;
+      const x = (desplazamiento - espacio) * tam;
+      const radio = globo.scale.x * 2.065;
+      const horizonte = globo.position.y + Math.sqrt(Math.max(0, radio * radio - x * x));
+      const lado = escalaPerro * tam;
+      perro.scale.setScalar(lado * (.72 + .28 * entradaPerro));
+      perro.position.set(x, horizonte + lado * (-1.7 + 1.58 * entradaPerro + .025 * Math.sin(ritmo * 4)), 0);
+      perro.rotation.y = .49;
+      blacky.cabeza.rotation.set(-.09 - .13 * sonrisa, -.42 + .24 * sonrisa, .1 * Math.sin(ritmo * 2));
+      blacky.cola.rotation.set(.75, (.64 + .22 * sonrisa) * Math.sin(ritmo * 12), 0);
+      blacky.punta.rotation.set(.45, .36 * Math.sin(ritmo * 12 - .65), 0);
+      blacky.lengua.rotation.x = .1 * Math.sin(ritmo * 6);
+    }
     pivote.rotation.set(.07 + .045 * Math.sin(t * 1.65), .13 * Math.sin(t * .53 + .8), .025 * Math.sin(t * .77));
     polo.scale.setScalar(.21 + .03 * Math.sin(t * 3));
     viajes.forEach(v => v.animar(t, carta));

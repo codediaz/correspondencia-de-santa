@@ -3,6 +3,8 @@
 type Carta = { id: string };
 export type Ronda<C extends Carta> = {
   lista: C[];
+  fuente: C[];
+  seenIds: Set<string>;
   /** Carta en pantalla. Se fija por id: así una llegada no la desplaza a media lectura. */
   id?: string;
   /** Llegadas con la escena abierta: se leen justo después de la actual. */
@@ -29,29 +31,63 @@ function pendiente(lista: Carta[], vistas: string[], inicio = 0) {
   return [...lista.slice(inicio), ...lista.slice(0, inicio)].find(c => !leidas.has(c.id))?.id;
 }
 
-/** Empieza por la carta recién enviada o retoma la ronda donde se quedó. */
-export function empezar<C extends Carta>(lista: C[], vistas: string[], cargado: boolean, preferida?: string): Ronda<C> {
-  const id = lista.find(c => c.id === preferida)?.id ?? pendiente(lista, vistas);
-  return id || !lista.length ? { lista, id, cola: [], vistas, cargado } : { lista, id: lista[0].id, cola: [], vistas: [], cargado };
+const CLAVE_SESION = "noche-ids-v1";
+export function leerIds(): string[] {
+  try {
+    const ids: unknown = JSON.parse(sessionStorage.getItem(CLAVE_SESION) ?? "[]");
+    return Array.isArray(ids) ? ids.filter(id => typeof id === "string") : [];
+  } catch { return []; }
+}
+export function guardarIds(ids: Set<string>) {
+  try { sessionStorage.setItem(CLAVE_SESION, JSON.stringify([...ids])); } catch {}
 }
 
-export function recibir<C extends Carta>(ronda: Ronda<C>, lista: C[]): Ronda<C> {
-  if (!ronda.cargado) return empezar(lista, ronda.vistas, true);
-  const conocidas = new Set(ronda.lista.map(c => c.id)), vigentes = new Set(lista.map(c => c.id));
-  const llegadas = lista.filter(c => !conocidas.has(c.id)).map(c => c.id).reverse();
+/** Las vistas cambian cada ronda. Los ids conocidos duran toda la sesión. */
+export function empezar<C extends Carta>(fuente: C[], vistas: string[], cargado: boolean, preferida?: string, conocidos: Iterable<string> = []): Ronda<C> {
+  const lista = [...new Map(fuente.map(c => [c.id, c])).values()];
+  const id = lista.find(c => c.id === preferida)?.id ?? pendiente(lista, vistas);
+  const seenIds = new Set([...conocidos, ...lista.map(c => c.id)]);
+  return { lista, fuente, seenIds, id: id ?? lista[0]?.id, cola: [], vistas: id || !lista.length ? vistas : [], cargado };
+}
+
+export function recibir<C extends Carta>(ronda: Ronda<C>, fuente: C[]): Ronda<C> {
+  if (!ronda.cargado) return empezar(fuente, ronda.vistas, true, ronda.id, ronda.seenIds);
+  const vigentes = new Map(fuente.map(c => [c.id, c]));
+  const seenIds = new Set(ronda.seenIds);
+  const llegadas = [...vigentes.keys()].filter(id => !seenIds.has(id)).reverse();
+  for (const id of llegadas) seenIds.add(id);
+  // Mantener el folio y el contenido en lectura aunque el servidor ordene por fecha.
+  const lista: C[] = [];
+  const pendientes = new Map(vigentes);
+  for (const c of ronda.lista) {
+    const vigente = pendientes.get(c.id);
+    if (vigente) lista.push(c.id === ronda.id ? c : vigente);
+    pendientes.delete(c.id);
+  }
+  lista.push(...pendientes.values());
+  // Una tanda nueva puede desplazar la carta activa fuera del límite del buzón.
+  // Conservarla hasta terminar la lectura, sin incluirla en la siguiente ronda.
+  const folio = ronda.lista.findIndex(c => c.id === ronda.id);
+  const posicion = lista.findIndex(c => c.id === ronda.id);
+  if (folio >= 0 && (llegadas.length || !ronda.fuente.some(c => c.id === ronda.id)) && posicion !== folio) {
+    if (posicion >= 0) lista.splice(posicion, 1);
+    lista.splice(folio, 0, ronda.lista[folio]);
+  }
   const vistas = ronda.vistas.filter(id => vigentes.has(id));
-  const id = ronda.id && vigentes.has(ronda.id) ? ronda.id : empezar(lista, vistas, true).id;
-  return { lista, id, vistas, cargado: true, cola: [...ronda.cola.filter(c => vigentes.has(c)), ...llegadas].filter(c => c !== id) };
+  const cola = [...ronda.cola.filter(id => vigentes.has(id)), ...llegadas];
+  const id = ronda.id && lista.some(c => c.id === ronda.id) ? ronda.id : cola.shift() ?? pendiente(lista, vistas) ?? lista[0]?.id;
+  return { lista, fuente, seenIds, id, vistas, cargado: true, cola };
 }
 
 /** Da por leída la carta actual y pasa a la siguiente sin leer. Cuando no queda ninguna, empieza otra ronda. */
 export function avanzar<C extends Carta>(ronda: Ronda<C>): Ronda<C> {
-  const { lista, id } = ronda;
-  if (!lista.length) return ronda;
+  const { id } = ronda;
+  const lista = id && !ronda.fuente.some(c => c.id === id) ? ronda.lista.filter(c => c.id !== id) : ronda.lista;
+  if (!lista.length) return id ? { ...ronda, lista, id: undefined, cola: [] } : ronda;
   const vistas = id && !ronda.vistas.includes(id) ? [...ronda.vistas, id] : ronda.vistas;
   const proxima = ronda.cola[0] ?? pendiente(lista, vistas, lista.findIndex(c => c.id === id) + 1);
-  if (proxima) return { ...ronda, id: proxima, vistas, cola: ronda.cola.filter(c => c !== proxima) };
-  return { ...ronda, id: (lista.find(c => c.id !== id) ?? lista[0]).id, vistas: [], cola: [] };
+  if (proxima) return { ...ronda, lista, id: proxima, vistas, cola: ronda.cola.filter(c => c !== proxima) };
+  return { ...ronda, lista, id: (lista.find(c => c.id !== id) ?? lista[0]).id, vistas: [], cola: [] };
 }
 
 /** El globo dibuja una ruta por ciudad: se limita a las más nuevas, siempre con la que se está leyendo. */
