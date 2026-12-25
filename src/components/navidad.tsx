@@ -80,6 +80,7 @@ function Escena({ lista, demo, pendiente, fallo, nueva, escribir, alPasarCarta, 
   const hoja = useRef<HTMLDivElement>(null);
   const barra = useRef<HTMLElement>(null);
   const reloj = useRef<Animation | null>(null);
+  const lecturaRespuesta = useRef<{ id: string; turno: number; ms: number } | null>(null);
   const globo = useRef<ReturnType<typeof montar> | null>(null);
   const cartas = correo.lista;
   const indice = Math.max(0, cartas.findIndex(c => c.id === correo.id));
@@ -110,15 +111,27 @@ function Escena({ lista, demo, pendiente, fallo, nueva, escribir, alPasarCarta, 
   useEffect(() => { if (dibujada && consultado) avisar.current(); }, [dibujada, consultado]);
   if (correo.fuente !== lista && consultado && !fallo) setCorreo(recibir(correo, lista));
   useEffect(() => {
-    try {
-      const montado = montar(canvas.current!, paraDibujar(estado.current.correo.fuente, estado.current.actual), () => estado.current, () => setDibujada(true));
-      globo.current = montado;
-      return () => { globo.current = null; montado.limpiar(); };
-    } catch {
-      console.warn("WebGL no disponible");
-      const aviso = requestAnimationFrame(() => setDibujada(true));
-      return () => cancelAnimationFrame(aviso);
-    }
+    let aviso = 0;
+    const preparar = () => {
+      const { correo, actual } = estado.current;
+      try {
+        globo.current = montar(canvas.current!, paraDibujar(correo.fuente, actual), () => estado.current, () => setDibujada(true));
+      } catch {
+        console.warn("WebGL no disponible");
+        aviso = requestAnimationFrame(() => setDibujada(true));
+      }
+    };
+    // El taller se desmonta a los 1,45 s. Esperar al final de la entrada del trineo
+    // antes de crear el segundo contexto y compilar los materiales del globo.
+    const espera = estado.current.oculta && !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? window.setTimeout(preparar, 2400) : 0;
+    if (!espera) preparar();
+    return () => {
+      clearTimeout(espera);
+      cancelAnimationFrame(aviso);
+      globo.current?.limpiar();
+      globo.current = null;
+    };
   }, []);
   useEffect(() => { globo.current?.repartir(paraDibujar(correo.fuente, actual)); }, [correo.fuente, actual]);
   useLayoutEffect(() => {
@@ -177,6 +190,10 @@ function Escena({ lista, demo, pendiente, fallo, nueva, escribir, alPasarCarta, 
       else salir(true);
     };
     if (estado.current.pausa) cuenta.pause();
+    const guardada = lecturaRespuesta.current;
+    if (respuesta && guardada?.id === actual.id && guardada.turno === turno) {
+      cuenta.currentTime = Math.min(guardada.ms, duracion);
+    }
     reloj.current = cuenta;
     // Si ni con la letra mínima cabe, el texto sube solo; en cuanto alguien lo mueve a mano, manda esa persona.
     let cuadro = 0;
@@ -249,9 +266,15 @@ function Escena({ lista, demo, pendiente, fallo, nueva, escribir, alPasarCarta, 
             <span aria-hidden="true"><span ref={tinta}>{texto}</span><span ref={pendienteTexto} className="tinta-pendiente" /></span>
           </> : texto}</p>
         </div>
-        {!respuesta && actual.respuesta?.trim() && !proyeccion && (
-          <button className="ver-respuesta" disabled={saliendo} onClick={() => responder(actual.id)}>
-            {en ? "Read Santa’s reply" : "Ver respuesta de Santa"} →
+        {actual.respuesta?.trim() && !proyeccion && (
+          <button type="button" className="ver-respuesta" disabled={saliendo} onClick={() => {
+            if (respuesta) {
+              lecturaRespuesta.current = { id: actual.id, turno, ms: Number(reloj.current?.currentTime ?? 0) };
+              responder(undefined);
+            } else responder(actual.id);
+          }}>
+            {respuesta ? (en ? "← View original letter" : "← Ver carta original")
+              : (en ? "Read Santa’s reply →" : "Ver respuesta de Santa →")}
           </button>
         )}
         <i ref={barra} className="tiempo-mapa" aria-hidden="true" />

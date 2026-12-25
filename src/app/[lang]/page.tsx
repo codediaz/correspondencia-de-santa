@@ -47,7 +47,7 @@ const REPIQUE_APLAZADO_MS = 4000;
 /** Desde la última campanada: iris cerrado, fin del vuelo del trineo y espera máxima a la nueva escena. */
 const CIERRE_MS = 1450, TRINEO_MS = 4700, SEGURIDAD_MS = 2000, APERTURA_MS = 1650, FUNDIDO_MS = 600;
 /** Tiempo que el trineo se queda volando antes de descubrir la pantalla de Navidad. */
-const TRINEO_SEGUNDOS = 60;
+const TRINEO_SEGUNDOS = 20;
 /** Vuelo corto para quien abre la página recién pasada la medianoche. */
 const TRINEO_TARDIO_SEGUNDOS = 20;
 /** Lo máximo que se espera a que el trineo esté pintado antes de empezar ese vuelo. */
@@ -1024,7 +1024,8 @@ export default function Home() {
   const reaccionBlacky = enviando && mencionaBlacky(nombre, carta) ? "envio"
     : vista === "buzon" && viendoPostal && postalActual && mencionaBlacky(postalActual.nombre, postalActual.carta)
       ? postalActual.id : undefined;
-  const cortina = (telon === "cierra" || telon === "abre") && <TelonNavidad fase={telon} foto={fotoMs} />;
+  const cortina = (telon === "cierra" || telon === "abre") && <TelonNavidad fase={telon} foto={fotoMs}
+    sonido={controlMusica} explorar={nocheLista && nocheVisible ? () => setTelon("abre") : undefined} />;
   const fundido = telon === "cruza" || telon === "funde" ? telon : "";
   const noche = (nocheVisible || fundido) && (
     <Navidad oculta={telon === "cierra" || telon === "cruza"} fundido={fundido} alListo={() => setNocheLista(true)} sonido={controlMusica} lista={luces} pendiente={cargandoRecientes} fallo={fallo} nueva={nueva} alLlegarCartas={() => efecto(() => musica.current?.llegadaCartas())} alPasarCarta={indice => efecto(() => musica.current?.pasarCarta(indice))}

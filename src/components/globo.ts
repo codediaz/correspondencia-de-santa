@@ -5,8 +5,8 @@ import * as T from "three";
 import { punto, texturaHalo, tierraVoxel } from "./tierra-voxel";
 import { paises, type Luz } from "@/lib/origen";
 import { santaHorizonte, nieblaPolar } from "./santa-horizonte";
-import { ajustarRenderVoxel, liberarMallas } from "./materiales-voxel";
-import { topesFijos } from "@/lib/calidad-render";
+import { ajustarRenderVoxel, escalaMaximaDe, liberarMallas } from "./materiales-voxel";
+import { CalidadRender, topesFijos } from "@/lib/calidad-render";
 
 const rad = Math.PI / 180;
 
@@ -186,9 +186,13 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
   // Entrada: el globo sube al encuadre y Santa asoma tras el horizonte.
   let entrada = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0, fotogramas = 0;
   let alturaGlobo = 0, alturaSanta = 0;
+  const calidad = new CalidadRender();
+  const maxima = () => escalaMaximaDe(canvas, topesFijos);
+  const redimensionar = () => ajustarRenderVoxel(renderer, canvas, calidad.escala, topesFijos);
+  let inicioEntrada: number | undefined;
   function ajustar() {
     const w = canvas.clientWidth, h = Math.max(1, canvas.clientHeight), ratio = w / h;
-    ajustarRenderVoxel(renderer, canvas, Math.min(devicePixelRatio, 2), topesFijos);
+    redimensionar();
     cam.left = -5 * ratio; cam.right = 5 * ratio;
     const vertical = ratio <= 1.15;
     const cima = vertical ? 1.4 : -.18;
@@ -228,13 +232,13 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
   globo.rotation.x = inclinacion(estado().actual?.lat ?? 0);
   let activa = estado().actual?.id, inicio = 0;
   let avisoListo = 0;
-  renderer.setAnimationLoop(now => {
+  function dibujar(now: number) {
     const carta = estado();
     const delta = Math.max(0, (now - prev) / 1000);
     const dt = Math.min(delta, 0.05);
     prev = now;
     // Tras el telón basta con tenerla lista: no compite por la GPU con el trineo.
-    if (carta.oculta && fotogramas > 2) return;
+    if (carta.oculta && fotogramas >= 2) return;
     if (!carta.pausa) t += dt;
     niebla.material.uniforms.tiempo.value = t;
     const cambio = activa !== carta.actual?.id;
@@ -250,7 +254,12 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     globo.rotation.x += (inclinacion(carta.actual?.lat ?? 0) - globo.rotation.x) * avance;
     mundo.rotation.y = giro;
     mundo.getWorldQuaternion(inversa).invert();
-    if (!carta.oculta) entrada = Math.min(1, entrada + dt / 1.6);
+    // Sincronizar la entrada con el iris incluso si se pierden cuadros al abrir.
+    if (!carta.oculta && entrada < 1) {
+      inicioEntrada ??= now;
+      entrada = Math.min(1, (now - inicioEntrada) / 1600);
+    }
+    if (!carta.oculta && calidad.medir(delta * 1000, now, maxima)) redimensionar();
     const salida = (1 - T.MathUtils.smootherstep(entrada, .15, 1)) * pivote.scale.x;
     globo.position.y = alturaGlobo - 2.2 * (1 - T.MathUtils.smootherstep(entrada, 0, .7));
     pivote.position.y = alturaSanta - 1.5 * salida;
@@ -288,8 +297,22 @@ export function montar(canvas: HTMLCanvasElement, cartas: Luz[], estado: () => E
     renderer.clearDepth();
     renderer.render(escena, cam);
     if (++fotogramas === 2) avisoListo = window.setTimeout(alListo, 0);
-  });
+  }
+  // Preparar los programas por etapas mientras el telón cubre el globo.
+  let desmontado = false;
+  async function iniciar() {
+    if (estado().oculta && !reducir.matches) {
+      try {
+        await renderer.compileAsync(fondo, cam);
+        if (desmontado) return;
+        await renderer.compileAsync(escena, cam);
+      } catch { /* El primer render compila lo que falte. */ }
+    }
+    if (!desmontado) renderer.setAnimationLoop(dibujar);
+  }
+  void iniciar();
   return { repartir, limpiar() {
+    desmontado = true;
     clearTimeout(avisoListo);
     observer.disconnect(); renderer.setAnimationLoop(null);
     liberarMallas([escena, fondo, sobre]);
